@@ -8,6 +8,7 @@
   --color-banner-info: #dfeef5;
   --color-banner-warn: #fbdcc8;
   --color-bg: #f3f5f6;
+  --color-control-line: #6a7a83;
   --color-error: #b42318;
   --color-line: #d3dce0;
   --color-lueur: #f5b33f;
@@ -67,8 +68,8 @@
   --size-switch-w: 26px;
   --size-window-desktop-h: 800px;
   --size-window-desktop-w: 1280px;
-  --size-window-server-h: 700px;
-  --size-window-server-w: 640px;
+  --size-window-server-h: 640px;
+  --size-window-server-w: 780px;
   --tile-desktop-width: 192px;
   --tile-height: 112px;
   --tile-icon: 28px;
@@ -97,6 +98,7 @@
     --color-banner-info: #14374a;
     --color-banner-warn: #552a12;
     --color-bg: #0b151b;
+    --color-control-line: #6a8190;
     --color-error: #f27066;
     --color-line: #2a3c47;
     --color-lueur: #ffc35a;

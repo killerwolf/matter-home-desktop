@@ -178,7 +178,7 @@ mod tests {
             "--tile-on-tint-alpha: 0.16;",
             "--tile-desktop-width: 192px;",
             "--radius-card: 10px;",
-            "--size-window-server-w: 640px;",
+            "--size-window-server-w: 780px;",
             "--color-text-faint:",
             "--color-accent-hover:",
             "--color-state-hover: var(--color-surface-alt);",
