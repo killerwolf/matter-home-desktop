@@ -26,6 +26,10 @@ Quand une maquette contredisait le code, le code a fait foi.
 - `overview.rs` garde ses anciens mots (« injoignable ») : ses phrases ne s'affichent plus, sauf l'alerte de l'ancienne application de bureau.
 - `confirm.rs` : en plus des ajouts (A14 à A18), des textes existants changent pour le lexique ; aucune logique modifiée.
 
+- Historique : la recherche ne porte que sur les entrées chargées (500, puis « Afficher plus »).
+- Appareils : « Réessayer » dit l'heure de l'essai demandé, pas « essai en cours » (le serveur ne rend pas le résultat).
+- Thème, textes : les phrases venant du serveur gardent leurs anciens mots.
+
 ## Non vérifié
 - Aucun clic réel : les gestes (feuilles, alertes natives, A15, Entrée et Échap, menu) ne sont pas essayés à la souris ; seules les captures et les tests les couvrent.
 - Thème clair non capturé.
