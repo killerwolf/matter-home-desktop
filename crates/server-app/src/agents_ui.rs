@@ -52,10 +52,6 @@ pub struct AgentsUi {
 }
 
 impl AgentsUi {
-    pub fn is_open(&self) -> bool {
-        self.open
-    }
-
     /// Un choix de listes est en cours : on ne le jette pas sans prévenir.
     pub fn editing(&self) -> bool {
         self.editing.is_some()
@@ -110,13 +106,7 @@ impl AgentsUi {
         hub: Option<&Arc<Hub>>,
     ) -> bool {
         let p = theme::palette(ui);
-        let mut leave = false;
-        ui.horizontal(|ui| {
-            leave = ui.link("‹ Réglages").clicked();
-            ui.label(RichText::new("›").color(p.text_secondary));
-            ui.label(RichText::new("Agents IA").color(p.text_secondary));
-        });
-        ui.add_space(4.0);
+        let leave = false;
         ui.heading("Agents IA");
         let Some(auth) = auth else {
             ui.label("Le serveur ne tourne pas : les agents se règlent quand il tourne.");
@@ -162,7 +152,7 @@ impl AgentsUi {
     fn switch_card(&mut self, ui: &mut egui::Ui, data_dir: &Path, auth: &Arc<Auth>) {
         widgets::section(ui, "Accès des agents", |ui| {
             let mut on = self.enabled;
-            if ui.checkbox(&mut on, "Autoriser les agents IA").changed() {
+            if widgets::switch_row(ui, "Accès des agents", "", &mut on) {
                 self.notice = match agents::set_switch(data_dir, on, Some(&auth.confirmations)) {
                     Ok(_) => None,
                     Err(e) => Some(Notice::Err(e)),

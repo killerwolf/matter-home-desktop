@@ -10,7 +10,12 @@
 //! par un minuteur lent. Une fenêtre jamais montrée n'en profite pas : elle reçoit une passe
 //! complète (`ui()` compris, qui ne dessine rien) à chaque réveil.
 
+mod capture;
+mod home;
+mod icons;
 mod pages;
+mod sheet;
+mod shell;
 pub(crate) mod widgets;
 
 use std::path::PathBuf;
@@ -29,11 +34,13 @@ use eframe::egui::{self, RichText};
 use ostal_server::backup;
 use ostal_server::setup::{self, IdentityComparison, IdentityState};
 use ostal_server_app::controller::{Cmd, Handle, Notice, State};
+use ostal_server_app::dest::{Dest, Page, Sheet};
 use ostal_server_app::menu::{self, Action, Entry, MenuInput};
-use ostal_server_app::overview::{self, CameraSummary, Overview, Tab};
+use ostal_server_app::overview::{self, CameraSummary, Overview};
 use ostal_server_app::startup::SetupNeed;
 use ostal_server_app::status::{icon_kind, tooltip, IconKind, Phase};
 use ostal_server_app::tailscale::{self, WebAccess};
+use ostal_server_app::todo::Todo;
 use ostal_server_app::{agent, icon, system};
 use ostal_theme as theme;
 use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
@@ -50,25 +57,26 @@ const VISIBLE_TICK: Duration = Duration::from_millis(500);
 
 const SLEEP_NOTE: &str = "Tant que Ostal Server est ouvert, ce Mac ne se met pas en veille tout seul (l'écran peut s'éteindre). Si vous fermez le capot d'un portable, il s'endort quand même : laissez le capot ouvert, ou branchez-le sur secteur avec un écran externe.";
 
-/// La hauteur de la barre de titre de macOS, comprise dans les 700 px de la fenêtre.
+/// La hauteur de la barre de titre de macOS, comprise dans les 640 px de la fenêtre.
 const TITLE_BAR: f32 = 28.0;
 
-/// La hauteur de la barre d'onglets.
-const TAB_BAR: f32 = 42.0;
+/// La hauteur se règle de 560 à 900 px, barre de titre comprise.
+const MIN_HEIGHT: f32 = 560.0;
+const MAX_HEIGHT: f32 = 900.0;
 
-/// `open` : l'onglet sur lequel ouvrir la fenêtre dès le lancement (`--open`, pour les essais).
-pub fn run(handle: Handle, demo: bool, open: Option<Tab>) -> eframe::Result {
+/// `open` : la destination sur laquelle ouvrir la fenêtre dès le lancement (`--open`, pour les essais).
+pub fn run(handle: Handle, demo: bool, open: Option<Dest>) -> eframe::Result {
+    let size = &theme::tokens().size;
+    let (width, height) = (size.window_server_w, size.window_server_h - TITLE_BAR);
     let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Ostal Server")
-            // 640 × 700 comme dans les maquettes : la barre de titre de macOS (28 px) en fait
-            // partie, la zone dessinée mesure 640 × 672 ; avec la barre d'onglets de 42 px, le
-            // corps d'une page fait 630 px. Taille fixe : aucune mise en page ne s'adapte.
-            .with_inner_size([
-                theme::tokens().size.window_server_w,
-                theme::tokens().size.window_server_h - TITLE_BAR,
-            ])
-            .with_resizable(false)
+            // 780 × 640 comme dans les maquettes : la barre de titre de macOS (28 px) en fait
+            // partie. La largeur est fixe (barre latérale de 184 px, contenu de 596 px) ; la
+            // hauteur se règle.
+            .with_inner_size([width, height])
+            .with_min_inner_size([width, MIN_HEIGHT - TITLE_BAR])
+            .with_max_inner_size([width, MAX_HEIGHT - TITLE_BAR])
             .with_maximize_button(false)
             .with_visible(false),
         // Pas d'icône dans le Dock : l'application ne vit que dans la barre de menus (la clé
@@ -91,6 +99,7 @@ pub fn run(handle: Handle, demo: bool, open: Option<Tab>) -> eframe::Result {
             let ctx = cc.egui_ctx.clone();
             // Le design system partagé avec le client (crate `ostal-theme`).
             ostal_theme::apply(&ctx);
+            control_outlines(&ctx);
             MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
                 if let Some(action) = Action::from_id(&event.id.0) {
                     let _ = tx.send(action);
@@ -105,6 +114,17 @@ pub fn run(handle: Handle, demo: bool, open: Option<Tab>) -> eframe::Result {
             Ok(Box::new(App::new(handle, demo, tray, rx, open)))
         }),
     )
+}
+
+/// Champs et cases ont un contour à 3:1 (`control_line`) ; les boutons secondaires gardent leur
+/// trait fin, leur libellé les identifie.
+fn control_outlines(ctx: &egui::Context) {
+    for (kind, dark) in [(egui::Theme::Dark, true), (egui::Theme::Light, false)] {
+        let line = theme::tokens().palette(dark).control_line;
+        let mut visuals = theme::visuals(dark);
+        visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, line);
+        ctx.set_visuals_of(kind, visuals);
+    }
 }
 
 /// Demande l'adaptateur graphique économe (le GPU intégré).
@@ -160,10 +180,10 @@ fn phase_effects(now: &Phase, setup_session: bool) -> PhaseEffects {
     e
 }
 
-/// L'onglet à montrer quand le menu demande d'ouvrir la fenêtre sur `wanted`. Une saisie en cours
-/// (formulaire de caméra, clé Anthropic, nouveau mot de passe) n'est jamais jetée par un clic
-/// dans le menu : la fenêtre revient au premier plan là où elle en était.
-fn menu_target(current: Tab, wanted: Tab, unsaved: bool) -> Tab {
+/// Où aller quand le menu demande `wanted`. Une saisie en cours (formulaire de caméra, clé
+/// Anthropic, nouveau mot de passe) n'est jamais jetée par un clic dans le menu : la fenêtre
+/// revient au premier plan là où elle en était.
+fn menu_target(current: Dest, wanted: Dest, unsaved: bool) -> Dest {
     if unsaved {
         current
     } else {
@@ -230,7 +250,9 @@ enum Native {
 /// Le raccourci clavier d'une action du menu : ⌘, pour les Réglages, ⌘Q pour quitter.
 fn shortcut(action: &Action) -> Option<Accelerator> {
     match action {
-        Action::Open(Tab::Settings) => Some(Accelerator::new(Modifiers::META, Code::Comma)),
+        Action::Open(d) if *d == Dest::page(Page::ThisMac) => {
+            Some(Accelerator::new(Modifiers::META, Code::Comma))
+        }
         Action::Quit => Some(Accelerator::new(Modifiers::META, Code::KeyQ)),
         _ => None,
     }
@@ -355,7 +377,7 @@ fn tray_image(kind: IconKind) -> Icon {
 }
 
 #[derive(Default)]
-enum Page {
+enum Setup {
     #[default]
     Start,
     Restore(Box<Restore>),
@@ -446,7 +468,7 @@ struct App {
     /// chaque ordre réveille eframe et ferait boucler `ui()` à 10 Hz).
     hide_sent: bool,
     last_phase: Option<Phase>,
-    page: Page,
+    setup_page: Setup,
     form: AccountForm,
     /// Réglages › Comptes (liste, ajout, fiche d'un compte).
     accounts: AccountsUi,
@@ -463,21 +485,23 @@ struct App {
     local_notice: Option<Notice>,
     /// Ce que « Réessayer » refait pour l'erreur affichée (`None` : rien à reprendre).
     local_retry: Option<Retry>,
-    /// La carte ouverte de l'onglet Connexion (une seule à la fois ; 0 : l'ordinateur).
-    connect_open: usize,
     /// Analyse d'une sauvegarde en cours (fil d'arrière-plan).
     picking: Option<Receiver<Result<Restore, String>>>,
     // Interrupteur : l'écran de fin a déjà activé l'ouverture à la connexion.
     login_defaulted: bool,
-    /// L'onglet affiché.
-    tab: Tab,
+    /// La page affichée, et la feuille posée dessus.
+    page: Page,
+    sheet: Option<Sheet>,
     /// À ouvrir dès que le serveur a fini de démarrer (`--open`).
-    open_at_start: Option<Tab>,
+    open_at_start: Option<Dest>,
+    /// Les points « À faire » et, après un clic sur « et N autres », la liste entière.
+    todos: Vec<Todo>,
+    all_todos: bool,
+    camera_summary: Option<CameraSummary>,
+    capture: Option<capture::Capture>,
     /// Le résumé « la maison va bien ? » : menu, icône et vue d'ensemble le partagent.
     overview: Overview,
     cameras: CamerasUi,
-    /// La page « Descriptions » (ticket n° 19), ouverte depuis l'onglet Caméras.
-    descriptions_open: bool,
     descriptions: DescriptionsUi,
     /// Le dernier bouton « Copier » cliqué : il affiche « Copié » deux secondes.
     copied: Option<(&'static str, std::time::Instant)>,
@@ -522,7 +546,7 @@ impl App {
         demo: bool,
         tray: TrayIcon,
         actions: Receiver<Action>,
-        open_at_start: Option<Tab>,
+        open_at_start: Option<Dest>,
     ) -> Self {
         let app = Self {
             handle,
@@ -537,7 +561,7 @@ impl App {
             visible: false,
             hide_sent: false,
             last_phase: None,
-            page: Page::Start,
+            setup_page: Setup::Start,
             form: AccountForm::default(),
             accounts: AccountsUi::default(),
             journal: JournalUi::default(),
@@ -549,14 +573,17 @@ impl App {
             login_checked_at: std::time::Instant::now() - Duration::from_secs(60),
             local_notice: None,
             local_retry: None,
-            connect_open: 0,
             login_defaulted: false,
             picking: None,
-            tab: Tab::Overview,
+            page: Page::Overview,
+            sheet: None,
+            todos: Vec::new(),
+            all_todos: false,
+            camera_summary: None,
+            capture: capture::Capture::from_env(demo),
             open_at_start,
             overview: Overview::default(),
             copied: None,
-            descriptions_open: false,
             descriptions: DescriptionsUi::default(),
             cameras: CamerasUi::default(),
             quit_dialog_open: Arc::new(AtomicBool::new(false)),
@@ -701,50 +728,59 @@ impl App {
     /// changement de mot de passe.
     fn has_unsaved_input(&self) -> bool {
         self.cameras.editing()
-            || self.descriptions_open
+            || self.page == Page::Descriptions
             || self.accounts.editing()
             || self.presence.editing()
             || self.agents.editing()
     }
 
-    /// Le menu demande la fenêtre sur un onglet : on l'amène au premier plan, sans jeter une
-    /// saisie en cours (voir `menu_target`).
-    fn open_from_menu(&mut self, ctx: &egui::Context, wanted: Tab) {
-        let tab = menu_target(self.tab, wanted, self.has_unsaved_input());
-        if tab != self.tab {
-            self.open_tab(tab);
-        } else if tab == Tab::Connect {
+    /// Le menu demande la fenêtre sur une destination : on l'amène au premier plan, sans jeter
+    /// une saisie en cours (voir `menu_target`).
+    fn open_from_menu(&mut self, ctx: &egui::Context, wanted: Dest) {
+        let here = Dest {
+            page: self.page,
+            sheet: self.sheet,
+        };
+        let dest = menu_target(here, wanted, self.has_unsaved_input());
+        if dest != here {
+            self.go(dest);
+        } else if matches!(dest.page, Page::Remote) {
             self.web_stale = true;
         }
         self.show_window(ctx);
     }
 
-    /// Change d'onglet depuis la fenêtre (barre d'onglets, bouton d'une autre page).
-    fn open_tab(&mut self, tab: Tab) {
-        if tab != self.tab
-            || self.descriptions_open
-            || self.accounts.is_open()
-            || self.presence.is_open()
-            || self.agents.is_open()
-        {
+    /// La seule façon de changer de page : barre latérale, menu, lien ou `--open`.
+    fn go(&mut self, dest: Dest) {
+        if dest.page != self.page {
             // On repart d'une page propre : ni formulaire de caméra, ni saisie de clé, ni mot de
             // passe à moitié faits.
             self.cameras.reset();
             self.descriptions.reset();
-            self.descriptions_open = false;
             self.accounts.reset();
             self.presence.reset();
             self.agents.reset();
             self.journal.reset();
             self.form = AccountForm::default();
+            // Le code secret n'est montré qu'une fois : il disparaît avec sa page.
+            self.mode_token_shown = None;
+            self.mode_token_confirm = false;
+            self.all_todos = false;
+            match dest.page {
+                Page::Accounts => self.accounts.open(),
+                Page::Presence => self.presence.open(),
+                Page::Agents => self.agents.open(),
+                _ => {}
+            }
         }
-        self.tab = tab;
+        self.page = dest.page;
+        self.sheet = dest.sheet;
         self.public_loaded = false;
         self.public_message = None;
         self.relays_loaded = false;
         self.relays_message = None;
-        // L'onglet Connexion montre l'état de Tailscale : on le relit.
-        if tab == Tab::Connect {
+        // La page montre l'état de Tailscale : on le relit.
+        if matches!(dest.page, Page::Remote | Page::Shortcuts) {
             self.web_stale = true;
         }
     }
@@ -845,10 +881,9 @@ impl App {
     fn do_action(&mut self, ctx: &egui::Context, action: Action, st: &State) {
         match action {
             Action::Fix => {
-                let tab = self.overview.fix.as_ref().map_or(Tab::Overview, |f| f.tab);
-                self.open_from_menu(ctx, tab);
+                self.open_from_menu(ctx, Dest::for_fix(&self.overview));
             }
-            Action::Open(tab) => self.open_from_menu(ctx, tab),
+            Action::Open(dest) => self.open_from_menu(ctx, dest),
             Action::Quit => self.ask_quit(),
             Action::Mode(mode) => {
                 self.set_mode(st, mode);
@@ -884,6 +919,7 @@ impl App {
             .as_ref()
             .map(|hub| CameraSummary::new(&hub.0.camera_admin_list(), &hub.0.detection().status()));
         let wifi = st.hub.as_ref().map(|hub| hub.0.wifi().status());
+        self.camera_summary = cameras.clone();
         self.overview = overview::build_with_presence(
             &st.phase,
             &st.health,
@@ -992,6 +1028,7 @@ impl eframe::App for App {
         self.poll_picking();
         self.poll_web(&st);
         self.refresh_overview(&st);
+        self.refresh_todos(&st);
         while let Ok(action) = self.actions.try_recv() {
             self.do_action(ctx, action, &st);
         }
@@ -1010,7 +1047,7 @@ impl eframe::App for App {
             if effects.open_window {
                 self.show_window(ctx);
             }
-            // `--open` : la fenêtre s'ouvre sur l'onglet demandé dès que le serveur tourne (ou
+            // `--open` : la fenêtre s'ouvre sur la destination demandée dès que le serveur tourne (ou
             // qu'il est à l'arrêt : état Arrêt des captures).
             let ready = match st.phase {
                 Phase::Running => !self.show_done,
@@ -1018,8 +1055,8 @@ impl eframe::App for App {
                 _ => false,
             };
             if ready {
-                if let Some(tab) = self.open_at_start.take() {
-                    self.open_tab(tab);
+                if let Some(dest) = self.open_at_start.take() {
+                    self.go(dest);
                     self.show_window(ctx);
                 }
             }
@@ -1045,25 +1082,45 @@ impl eframe::App for App {
             }
             return;
         }
+        self.capture(&ctx);
         let st = self.handle.snapshot();
-        // Les onglets : dès que la première configuration est finie.
-        if self.tabs_visible(&st) {
+        let sidebar = self.sidebar_visible(&st);
+        if sidebar {
+            self.shortcuts_keys(&ctx, &st);
             let p = theme::palette(ui);
-            egui::Panel::top("tabs")
-                .exact_size(TAB_BAR)
-                .frame(
-                    egui::Frame::new()
-                        .fill(p.surface)
-                        .stroke(egui::Stroke::new(1.0, p.line))
-                        .inner_margin(egui::Margin::symmetric(12, 0)),
-                )
-                .show(ui, |ui| self.tab_bar(ui));
-            // Onglet Caméras : l'avertissement de sécurité reste en pied de fenêtre.
-            if self.tab == Tab::Cameras && st.hub.is_some() && !self.descriptions_open {
+            let bar = |fill| {
+                egui::Frame::new()
+                    .fill(fill)
+                    .stroke(egui::Stroke::new(1.0, p.line))
+            };
+            if self.demo {
+                egui::Panel::top("demo")
+                    .exact_size(24.0)
+                    .frame(bar(p.banner_info).inner_margin(egui::Margin::symmetric(12, 0)))
+                    .show(ui, |ui| self.demo_band(ui));
+            }
+            egui::Panel::left("nav")
+                .exact_size(shell::SIDEBAR)
+                .resizable(false)
+                .frame(bar(p.surface).inner_margin(egui::Margin::symmetric(8, 10)))
+                .show(ui, |ui| self.sidebar(ui, &st));
+            // Le pied de notice : visible sans défiler.
+            if self.local_notice.is_some() {
+                egui::Panel::bottom("notice")
+                    .frame(
+                        egui::Frame::new()
+                            .fill(p.bg)
+                            .inner_margin(egui::Margin::symmetric(24, 4)),
+                    )
+                    .show_separator_line(false)
+                    .show(ui, |ui| self.show_local_notice(ui, &st));
+            }
+            // Page Caméras : l'avertissement de sécurité reste en pied de fenêtre.
+            if self.page == Page::Cameras && st.hub.is_some() {
                 egui::Panel::bottom("cameras_footer").show(ui, crate::cameras_ui::footer);
             }
         }
-        // Le corps : 16 px en haut et en bas, 20 px sur les côtés (kit.md §5).
+        // Le corps : 20 px en haut, 24 px sur les côtés, 12 px en bas (maquettes).
         // Le fond est celui du thème : un cadre sans remplissage laisserait voir la couleur
         // d'effacement de la fenêtre (gris très sombre), invisible en sombre mais noir en clair.
         let bg = theme::palette(ui).bg;
@@ -1071,12 +1128,23 @@ impl eframe::App for App {
             .frame(
                 egui::Frame::new()
                     .fill(bg)
-                    .inner_margin(egui::Margin::symmetric(20, 16)),
+                    .inner_margin(egui::Margin {
+                        left: 24,
+                        right: 24,
+                        top: 20,
+                        bottom: 12,
+                    }),
             )
             .show(ui, |ui| {
                 let out = egui::ScrollArea::vertical()
+                    .id_salt(("page", self.page))
                     .auto_shrink([false, false])
-                    .show(ui, |ui| self.content(ui, &ctx, &st));
+                    .show(ui, |ui| {
+                        self.content(ui, &ctx, &st);
+                        if !sidebar {
+                            self.show_local_notice(ui, &st);
+                        }
+                    });
                 // Le défilement masquerait un débordement : en démo, on le mesure et on le journalise.
                 if self.demo {
                     let overflow = (out.content_size.y - out.inner_rect.height()).round() as i32;
@@ -1090,6 +1158,9 @@ impl eframe::App for App {
                     }
                 }
             });
+        if sidebar {
+            self.show_sheet(&ctx, &st);
+        }
     }
 }
 
@@ -1110,7 +1181,7 @@ mod tests {
                 entries: vec![
                     Entry::Info(format!("Adresse : {address}")),
                     Entry::Item {
-                        action: Action::Open(Tab::Connect),
+                        action: Action::Open(Dest::page(Page::Computers)),
                         label: "Copier l'adresse".into(),
                         enabled: true,
                         checked: None,
@@ -1152,19 +1223,23 @@ mod tests {
     fn the_menu_never_discards_a_form_being_filled() {
         // Formulaire de caméra ouvert (mot de passe saisi) : « Ouvrir Ostal Server… » ou
         // l'action corrective ramènent la fenêtre telle quelle.
-        assert_eq!(menu_target(Tab::Cameras, Tab::Overview, true), Tab::Cameras);
+        let page = Dest::page;
         assert_eq!(
-            menu_target(Tab::Settings, Tab::Devices, true),
-            Tab::Settings
+            menu_target(page(Page::Cameras), page(Page::Overview), true),
+            page(Page::Cameras)
+        );
+        assert_eq!(
+            menu_target(page(Page::Accounts), page(Page::Devices), true),
+            page(Page::Accounts)
         );
         // Rien en cours : le menu mène où il le dit.
         assert_eq!(
-            menu_target(Tab::Cameras, Tab::Overview, false),
-            Tab::Overview
+            menu_target(page(Page::Cameras), page(Page::Overview), false),
+            page(Page::Overview)
         );
         assert_eq!(
-            menu_target(Tab::Overview, Tab::Overview, false),
-            Tab::Overview
+            menu_target(page(Page::Overview), Dest::sheet(Sheet::AddDevice), false),
+            Dest::sheet(Sheet::AddDevice)
         );
     }
 

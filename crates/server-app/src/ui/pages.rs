@@ -9,11 +9,12 @@
 //! documentation, suit entre parenthèses. Aucun secret n'est affiché, sauf le jeton de mode à sa
 //! création (une seule fois).
 
+use super::sheet;
 use super::widgets::{self, StepState};
 use super::*;
 use ostal_server_app::confirm::{self, Confirmation};
 use ostal_server_app::controller::Notice;
-use ostal_server_app::overview::Level;
+use ostal_server_app::dest::{Dest, Page, Sheet};
 use ostal_server_app::startup::Blocker;
 use ostal_server_app::system::HelpPage;
 use ostal_server_app::welcome;
@@ -64,8 +65,22 @@ fn device_line(ui: &mut egui::Ui, name: &str, reachable: bool) {
     });
 }
 
+/// La feuille « Ajouter un appareil » : l'ajout ne se fait pas ici, mais dans Ostal.
+fn add_device_steps(ui: &mut egui::Ui) {
+    widgets::step(ui, 1, StepState::Todo, |ui| {
+        ui.label("Dans l'app Maison (iPhone, iPad ou Mac) : appui long sur l'appareil, puis Réglages (la roue dentée).");
+    });
+    widgets::step(ui, 2, StepState::Todo, |ui| {
+        ui.label("Tout en bas : « Activer le mode jumelage ». Maison affiche un code à 11 chiffres, valable quelques minutes.");
+    });
+    widgets::step(ui, 3, StepState::Todo, |ui| {
+        ui.label("Dans Ostal : « + Ajouter », collez le code, puis « Appairer ».");
+    });
+    widgets::hint(ui, "L'appareil reste aussi dans Maison. Un capteur sur pile doit être réveillé (appui sur son bouton) juste avant l'étape 2.");
+}
+
 /// Ce que fait chaque mode, en une phrase.
-fn mode_hint(mode: HomeMode) -> &'static str {
+pub(super) fn mode_hint(mode: HomeMode) -> &'static str {
     match mode {
         HomeMode::Present => "Présent : quelqu'un est à la maison.",
         HomeMode::Absent => "Absent : la maison est vide pour la journée.",
@@ -87,7 +102,7 @@ const TROUBLESHOOTING: [(&str, &str); 3] = [
     ),
     (
         "Un seul appareil est injoignable",
-        "Vérifiez son alimentation, puis « Réessayer » dans l'onglet Appareils. Un capteur sur pile se réveille par un appui sur son bouton.",
+        "Vérifiez son alimentation, puis « Réessayer » dans la page Appareils. Un capteur sur pile se réveille par un appui sur son bouton.",
     ),
     (
         "L'iPhone ou l'ordinateur dit « La maison ne répond pas »",
@@ -96,21 +111,9 @@ const TROUBLESHOOTING: [(&str, &str); 3] = [
 ];
 
 impl App {
-    /// Les onglets ne s'affichent qu'une fois la première installation finie.
-    pub(super) fn tabs_visible(&self, st: &State) -> bool {
+    /// La barre latérale ne s'affiche qu'une fois la première installation finie.
+    pub(super) fn sidebar_visible(&self, st: &State) -> bool {
         st.busy.is_none() && st.phase != Phase::NeedsSetup && !self.show_done
-    }
-
-    pub(super) fn tab_bar(&mut self, ui: &mut egui::Ui) {
-        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = theme::tokens().space.xs;
-            ui.spacing_mut().button_padding = egui::vec2(12.0, 6.0);
-            for tab in Tab::ALL {
-                if theme::tab(ui, self.tab == tab, tab.label()).clicked() {
-                    self.open_tab(tab);
-                }
-            }
-        });
     }
 
     /// Un bouton « Copier » qui dit « Copié » deux secondes. `key` distingue les boutons ; la
@@ -127,7 +130,7 @@ impl App {
     }
 
     /// Relit l'adresse publique réglée (`serveur/reseau.json`) si on ne l'a pas déjà lue.
-    fn refresh_public(&mut self, st: &State) {
+    pub(super) fn refresh_public(&mut self, st: &State) {
         if self.public_loaded {
             return;
         }
@@ -271,34 +274,97 @@ impl App {
             });
             return;
         }
-        if let Some(migrated) = &st.migrated {
-            notice_label(ui, &Notice::Ok(migrated.clone()));
-            ui.add_space(8.0);
-        }
-        if self.demo {
-            self.demo_banner(ui, st);
-        }
         match (&st.phase, &st.setup) {
             (Phase::NeedsSetup, Some(SetupNeed::Identity { unreadable })) => {
                 self.identity_page(ui, st, unreadable.as_deref())
             }
             (Phase::NeedsSetup, Some(SetupNeed::Account)) => self.account_page(ui, st),
             (Phase::Running, _) if self.show_done => self.done_page(ui, ctx, st),
-            _ => match self.tab {
-                Tab::Overview => self.overview_page(ui, st),
-                Tab::Devices => self.devices_page(ui, st),
-                Tab::Cameras => self.cameras_page(ui, ctx, st),
-                Tab::Connect => self.connect_page(ui, st),
-                Tab::Journal => self.journal.show(ui, ctx, &st.data_dir),
-                Tab::Settings => self.settings_page(ui, ctx, st),
-            },
+            _ => self.page_content(ui, ctx, st),
         }
-        self.show_local_notice(ui, st);
+    }
+
+    /// La page de la barre latérale. Une page qui a besoin du serveur, alors qu'il ne tourne
+    /// pas, montre pourquoi (Vue d'ensemble).
+    fn page_content(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, st: &State) {
+        let page = if Self::reachable(self.page, st) {
+            self.page
+        } else {
+            Page::Overview
+        };
+        match page {
+            Page::Overview => self.overview_page(ui, st),
+            Page::Devices => self.devices_page(ui, st),
+            Page::Cameras | Page::Descriptions => self.cameras_page(ui, ctx, st),
+            Page::History => {
+                widgets::page_header(ui, "Historique", None, None);
+                self.journal.show(ui, ctx, &st.data_dir)
+            }
+            Page::Computers => self.computers_page(ui, st),
+            Page::Remote => self.remote_page(ui, st),
+            Page::Notifications => {
+                widgets::page_header(ui, "Notifications", None, None);
+                if let Some(hub) = st.hub.as_ref().map(|h| h.0.clone()) {
+                    widgets::card(ui, |ui| self.push_section(ui, &hub));
+                }
+            }
+            Page::Shortcuts => {
+                widgets::page_header(ui, "Raccourcis du mode", None, None);
+                if let Some(hub) = st.hub.as_ref().map(|h| h.0.clone()) {
+                    widgets::card(ui, |ui| self.shortcuts_steps(ui, &hub));
+                }
+            }
+            Page::Accounts => {
+                if let Some(n) = &st.notice {
+                    notice_label(ui, n);
+                }
+                if self.accounts.show(
+                    ui,
+                    ctx,
+                    &st.data_dir,
+                    st.auth.as_ref().map(|a| &a.0),
+                    st.hub.as_ref().map(|h| &h.0),
+                ) {
+                    self.accounts.open();
+                }
+            }
+            Page::Presence => {
+                if self.presence.show(
+                    ui,
+                    ctx,
+                    &st.data_dir,
+                    st.auth.as_ref().map(|a| &a.0),
+                    st.hub.as_ref().map(|h| &h.0),
+                ) {
+                    self.presence.open();
+                }
+            }
+            Page::Agents => {
+                if self.agents.show(
+                    ui,
+                    ctx,
+                    &st.data_dir,
+                    st.auth.as_ref().map(|a| &a.0),
+                    st.hub.as_ref().map(|h| &h.0),
+                ) {
+                    self.agents.open();
+                }
+            }
+            Page::Extensions => {
+                widgets::page_header(ui, "Extensions", None, None);
+                widgets::card(ui, |ui| {
+                    if widgets::link_row(ui, "Bbox : elle se règle ici, dans Présence et box") {
+                        self.go(Dest::page(Page::Presence));
+                    }
+                });
+            }
+            Page::ThisMac => self.this_mac_page(ui, st),
+        }
     }
 
     /// Une erreur : sa cause, « Réessayer » quand on peut reprendre, « ✕ » pour la fermer. Une
     /// info (« Code supprimé ») reste une ligne. Le détail technique va au journal.
-    fn show_local_notice(&mut self, ui: &mut egui::Ui, st: &State) {
+    pub(super) fn show_local_notice(&mut self, ui: &mut egui::Ui, st: &State) {
         let Some(notice) = self.local_notice.clone() else {
             return;
         };
@@ -348,7 +414,7 @@ impl App {
         }
     }
 
-    fn retry_device(&mut self, id: u64, hub: &Arc<ostal_server::hub::Hub>) {
+    pub(super) fn retry_device(&mut self, id: u64, hub: &Arc<ostal_server::hub::Hub>) {
         if let Err(e) = hub.retry(id) {
             self.local_notice = Some(Notice::Err(
                 "L'appareil n'a pas répondu à cet essai. Vérifiez son alimentation, puis réessayez."
@@ -419,22 +485,6 @@ impl App {
 
     // ---- première installation -----------------------------------------------------------------
 
-    /// Le bandeau de la démonstration : ce qu'elle est, comment s'y connecter, comment en sortir.
-    fn demo_banner(&mut self, ui: &mut egui::Ui, st: &State) {
-        widgets::section(ui, "Démonstration : appareils simulés", |ui| {
-            ui.label("Rien de votre maison n'est lu ni modifié, et rien n'est gardé : tout disparaît quand vous quittez la démonstration.");
-            if let (Some(url), Some(pw)) = (&st.url, &st.demo_password) {
-                ui.add_space(4.0);
-                ui.label(format!("Pour la regarder depuis le client ou un navigateur : adresse {url}, compte « demo », mot de passe {pw} (valable pour cette démonstration seulement)."));
-            }
-            ui.add_space(6.0);
-            if theme::secondary_button(ui, "Quitter la démonstration").clicked() {
-                let _ = self.handle.tx.send(Cmd::Quit);
-            }
-        });
-        ui.add_space(8.0);
-    }
-
     /// Ce qu'il faut avoir avant de commencer.
     fn prerequisites(&mut self, ui: &mut egui::Ui) {
         widgets::section(ui, "Avant de commencer", |ui| {
@@ -487,15 +537,15 @@ impl App {
         setup_header(ui, 1, "Bienvenue : votre maison");
         ui.label("Ce Mac va devenir le serveur de votre maison : il pilote vos appareils Matter, exécute les automatismes et garde l'historique des capteurs, jour et nuit. Vous le consulterez depuis vos autres appareils (ordinateur, iPhone).");
         ui.add_space(8.0);
-        if matches!(self.page, Page::Start) {
+        if matches!(self.setup_page, Setup::Start) {
             self.prerequisites(ui);
         }
         if let Some(n) = &st.notice {
             notice_label(ui, n);
             ui.add_space(6.0);
         }
-        match &mut self.page {
-            Page::Start => {
+        match &mut self.setup_page {
+            Setup::Start => {
                 if let Some(reason) = unreadable {
                     ui.colored_label(
                         theme::palette(ui).error,
@@ -547,12 +597,12 @@ impl App {
                         new_home = ui.button("Créer une nouvelle maison…").clicked();
                     });
                     if new_home {
-                        self.page = Page::NewHome;
+                        self.setup_page = Setup::NewHome;
                     }
                 }
                 self.demo_trial(ui);
             }
-            Page::NewHome => {
+            Setup::NewHome => {
                 let (mut back, mut go) = (false, false);
                 widgets::section(ui, "Créer une nouvelle maison", |ui| {
                     ui.label("Une nouvelle maison va être créée sur ce Mac (une nouvelle identité Matter). Aucun appareil n'est repris : ceux que vous aviez ajoutés à une autre installation ne seront pas reconnus et il faudra les ajouter de nouveau. Si vous avez une sauvegarde, ne continuez pas : reprenez-la.");
@@ -566,10 +616,10 @@ impl App {
                     let _ = self.handle.tx.send(Cmd::NewHome);
                 }
                 if go || back {
-                    self.page = Page::Start;
+                    self.setup_page = Setup::Start;
                 }
             }
-            Page::Restore(r) => {
+            Setup::Restore(r) => {
                 let mut back = false;
                 let mut go = false;
                 widgets::section(ui, "Reprendre cette sauvegarde", |ui| {
@@ -640,7 +690,7 @@ impl App {
                     back = true;
                 }
                 if back {
-                    self.page = Page::Start;
+                    self.setup_page = Setup::Start;
                 }
             }
         }
@@ -671,7 +721,7 @@ impl App {
         let Some(rx) = &self.picking else { return };
         match rx.try_recv() {
             Ok(Ok(restore)) => {
-                self.page = Page::Restore(Box::new(restore));
+                self.setup_page = Setup::Restore(Box::new(restore));
                 self.picking = None;
             }
             Ok(Err(message)) => {
@@ -685,10 +735,10 @@ impl App {
     }
 
     /// Le premier compte, à la première installation. Les autres se créent ensuite dans
-    /// Réglages › Comptes.
+    /// la page Comptes.
     fn account_page(&mut self, ui: &mut egui::Ui, st: &State) {
         setup_header(ui, 2, "Créez votre compte");
-        ui.label("C'est avec cet identifiant et ce mot de passe que vous ouvrirez Ostal sur vos autres appareils (ordinateur, iPhone). Notez-les : vous pourrez ajouter les comptes des autres personnes de la maison ensuite, dans Réglages › Comptes.");
+        ui.label("C'est avec cet identifiant et ce mot de passe que vous ouvrirez Ostal sur vos autres appareils (ordinateur, iPhone). Notez-les : vous pourrez ajouter les comptes des autres personnes de la maison ensuite, dans la page Comptes.");
         if let Some(n) = &st.notice {
             ui.add_space(6.0);
             notice_label(ui, n);
@@ -750,58 +800,17 @@ impl App {
             }
             widgets::hint(ui, SLEEP_NOTE);
         });
-        widgets::hint(ui, "Tout ceci se retrouve plus tard : icône de la barre de menus → « Ouvrir Ostal Server… » (onglets Connexion et Réglages).");
+        widgets::hint(ui, "Tout ceci se retrouve plus tard : icône de la barre de menus → « Ouvrir Ostal Server… » (pages Ordinateurs et Ce Mac).");
         ui.add_space(8.0);
         if theme::primary_button(ui, "Terminer").clicked() {
             self.hide_window(ctx);
         }
     }
 
-    // ---- vue d'ensemble ------------------------------------------------------------------------
-
-    fn overview_page(&mut self, ui: &mut egui::Ui, st: &State) {
-        let o = self.overview.clone();
-        let detail: Option<String> = match (&st.phase, o.level) {
-            (Phase::Running, Level::Ok) => Some(
-                "Le serveur tourne. Vous pouvez fermer cette fenêtre : il continue en arrière-plan."
-                    .into(),
-            ),
-            (Phase::Running, _) => {
-                Some("Le serveur tourne, mais quelque chose demande un coup d'œil.".into())
-            }
-            (Phase::Blocked(b), _) => Some(format!("{} Rien n'est démarré en attendant.", b.short())),
-            (Phase::Problem(_), _) => Some("Il s'est arrêté après une erreur.".into()),
-            _ => None,
-        };
-        widgets::headline(ui, o.level, &o.headline, detail.as_deref());
-        match &st.phase {
-            Phase::Starting | Phase::Stopping | Phase::NeedsSetup => {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label("Un instant…");
-                });
-            }
-            Phase::Blocked(b) => self.blocked_card(ui, st, b),
-            Phase::Problem(_) => {
-                // Le détail technique ne va qu'au journal : la fenêtre dit la cause probable et
-                // propose de réessayer.
-                let mut retry = false;
-                widgets::section(ui, "Pourquoi, et quoi faire", |ui| {
-                    ui.label(ostal_server_app::controller::STOPPED_AFTER_ERROR);
-                    ui.add_space(6.0);
-                    retry = theme::primary_button(ui, "Réessayer").clicked();
-                });
-                if retry {
-                    let _ = self.handle.tx.send(Cmd::Retry);
-                }
-                self.journal_link(ui, st);
-            }
-            Phase::Running => self.overview_running(ui, st, &o),
-        }
-    }
+    // ---- serveur à l'arrêt ---------------------------------------------------------------------
 
     /// Le lien discret vers le journal, au pied de la page.
-    fn journal_link(&mut self, ui: &mut egui::Ui, st: &State) {
+    pub(super) fn journal_link(&mut self, ui: &mut egui::Ui, st: &State) {
         ui.add_space(4.0);
         if ui
             .add(egui::Link::new(
@@ -817,7 +826,7 @@ impl App {
 
     /// « Pourquoi, et quoi faire » : la marche à suivre, les commandes à recopier, « Réessayer
     /// maintenant ».
-    fn blocked_card(&mut self, ui: &mut egui::Ui, st: &State, b: &Blocker) {
+    pub(super) fn blocked_card(&mut self, ui: &mut egui::Ui, st: &State, b: &Blocker) {
         let mut retry = false;
         let commands = b.commands();
         widgets::section(ui, "Pourquoi, et quoi faire", |ui| {
@@ -845,146 +854,105 @@ impl App {
         self.journal_link(ui, st);
     }
 
-    fn overview_running(&mut self, ui: &mut egui::Ui, st: &State, o: &Overview) {
-        let mut go = None;
-        let mut go_presence = false;
-        let health = &st.health;
-        widgets::section(ui, "État", |ui| {
-            for check in &o.checks {
-                // Sans problème, le bouton mène simplement à l'onglet du sujet.
-                let (label, tab) = match (&check.fix, check.title) {
-                    (Some(fix), _) => (Some(fix.label.clone()), Some(fix.tab)),
-                    (None, "Appareils") => (Some("Voir".to_string()), Some(Tab::Devices)),
-                    (None, "Caméras") => (Some("Voir".to_string()), Some(Tab::Cameras)),
-                    (None, "Présence") => (Some("Voir".to_string()), Some(Tab::Settings)),
-                    (None, "Accès à distance") => (
-                        Some(
-                            if check.level == Level::Ok {
-                                "Voir"
-                            } else {
-                                "Configurer"
-                            }
-                            .to_string(),
-                        ),
-                        Some(Tab::Connect),
-                    ),
-                    _ => (None, None),
-                };
-                let hint =
-                    (check.title == "Appareils" && !health.unreachable.is_empty()).then(|| {
-                        protocol::status::unreachable_advice(health.unreachable.len(), health.total)
-                    });
-                if widgets::status_line(
-                    ui,
-                    check.level,
-                    check.title,
-                    &check.text,
-                    label.as_deref(),
-                    hint,
-                ) {
-                    go = tab;
-                    go_presence = check.title == "Présence";
-                }
-            }
-        });
+    // ---- feuilles ------------------------------------------------------------------------------
 
-        if let Some(hub) = &st.hub {
-            let current = hub.0.mode();
-            let mut chosen = None;
-            widgets::section(ui, "Mode de la maison", |ui| {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 8.0;
-                    for mode in HomeMode::ALL {
-                        if widgets::mode_button(
-                            ui,
-                            mode.label(),
-                            mode == current,
-                            mode == HomeMode::Present,
-                        )
-                        .clicked()
-                            && mode != current
-                        {
-                            chosen = Some(mode);
-                        }
-                    }
-                });
-                widgets::hint(ui, &format!("{} {}", mode_hint(current), current.effect()));
-            });
-            if let Some(mode) = chosen {
-                self.set_mode(st, mode);
-            }
+    /// La feuille posée sur la page, s'il y en a une.
+    pub(super) fn show_sheet(&mut self, ctx: &egui::Context, st: &State) {
+        let Some(sheet) = self.sheet else {
+            return;
+        };
+        // Une feuille de page qui a besoin du serveur ne s'ouvre pas sans lui.
+        if !Self::reachable(sheet.page(), st) {
+            self.sheet = None;
+            return;
         }
-
-        // Repliée quand une chose est à regarder : l'état passe avant les tâches.
-        let alert = o.level.needs_attention();
-        let id = ui.make_persistent_id(("tasks_open", alert));
-        let mut open = ui.data_mut(|d| *d.get_persisted_mut_or(id, !alert));
-        let toggled = widgets::fold_card(ui, "Que voulez-vous faire ?", None, open, |ui| {
-            let tasks = [
-                ("Connecter un ordinateur de la maison", Tab::Connect),
-                ("Utiliser l'iPhone même hors de la maison", Tab::Connect),
-                ("Ajouter un appareil", Tab::Devices),
-                ("Ajouter ou régler une caméra", Tab::Cameras),
-                ("Changer mon mot de passe", Tab::Settings),
-                ("Comprendre une panne", Tab::Settings),
-            ];
-            // Des lignes de 24 px, 2 px entre elles : la vue qui « va bien » tient sans défilement.
-            ui.spacing_mut().item_spacing.y = 2.0;
-            for (label, tab) in tasks {
-                if widgets::link_row(ui, label) {
-                    go = Some(tab);
-                }
+        let event = match sheet {
+            Sheet::AddDevice => sheet::show(
+                ctx,
+                sheet::Sheet {
+                    cancel: Some("Fermer"),
+                    ..sheet::Sheet::new("Ajouter un appareil")
+                },
+                add_device_steps,
+            ),
+            Sheet::EnableRemote => sheet::show(
+                ctx,
+                sheet::Sheet {
+                    cancel: Some("Fermer"),
+                    ..sheet::Sheet::new("Activer l'accès à distance")
+                },
+                |ui| self.remote_steps(ui, st),
+            ),
+            Sheet::DemoAccess => self.demo_access_sheet(ctx, st),
+            // Les autres saisies se font encore dans leur page.
+            _ => {
+                self.sheet = None;
+                return;
             }
-        });
-        if toggled {
-            open = !open;
-            ui.data_mut(|d| d.insert_persisted(id, open));
-        }
-        if let Some(tab) = go {
-            self.open_tab(tab);
-            if go_presence {
-                self.presence.open();
-            }
+        };
+        if event != sheet::Event::Open {
+            self.sheet = None;
         }
     }
 
-    /// Onglet qui a besoin du serveur, alors qu'il ne tourne pas : on renvoie à la vue d'ensemble.
-    fn needs_server(&mut self, ui: &mut egui::Ui) {
-        let mut go = false;
-        widgets::card(ui, |ui| {
-            ui.label("Le serveur ne tourne pas pour l'instant : cette page revient dès qu'il a redémarré.");
-            ui.add_space(4.0);
-            go = ui.button("Voir la vue d'ensemble").clicked();
-        });
-        if go {
-            self.open_tab(Tab::Overview);
-        }
+    fn demo_access_sheet(&mut self, ctx: &egui::Context, st: &State) -> sheet::Event {
+        sheet::show(
+            ctx,
+            sheet::Sheet {
+                cancel: Some("Fermer"),
+                ..sheet::Sheet::new("Accès à la démonstration")
+            },
+            |ui| {
+                ui.label("Rien de votre maison n'est lu ni modifié, et rien n'est gardé : tout disparaît quand vous quittez la démonstration.");
+                ui.add_space(8.0);
+                if let Some(url) = &st.url {
+                    ui.label("Adresse");
+                    self.copy_field(ui, "demo-url", url);
+                }
+                ui.label("Compte : demo");
+                // Le mot de passe n'est pas écrit : il se copie.
+                if let Some(password) = &st.demo_password {
+                    ui.horizontal(|ui| {
+                        ui.label("Mot de passe : copiez-le");
+                        self.copy_button(ui, "demo-password", password);
+                    });
+                }
+                if let Some(url) = &st.url {
+                    if ui.button("Ouvrir dans le navigateur").clicked() {
+                        system::open_url(url);
+                    }
+                }
+            },
+        )
     }
 
     // ---- appareils -----------------------------------------------------------------------------
 
     fn devices_page(&mut self, ui: &mut egui::Ui, st: &State) {
-        let (Phase::Running, Some(hub)) = (&st.phase, st.hub.as_ref().map(|h| h.0.clone())) else {
-            return self.needs_server(ui);
+        let Some(hub) = st.hub.as_ref().map(|h| h.0.clone()) else {
+            return;
         };
         let health = &st.health;
         let t = theme::tokens();
-        if health.total == 0 {
-            widgets::headline(ui, Level::Info, "Aucun appareil pour l'instant", None);
+        let sentence = if health.total == 0 {
+            "Aucun appareil pour l'instant.".to_string()
         } else {
-            ui.label(
-                RichText::new(overview::devices_sentence(health))
-                    .size(t.font.size.heading)
-                    .strong(),
-            );
-            ui.add_space(t.space.md);
+            overview::devices_sentence(health)
+        };
+        if widgets::page_header(
+            ui,
+            "Appareils",
+            Some(&sentence),
+            Some("Ajouter un appareil…"),
+        ) {
+            self.sheet = Some(Sheet::AddDevice);
         }
         if !health.unreachable_details.is_empty() {
             let mut retry = None;
             widgets::section(ui, "Injoignables en ce moment", |ui| {
                 for d in &health.unreachable_details {
                     ui.horizontal(|ui| {
-                        widgets::state_icon(ui, Level::Warn, 14.0);
+                        widgets::state_icon(ui, ostal_server_app::overview::Level::Warn, 14.0);
                         let mut line = d.name.clone();
                         if let Some(room) = &d.room {
                             line.push_str(&format!(" · {room}"));
@@ -1054,25 +1022,6 @@ impl App {
                 }
             });
         }
-        // Repliée : l'ajout ne se fait pas ici, mais dans Ostal.
-        let id = ui.make_persistent_id("add_device_open");
-        let mut open = ui.data_mut(|d| *d.get_persisted_mut_or(id, false));
-        let toggled = widgets::fold_card(ui, "Ajouter un appareil", Some("3 étapes"), open, |ui| {
-            widgets::step(ui, 1, StepState::Todo, |ui| {
-                ui.label("Dans l'app Maison (iPhone, iPad ou Mac) : appui long sur l'appareil, puis Réglages (la roue dentée).");
-            });
-            widgets::step(ui, 2, StepState::Todo, |ui| {
-                ui.label("Tout en bas : « Activer le mode jumelage ». Maison affiche un code à 11 chiffres, valable quelques minutes.");
-            });
-            widgets::step(ui, 3, StepState::Todo, |ui| {
-                ui.label("Dans Ostal : « + Ajouter », collez le code, puis « Appairer ».");
-            });
-            widgets::hint(ui, "L'appareil reste aussi dans Maison. Un capteur sur pile doit être réveillé (appui sur son bouton) juste avant l'étape 2.");
-        });
-        if toggled {
-            open = !open;
-            ui.data_mut(|d| d.insert_persisted(id, open));
-        }
         widgets::hint(
             ui,
             "Pour voir et piloter vos appareils, utilisez Ostal sur l'ordinateur ou l'iPhone.",
@@ -1082,13 +1031,13 @@ impl App {
     // ---- caméras -------------------------------------------------------------------------------
 
     fn cameras_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, st: &State) {
-        let (Phase::Running, Some(hub)) = (&st.phase, st.hub.as_ref().map(|h| h.0.clone())) else {
-            return self.needs_server(ui);
+        let Some(hub) = st.hub.as_ref().map(|h| h.0.clone()) else {
+            return;
         };
-        if self.descriptions_open {
+        if self.page == Page::Descriptions {
             if self.descriptions.show(ui, &hub) {
-                self.descriptions_open = false;
                 self.descriptions.reset();
+                self.page = Page::Cameras;
             }
             return;
         }
@@ -1096,6 +1045,7 @@ impl App {
             return self.cameras.show(ui, ctx, &hub);
         }
         let p = theme::palette(ui);
+        widgets::page_header(ui, "Caméras", None, None);
         widgets::section(ui, "Vos caméras", |ui| {
             self.cameras.show(ui, ctx, &hub);
         });
@@ -1131,7 +1081,7 @@ impl App {
             open = ui.button("Configurer…").clicked();
         });
         if open {
-            self.descriptions_open = true;
+            self.go(Dest::page(Page::Descriptions));
         }
     }
 
@@ -1161,74 +1111,21 @@ impl App {
         });
     }
 
-    fn connect_page(&mut self, ui: &mut egui::Ui, st: &State) {
-        let (Phase::Running, Some(hub)) = (&st.phase, st.hub.as_ref().map(|h| h.0.clone())) else {
-            return self.needs_server(ui);
-        };
-        self.refresh_public(st);
-        let summaries = [
-            Some("Adresse et code de vérification".to_string()),
-            Some(match &self.web {
-                _ if self.public.is_some() => "Adresse publique réglée".to_string(),
-                WebAccess::On { .. } => "Activé".to_string(),
-                WebAccess::Checking => "vérification…".to_string(),
-                _ => "pas activé".to_string(),
-            }),
-            Some({
-                let n = hub.push().status().subscriptions.len();
-                match n {
-                    0 => "aucun appareil abonné".to_string(),
-                    1 => "1 appareil abonné".to_string(),
-                    n => format!("{n} appareils abonnés"),
-                }
-            }),
-            Some(
-                if hub.window_has_mode_token() {
-                    "Code secret : en service"
-                } else {
-                    "pas encore de code secret"
-                }
-                .to_string(),
-            ),
-        ];
-        let titles = [
-            "Depuis un ordinateur de la maison",
-            "Depuis l'iPhone, même hors de la maison",
-            "Notifications sur l'iPhone et l'iPad",
-            "Changer de mode automatiquement",
-        ];
-        // Une seule carte ouverte à la fois : cliquer l'ouverte la replie.
-        let mut clicked = None;
-        for (i, title) in titles.iter().enumerate() {
-            let open = self.connect_open == i;
-            let toggled =
-                widgets::fold_card(ui, title, summaries[i].as_deref(), open, |ui| match i {
-                    0 => {
-                        self.desktop_steps(ui, st);
-                        widgets::hint(
-                            ui,
-                            "Mot de passe oublié ? Il se remplace dans l'onglet Réglages.",
-                        );
-                    }
-                    1 => self.remote_steps(ui, st),
-                    2 => self.push_section(ui, &hub),
-                    _ => self.shortcuts_steps(ui, &hub),
-                });
-            if toggled {
-                clicked = Some(i);
+    fn computers_page(&mut self, ui: &mut egui::Ui, st: &State) {
+        widgets::page_header(ui, "Ordinateurs", None, None);
+        widgets::section(ui, "Connecter un Mac de la maison", |ui| {
+            self.desktop_steps(ui, st);
+            if ui.link("Mot de passe oublié ?").clicked() {
+                self.go(Dest::page(Page::Accounts));
             }
-        }
-        if let Some(i) = clicked {
-            // Le code secret n'est montré qu'une fois : il disparaît avec sa carte.
-            if self.connect_open == 3 {
-                self.mode_token_shown = None;
-            }
-            self.connect_open = if self.connect_open == i {
-                usize::MAX
-            } else {
-                i
-            };
-        }
+        });
+    }
+
+    fn remote_page(&mut self, ui: &mut egui::Ui, st: &State) {
+        widgets::page_header(ui, "iPhone et accès à distance", None, None);
+        widgets::card(ui, |ui| self.remote_steps(ui, st));
+        self.public_section(ui, st);
+        self.relays_section(ui, st);
     }
 
     /// L'accès à distance par Tailscale, pas à pas : chaque étape dit où on en est.
@@ -1237,7 +1134,7 @@ impl App {
         ui.label("Ostal s'ouvre dans Safari sur l'iPhone, à la maison comme ailleurs. Rien n'est ouvert sur Internet : l'iPhone et ce Mac se retrouvent par Tailscale, un réseau privé gratuit pour un usage personnel.");
         if let Some(public) = &self.public {
             ui.add_space(4.0);
-            ui.label(RichText::new(format!("Une adresse publique est réglée ({public}) : c'est elle qu'il faut ouvrir sur l'iPhone, à l'étape 4. Elle se change dans Réglages.")).color(p.text_secondary));
+            ui.label(RichText::new(format!("Une adresse publique est réglée ({public}) : c'est elle qu'il faut ouvrir sur l'iPhone, à l'étape 4. Elle se change plus bas, dans « Adresse publique ».")).color(p.text_secondary));
         }
         ui.add_space(6.0);
         let web = self.web.clone();
@@ -1396,13 +1293,12 @@ impl App {
         ui.label("Ostal peut prévenir l'iPhone ou l'iPad, même app fermée : passage devant une caméra, pile faible, appareil injoignable, règle « Notifier ».");
         ui.add_space(4.0);
         let mut enabled = status.enabled;
-        if ui
-            .checkbox(
-                &mut enabled,
-                "Envoyer les notifications aux appareils abonnés",
-            )
-            .changed()
-        {
+        if widgets::switch_row(
+            ui,
+            "Envoyer les notifications",
+            "Aux appareils abonnés.",
+            &mut enabled,
+        ) {
             self.set_push(enabled, hub);
         }
         ui.add_space(4.0);
@@ -1463,7 +1359,7 @@ impl App {
             |ui| {
                 ui.label(RichText::new("Accès à distance activé").strong());
                 if !remote {
-                    ui.label("Activez d'abord l'accès à distance, juste au-dessus : Raccourcis en a besoin.");
+                    ui.label("Activez d'abord l'accès à distance, dans la page « Accès à distance » : Raccourcis en a besoin.");
                 }
             },
         );
@@ -1587,76 +1483,15 @@ impl App {
         }
     }
 
-    // ---- réglages ------------------------------------------------------------------------------
+    // ---- Ce Mac --------------------------------------------------------------------------------
 
-    fn settings_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, st: &State) {
+    fn this_mac_page(&mut self, ui: &mut egui::Ui, st: &State) {
         let p = theme::palette(ui);
-        if st.phase == Phase::Running {
-            if self.accounts.is_open() {
-                if self.accounts.show(
-                    ui,
-                    ctx,
-                    &st.data_dir,
-                    st.auth.as_ref().map(|a| &a.0),
-                    st.hub.as_ref().map(|h| &h.0),
-                ) {
-                    self.accounts.reset();
-                }
-                return;
-            }
-            if self.presence.is_open() {
-                if self.presence.show(
-                    ui,
-                    ctx,
-                    &st.data_dir,
-                    st.auth.as_ref().map(|a| &a.0),
-                    st.hub.as_ref().map(|h| &h.0),
-                ) {
-                    self.presence.reset();
-                }
-                return;
-            }
-            if self.agents.is_open() {
-                if self.agents.show(
-                    ui,
-                    ctx,
-                    &st.data_dir,
-                    st.auth.as_ref().map(|a| &a.0),
-                    st.hub.as_ref().map(|h| &h.0),
-                ) {
-                    self.agents.reset();
-                }
-                return;
-            }
-            widgets::section(ui, "Comptes", |ui| {
-                ui.label("Chaque personne de la maison a son compte : l'identifiant et le mot de passe qu'elle entre sur son téléphone ou son ordinateur.");
-                if let Some(n) = &st.notice {
-                    notice_label(ui, n);
-                }
-                if ui.button("Gérer les comptes…").clicked() {
-                    self.accounts.open();
-                }
+        widgets::page_header(ui, "Ce Mac", None, None);
+        if let Some(migrated) = &st.migrated {
+            widgets::section(ui, "Ancienne application", |ui| {
+                ui.label(migrated);
             });
-        }
-        if st.phase == Phase::Running {
-            widgets::section(ui, "Présence", |ui| {
-                ui.label("Ostal sait qui est à la maison grâce au Wi-Fi de la box. La maison peut passer en Absent quand plus personne n'est là, et en Présent dès qu'une personne arrive.");
-                if ui.button("Régler la présence…").clicked() {
-                    self.presence.open();
-                }
-            });
-        }
-        if st.phase == Phase::Running {
-            widgets::section(ui, "Agents IA", |ui| {
-                ui.label("Claude Code, Cursor et d'autres agents peuvent lire la maison, et la commander si vous le permettez. C'est éteint tant que vous ne l'allumez pas.");
-                if ui.button("Régler les agents IA…").clicked() {
-                    self.agents.open();
-                }
-            });
-        }
-        if st.phase == Phase::Running {
-            self.public_section(ui, st);
-            self.relays_section(ui, st);
         }
         widgets::section(ui, "Démarrage et veille", |ui| {
             if self.login_available() {

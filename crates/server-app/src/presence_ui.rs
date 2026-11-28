@@ -218,10 +218,6 @@ pub struct PresenceUi {
 }
 
 impl PresenceUi {
-    pub fn is_open(&self) -> bool {
-        self.open
-    }
-
     /// Une saisie est en cours (le mot de passe) : on ne la jette pas sans prévenir.
     pub fn editing(&self) -> bool {
         self.open && self.editing
@@ -292,12 +288,7 @@ impl PresenceUi {
     ) -> bool {
         self.poll();
         let p = theme::palette(ui);
-        let mut leave = false;
-        ui.horizontal(|ui| {
-            leave = ui.link("‹ Réglages").clicked();
-            ui.label(RichText::new("›").color(p.text_secondary));
-            ui.label(RichText::new("Présence").color(p.text_secondary));
-        });
+        let leave = false;
         let Some(hub) = hub else {
             ui.add_space(8.0);
             ui.label("La présence se règle quand le serveur tourne.");

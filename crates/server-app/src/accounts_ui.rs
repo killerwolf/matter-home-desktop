@@ -85,10 +85,6 @@ pub struct AccountsUi {
 
 impl AccountsUi {
     /// La page est ouverte (liste, ajout ou fiche).
-    pub fn is_open(&self) -> bool {
-        self.view != View::Closed
-    }
-
     /// Une saisie est en cours : on ne la jette pas sans prévenir.
     pub fn editing(&self) -> bool {
         self.view == View::Add || self.password.open
@@ -308,11 +304,10 @@ impl AccountsUi {
 
     fn list(&mut self, ui: &mut egui::Ui, busy: bool) -> bool {
         let p = theme::palette(ui);
-        let leave = Self::breadcrumb(ui, "Réglages", "Comptes");
-        ui.add_space(4.0);
+        let leave = false;
         let mut add = false;
         ui.horizontal(|ui| {
-            ui.heading("Comptes du foyer");
+            ui.heading("Comptes");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 add = ui
                     .add_enabled(!busy, egui::Button::new("+ Ajouter un compte"))

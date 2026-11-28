@@ -9,14 +9,15 @@
 
 use protocol::mode::HomeMode;
 
-use crate::overview::{Overview, Tab};
+use crate::dest::{Dest, Page};
+use crate::overview::Overview;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     /// L'action proposée par le résumé (`Overview::fix`) : ouvre la fenêtre là où ça se règle.
     Fix,
-    /// Ouvrir la fenêtre sur un onglet.
-    Open(Tab),
+    /// Ouvrir la fenêtre sur une destination.
+    Open(Dest),
     Quit,
     /// Choisir le mode de la maison (sous-menu « Mode »).
     Mode(HomeMode),
@@ -26,12 +27,13 @@ impl Action {
     pub fn id(self) -> &'static str {
         match self {
             Action::Fix => "fix",
-            Action::Open(Tab::Overview) => "open-vue",
-            Action::Open(Tab::Devices) => "open-appareils",
-            Action::Open(Tab::Cameras) => "open-cameras",
-            Action::Open(Tab::Connect) => "open-connexion",
-            Action::Open(Tab::Journal) => "open-journal",
-            Action::Open(Tab::Settings) => "open-reglages",
+            Action::Open(d) if d == Dest::page(Page::Overview) => "open-vue",
+            Action::Open(d) if d == Dest::page(Page::Devices) => "open-appareils",
+            Action::Open(d) if d == Dest::page(Page::Cameras) => "open-cameras",
+            Action::Open(d) if d == Dest::page(Page::Computers) => "open-connexion",
+            Action::Open(d) if d == Dest::page(Page::History) => "open-journal",
+            Action::Open(d) if d == Dest::page(Page::ThisMac) => "open-reglages",
+            Action::Open(_) => "open-autre",
             Action::Quit => "quit",
             Action::Mode(HomeMode::Present) => "mode-present",
             Action::Mode(HomeMode::Absent) => "mode-absent",
@@ -43,7 +45,17 @@ impl Action {
     pub fn all() -> impl Iterator<Item = Action> {
         [Action::Fix, Action::Quit]
             .into_iter()
-            .chain(Tab::ALL.map(Action::Open))
+            .chain(
+                [
+                    Page::Overview,
+                    Page::Devices,
+                    Page::Cameras,
+                    Page::Computers,
+                    Page::History,
+                    Page::ThisMac,
+                ]
+                .map(|page| Action::Open(Dest::page(page))),
+            )
             .chain(HomeMode::ALL.map(Action::Mode))
     }
 
@@ -123,16 +135,19 @@ pub fn build(i: &MenuInput<'_>) -> Vec<Entry> {
         });
         m.push(Entry::Separator);
     }
-    m.push(item(Action::Open(Tab::Overview), "Ouvrir Ostal Server…"));
+    m.push(item(
+        Action::Open(Dest::page(Page::Overview)),
+        "Ouvrir Ostal Server…",
+    ));
     // Ces deux onglets n'ont de contenu que lorsque le serveur tourne.
     if i.mode.is_some() {
         m.push(item(
-            Action::Open(Tab::Connect),
+            Action::Open(Dest::page(Page::Computers)),
             "Connecter un Mac ou un iPhone…",
         ));
-        m.push(item(Action::Open(Tab::Cameras), "Caméras…"));
+        m.push(item(Action::Open(Dest::page(Page::Cameras)), "Caméras…"));
     }
-    m.push(item(Action::Open(Tab::Settings), "Réglages…"));
+    m.push(item(Action::Open(Dest::page(Page::ThisMac)), "Réglages…"));
     m.push(Entry::Separator);
     m.push(item(Action::Quit, "Quitter Ostal Server…"));
     m
@@ -198,10 +213,10 @@ mod tests {
         assert_eq!(
             actions(&menu),
             [
-                Action::Open(Tab::Overview),
-                Action::Open(Tab::Connect),
-                Action::Open(Tab::Cameras),
-                Action::Open(Tab::Settings),
+                Action::Open(Dest::page(Page::Overview)),
+                Action::Open(Dest::page(Page::Computers)),
+                Action::Open(Dest::page(Page::Cameras)),
+                Action::Open(Dest::page(Page::ThisMac)),
                 Action::Quit
             ]
         );
@@ -307,8 +322,8 @@ mod tests {
             actions(&menu),
             [
                 Action::Fix,
-                Action::Open(Tab::Overview),
-                Action::Open(Tab::Settings),
+                Action::Open(Dest::page(Page::Overview)),
+                Action::Open(Dest::page(Page::ThisMac)),
                 Action::Quit
             ]
         );

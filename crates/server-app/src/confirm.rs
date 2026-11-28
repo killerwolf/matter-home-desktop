@@ -151,6 +151,48 @@ pub fn ask(what: &Confirmation) -> bool {
     ask_with(what, show_native)
 }
 
+/// Ce que l'utilisateur veut faire d'une page modifiée qu'il quitte (alerte A15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Leave {
+    Save,
+    Discard,
+    Stay,
+}
+
+/// Le bouton qui enregistre, et celui qui jette.
+pub const SAVE: &str = "Enregistrer";
+pub const DISCARD: &str = "Ne pas enregistrer";
+
+/// Lit la réponse de l'alerte A15 : tout ce qui n'est ni « Enregistrer » ni « Ne pas
+/// enregistrer » reste sur la page.
+pub fn leave_of(result: &MessageDialogResult) -> Leave {
+    match result {
+        MessageDialogResult::Yes => Leave::Save,
+        MessageDialogResult::No => Leave::Discard,
+        MessageDialogResult::Custom(text) if text == SAVE => Leave::Save,
+        MessageDialogResult::Custom(text) if text == DISCARD => Leave::Discard,
+        _ => Leave::Stay,
+    }
+}
+
+/// « Enregistrer les changements ? » avant de quitter une page modifiée.
+pub fn ask_leave() -> Leave {
+    leave_of(
+        &MessageDialog::new()
+            .set_level(MessageLevel::Warning)
+            .set_title("Enregistrer les changements ?")
+            .set_description(
+                "Vos changements sur cette page seront perdus si vous ne les enregistrez pas.",
+            )
+            .set_buttons(MessageButtons::YesNoCancelCustom(
+                SAVE.into(),
+                DISCARD.into(),
+                CANCEL.into(),
+            ))
+            .show(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
