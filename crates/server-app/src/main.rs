@@ -5,7 +5,7 @@
 //! - `--demo-setup`           : comme `--demo`, mais en passant par la fenêtre de configuration
 //! - `--data-dir DOSSIER`     : autre dossier de données (essais)
 //! - `--listen ADRESSE:PORT`  : adresse d'écoute (défaut 0.0.0.0:8443 ; en démo 127.0.0.1:0)
-//! - `--open ONGLET`          : ouvre la fenêtre sur cet onglet au lancement (essais, captures)
+//! - `--open PAGE`            : ouvre la fenêtre sur cette page ou feuille au lancement (essais, captures)
 
 mod accounts_ui;
 mod agents_ui;
@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use ostal_server::logfile::RotatingLog;
 use ostal_server::persistence;
 use ostal_server_app::controller::{self, Config};
-use ostal_server_app::overview::Tab;
+use ostal_server_app::dest::Dest;
 use ostal_server_app::signals;
 use ostal_server_app::startup::{Holder, LockOutcome};
 
@@ -35,8 +35,11 @@ Usage :
   ostal-server-app --demo-blocked    comme --demo, avec l'état Arrêt (ancienne application ouverte)
   ostal-server-app --data-dir DOSSIER  autre dossier de données
   ostal-server-app --listen ADRESSE:PORT  adresse d'écoute (défaut 0.0.0.0:8443)
-  ostal-server-app --open ONGLET     ouvre la fenêtre au lancement sur un onglet :
-                                           vue, appareils, cameras, connexion, journal ou reglages
+  ostal-server-app --open PAGE       ouvre la fenêtre au lancement sur une page :
+                                           vue, appareils, cameras, historique, ordinateurs, acces,
+                                           notifications, raccourcis, comptes, presence, agents,
+                                           extensions, ce-mac ; ou sur une feuille (ajouter-appareil,
+                                           activer-acces, code-secret…)
   ostal-server-app --version | --help";
 
 extern "C" {
@@ -81,7 +84,7 @@ fn main() -> eframe::Result {
     let data_dir_arg = take_value(&mut args, "--data-dir");
     let listen_arg = take_value(&mut args, "--listen");
     let open = take_value(&mut args, "--open").map(|key| {
-        Tab::from_key(&key).unwrap_or_else(|| usage(&format!("onglet inconnu : {key}")))
+        Dest::from_key(&key).unwrap_or_else(|| usage(&format!("destination inconnue : {key}")))
     });
     if let Some(unknown) = args.first() {
         usage(&format!("Option inconnue : {unknown}"));

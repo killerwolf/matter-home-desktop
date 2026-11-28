@@ -62,152 +62,45 @@ pub fn hint(ui: &mut egui::Ui, text: &str) {
     ui.add(egui::Label::new(RichText::new(text).small().color(p.text_secondary)).wrap());
 }
 
-/// L'icône d'un état, dessinée (aucune police ne garantit les symboles) : coche, cercle barré,
-/// croix ou anneau, de la couleur de l'état.
+/// L'icône d'un état, dessinée (aucune police ne garantit les symboles) : cercle coché, triangle,
+/// cercle « ! » ou anneau, de la couleur de l'état. La forme dit l'état sans la couleur.
 pub fn state_icon(ui: &mut egui::Ui, level: Level, size: f32) {
     let color = level_color(ui, level);
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-    let (c, k) = (rect.center(), size / 24.0);
+    paint_state(ui.painter(), rect, level, color);
+}
+
+pub fn paint_state(painter: &egui::Painter, rect: egui::Rect, level: Level, color: Color32) {
+    let k = rect.width() / 24.0;
     let at = |x: f32, y: f32| rect.min + Vec2::new(x, y) * k;
-    let stroke = Stroke::new(2.0, color);
-    let painter = ui.painter();
-    painter.circle_stroke(c, 9.0 * k, stroke);
+    let stroke = Stroke::new((2.0 * k).clamp(1.5, 2.0), color);
+    let mark = |painter: &egui::Painter, top: f32, bottom: f32, dot: f32| {
+        painter.line_segment([at(12.0, top), at(12.0, bottom)], stroke);
+        painter.circle_filled(at(12.0, dot), stroke.width * 0.7, color);
+    };
     match level {
         Level::Ok => {
+            painter.circle_stroke(rect.center(), 10.0 * k, stroke);
             painter.add(egui::Shape::line(
                 vec![at(7.5, 12.5), at(10.8, 15.8), at(16.5, 9.0)],
                 stroke,
             ));
         }
         Level::Warn => {
-            painter.line_segment([at(5.6, 18.4), at(18.4, 5.6)], stroke);
+            painter.add(egui::Shape::closed_line(
+                vec![at(12.0, 3.0), at(22.0, 20.5), at(2.0, 20.5)],
+                stroke,
+            ));
+            mark(painter, 9.0, 13.5, 17.0);
         }
         Level::Error => {
-            painter.line_segment([at(9.0, 9.0), at(15.0, 15.0)], stroke);
-            painter.line_segment([at(15.0, 9.0), at(9.0, 15.0)], stroke);
+            painter.circle_stroke(rect.center(), 10.0 * k, stroke);
+            mark(painter, 7.5, 13.0, 16.5);
         }
-        Level::Info => {}
-    }
-}
-
-/// La phrase d'état du haut de la vue d'ensemble : une icône, le titre de 18 px (en `error`
-/// quand le serveur est arrêté sur une erreur) et une ligne en dessous. Pas de carte : la
-/// phrase est la page.
-pub fn headline(ui: &mut egui::Ui, level: Level, text: &str, detail: Option<&str>) {
-    let t = theme::tokens();
-    let p = theme::palette(ui);
-    let color = if level == Level::Error {
-        p.error
-    } else {
-        p.text
-    };
-    ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 10.0;
-        ui.add_space(2.0);
-        ui.vertical(|ui| {
-            ui.add_space(3.0);
-            state_icon(ui, level, 20.0);
-        });
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
-            ui.label(
-                RichText::new(text)
-                    .size(t.font.size.heading)
-                    .strong()
-                    .color(color),
-            );
-            if let Some(detail) = detail {
-                ui.add(egui::Label::new(RichText::new(detail).color(p.text_secondary)).wrap());
-            }
-        });
-    });
-    ui.add_space(t.space.md);
-}
-
-/// Une ligne de la carte État : le titre, puis l'icône d'état et la phrase (elle passe à la
-/// ligne). Le bouton va à droite quand son texte est court (« Voir »), sinon sous la phrase,
-/// suivi de `hint`. Rend `true` si le bouton est cliqué.
-pub fn status_line(
-    ui: &mut egui::Ui,
-    level: Level,
-    title: &str,
-    text: &str,
-    action: Option<&str>,
-    hint: Option<&str>,
-) -> bool {
-    let t = theme::tokens();
-    let p = theme::palette(ui);
-    let color = level_color(ui, level);
-    let short = action.is_some_and(|a| a.chars().count() <= 12);
-    let right = if short { 72.0 } else { 0.0 };
-    let mut clicked = false;
-    ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = t.space.sm;
-        // Libellé aligné à gauche dans sa colonne (add_sized le centrerait).
-        ui.allocate_ui_with_layout(Vec2::new(112.0, 18.0), Layout::top_down(Align::Min), |ui| {
-            ui.set_min_size(Vec2::new(112.0, 18.0));
-            ui.set_max_width(112.0);
-            ui.add(egui::Label::new(RichText::new(title).strong()));
-        });
-        ui.vertical(|ui| {
-            ui.set_width((ui.available_width() - right - 8.0).max(120.0));
-            ui.spacing_mut().item_spacing.y = 4.0;
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
-                ui.vertical(|ui| {
-                    ui.add_space(2.0);
-                    state_icon(ui, level, 14.0);
-                });
-                let mut word = RichText::new(text).color(if level == Level::Info {
-                    p.text_secondary
-                } else {
-                    color
-                });
-                if level.needs_attention() {
-                    word = word.strong();
-                }
-                ui.add(egui::Label::new(word).wrap());
-            });
-            if let (Some(action), false) = (action, short) {
-                clicked = theme::secondary_button(ui, action).clicked();
-            }
-            if let Some(hint) = hint {
-                self::hint(ui, hint);
-            }
-        });
-        if let (Some(action), true) = (action, short) {
-            ui.with_layout(Layout::right_to_left(Align::TOP), |ui| {
-                clicked = theme::secondary_button(ui, action).clicked();
-            });
+        Level::Info => {
+            painter.circle_stroke(rect.center(), 9.0 * k, stroke);
         }
-    });
-    ui.add_space(t.space.xs);
-    clicked
-}
-
-/// Une ligne cliquable pleine largeur, avec un « › » à droite (« Que voulez-vous faire ? »).
-pub fn link_row(ui: &mut egui::Ui, text: &str) -> bool {
-    let p = theme::palette(ui);
-    let (rect, response) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), 24.0), Sense::click());
-    if response.hovered() {
-        ui.painter().rect_filled(rect, 6.0, p.surface_alt);
     }
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text));
-    ui.painter().text(
-        rect.left_center() + Vec2::new(6.0, 0.0),
-        Align2::LEFT_CENTER,
-        text,
-        FontId::proportional(13.0),
-        p.text,
-    );
-    chevron(
-        ui,
-        rect.right_center() - Vec2::new(10.0, 0.0),
-        false,
-        p.text_secondary,
-    );
-    response.clicked()
 }
 
 /// Un chevron dessiné : « › » (fermé) ou « ⌄ » (ouvert).
@@ -233,65 +126,6 @@ pub fn chevron(ui: &egui::Ui, at: egui::Pos2, open: bool, color: Color32) {
             stroke,
         );
     }
-}
-
-/// Une carte repliable : le titre et, à droite, un résumé et un chevron. Rend `true` quand
-/// l'en-tête est cliqué ; le contenu ne se dessine que si `open`.
-pub fn fold_card(
-    ui: &mut egui::Ui,
-    title: &str,
-    summary: Option<&str>,
-    open: bool,
-    add: impl FnOnce(&mut egui::Ui),
-) -> bool {
-    let t = theme::tokens();
-    let p = theme::palette(ui);
-    let mut toggled = false;
-    theme::card_frame(ui)
-        .inner_margin(egui::Margin::symmetric(18, 10))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            let (rect, response) =
-                ui.allocate_exact_size(Vec2::new(ui.available_width(), 24.0), Sense::click());
-            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
-            let painter = ui.painter();
-            painter.text(
-                rect.left_center(),
-                Align2::LEFT_CENTER,
-                title,
-                FontId::proportional(t.font.size.title),
-                p.text,
-            );
-            let mut right = rect.right() - 8.0;
-            if let Some(summary) = summary {
-                let galley = painter.layout_no_wrap(
-                    summary.to_string(),
-                    FontId::proportional(t.font.size.body),
-                    p.text_secondary,
-                );
-                let w = galley.size().x;
-                painter.galley(
-                    egui::pos2(right - 12.0 - w, rect.center().y - galley.size().y / 2.0),
-                    galley,
-                    p.text_secondary,
-                );
-                right -= 12.0 + w;
-            }
-            let _ = right;
-            chevron(
-                ui,
-                egui::pos2(rect.right() - 8.0, rect.center().y),
-                open,
-                p.text_secondary,
-            );
-            toggled = response.clicked();
-            if open {
-                ui.add_space(t.space.sm);
-                add(ui);
-            }
-        });
-    ui.add_space(t.space.sm);
-    toggled
 }
 
 /// Un bandeau d'erreur : la cause, « Réessayer » si on peut reprendre, et « ✕ ». Rend
@@ -387,30 +221,228 @@ pub fn value_box(ui: &mut egui::Ui, value: &str) {
         });
 }
 
-/// Un bouton de mode (« Présent », « Absent »…) de 132 × 32 : le mode actuel est plein (Lueur
-/// pour Présent, `accent_soft` pour les autres), les autres sont des boutons secondaires.
-pub fn mode_button(
+/// L'en-tête d'une page : le titre, une phrase d'état et, à droite, l'action principale (une
+/// seule par écran). Rend `true` quand elle est cliquée.
+pub fn page_header(
     ui: &mut egui::Ui,
-    label: &str,
-    selected: bool,
-    present: bool,
-) -> egui::Response {
+    title: &str,
+    subtitle: Option<&str>,
+    action: Option<&str>,
+) -> bool {
     let t = theme::tokens();
     let p = theme::palette(ui);
-    let (fill, text, stroke) = match (selected, present) {
-        (true, true) => (p.lueur, p.on_lueur, Stroke::new(1.0, p.lueur)),
-        (true, false) => (p.accent_soft, p.accent_text, Stroke::new(1.5, p.accent)),
-        (false, _) => (p.surface_alt, p.text, Stroke::new(1.0, p.line)),
-    };
-    let mut word = RichText::new(label).size(t.font.size.body).color(text);
-    if selected {
-        word = word.strong();
+    let mut clicked = false;
+    ui.allocate_ui_with_layout(
+        Vec2::new(ui.available_width(), 44.0),
+        Layout::right_to_left(Align::Center),
+        |ui| {
+            if let Some(action) = action {
+                let button = egui::Button::new(RichText::new(action).color(p.on_accent).strong())
+                    .fill(p.accent)
+                    .stroke(Stroke::NONE)
+                    .min_size(Vec2::new(0.0, 32.0))
+                    .corner_radius(egui::CornerRadius::same(t.radius.md));
+                clicked = ui.add(button).clicked();
+                ui.add_space(t.space.md);
+            }
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.add(
+                    egui::Label::new(RichText::new(title).size(t.font.size.heading).strong())
+                        .wrap(),
+                );
+                if let Some(subtitle) = subtitle {
+                    ui.add(
+                        egui::Label::new(RichText::new(subtitle).color(p.text_secondary)).wrap(),
+                    );
+                }
+            });
+        },
+    );
+    ui.add_space(t.space.md);
+    clicked
+}
+
+/// Une rangée qui mène ailleurs : un titre, sa valeur (avec l'icône de son état) et un chevron.
+/// La rangée entière est cliquable.
+pub fn nav_row(ui: &mut egui::Ui, level: Level, title: &str, value: &str) -> bool {
+    let p = theme::palette(ui);
+    let id = ui.next_auto_id();
+    let top = ui.cursor().min;
+    let hover = ui
+        .ctx()
+        .read_response(id)
+        .is_some_and(|r| r.hovered() || r.has_focus());
+    let background = ui.painter().add(egui::Shape::Noop);
+    let inner = ui.horizontal_top(|ui| {
+        ui.set_min_height(22.0);
+        ui.spacing_mut().item_spacing.x = 8.0;
+        ui.allocate_ui_with_layout(Vec2::new(132.0, 18.0), Layout::top_down(Align::Min), |ui| {
+            ui.set_min_width(132.0);
+            ui.label(RichText::new(title).strong());
+        });
+        ui.vertical(|ui| {
+            ui.add_space(2.0);
+            state_icon(ui, level, 14.0);
+        });
+        ui.vertical(|ui| {
+            ui.set_width((ui.available_width() - 18.0).max(80.0));
+            ui.add(egui::Label::new(RichText::new(value).color(p.text)).wrap());
+        });
+    });
+    let rect = egui::Rect::from_min_max(
+        top,
+        egui::pos2(top.x + ui.available_width(), inner.response.rect.bottom()),
+    );
+    let response = ui.interact(rect, id, Sense::click());
+    ui.skip_ahead_auto_ids(1);
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{title} : {value}"))
+    });
+    if hover {
+        ui.painter().set(
+            background,
+            egui::Shape::rect_filled(rect.expand2(Vec2::new(6.0, 3.0)), 6.0, p.surface_alt),
+        );
     }
-    ui.add(
-        egui::Button::new(word)
-            .fill(fill)
-            .stroke(stroke)
-            .min_size(Vec2::new(132.0, 32.0))
-            .corner_radius(egui::CornerRadius::same(t.radius.md)),
-    )
+    chevron(
+        ui,
+        egui::pos2(rect.right() - 6.0, rect.center().y),
+        false,
+        p.text_secondary,
+    );
+    ui.add_space(6.0);
+    response.clicked()
+}
+
+/// Un contrôle segmenté (contour de contrôle à 3:1). Rend l'indice cliqué.
+pub fn segmented(ui: &mut egui::Ui, labels: &[&str], selected: usize) -> Option<usize> {
+    let t = theme::tokens();
+    let p = theme::palette(ui);
+    let mut clicked = None;
+    egui::Frame::new()
+        .stroke(Stroke::new(1.0, p.control_line))
+        .corner_radius(egui::CornerRadius::same(t.radius.md))
+        .inner_margin(egui::Margin::same(2))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                let width = (ui.available_width() - 2.0 * (labels.len() as f32 - 1.0))
+                    / labels.len() as f32;
+                for (i, label) in labels.iter().enumerate() {
+                    let mut word = RichText::new(*label);
+                    let fill = if i == selected {
+                        word = word.strong().color(p.on_accent);
+                        p.accent
+                    } else {
+                        word = word.color(p.text);
+                        Color32::TRANSPARENT
+                    };
+                    let button = egui::Button::selectable(i == selected, word)
+                        .fill(fill)
+                        .min_size(Vec2::new(width, 26.0))
+                        .corner_radius(egui::CornerRadius::same(t.radius.sm));
+                    if ui.add(button).clicked() {
+                        clicked = Some(i);
+                    }
+                }
+            });
+        });
+    clicked
+}
+
+/// Un réglage à deux états : son nom et ce qu'il fait à gauche, l'état écrit (« Actif » ou
+/// « Inactif ») et l'interrupteur à droite. Rend `true` quand on vient de le basculer.
+pub fn switch_row(ui: &mut egui::Ui, title: &str, help: &str, on: &mut bool) -> bool {
+    let p = theme::palette(ui);
+    let mut changed = false;
+    ui.horizontal_top(|ui| {
+        ui.with_layout(Layout::right_to_left(Align::TOP), |ui| {
+            ui.add_space(2.0);
+            changed = theme::toggle_switch(ui, on, title).changed();
+            ui.label(RichText::new(if *on { "Actif" } else { "Inactif" }).color(p.text_secondary));
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                ui.add(egui::Label::new(RichText::new(title).strong()).wrap());
+                if !help.is_empty() {
+                    hint(ui, help);
+                }
+            });
+        });
+    });
+    changed
+}
+
+/// Un champ nommé sur toute la largeur, avec son erreur dessous (contour et texte `error`).
+pub fn field(
+    ui: &mut egui::Ui,
+    label: &str,
+    text: &mut String,
+    password: bool,
+    hint_text: &str,
+    error: Option<&str>,
+) -> egui::Response {
+    let p = theme::palette(ui);
+    let name = ui.label(label);
+    let response = ui
+        .add(
+            egui::TextEdit::singleline(text)
+                .desired_width(f32::INFINITY)
+                .password(password)
+                .hint_text(hint_text),
+        )
+        .labelled_by(name.id);
+    if let Some(error) = error {
+        ui.painter().rect_stroke(
+            response.rect,
+            4.0,
+            Stroke::new(1.0, p.error),
+            egui::StrokeKind::Outside,
+        );
+        error_line(ui, error);
+    }
+    ui.add_space(6.0);
+    response
+}
+
+/// Une erreur sous ce qu'elle concerne : l'icône et la phrase.
+pub fn error_line(ui: &mut egui::Ui, text: &str) {
+    let p = theme::palette(ui);
+    ui.horizontal(|ui| {
+        state_icon(ui, Level::Error, 13.0);
+        ui.add(egui::Label::new(RichText::new(text).color(p.error)).wrap());
+    });
+}
+
+/// Le fil d'une fiche : « ‹ Caméras », puis son titre et sa phrase. Rend `true` pour revenir.
+pub fn fiche_header(ui: &mut egui::Ui, parent: &str, title: &str, subtitle: &str) -> bool {
+    let back = ui.link(format!("‹ {parent}")).clicked();
+    page_header(ui, title, (!subtitle.is_empty()).then_some(subtitle), None);
+    back
+}
+
+/// Une ligne « nom : valeur » avec, à droite, un bouton secondaire. Rend `true` au clic.
+pub fn value_row(ui: &mut egui::Ui, title: &str, value: &str, action: Option<&str>) -> bool {
+    let p = theme::palette(ui);
+    let mut clicked = false;
+    ui.horizontal(|ui| {
+        ui.set_min_height(28.0);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if let Some(action) = action {
+                clicked = theme::secondary_button(ui, action).clicked();
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    ui.add(egui::Label::new(RichText::new(title).strong()).wrap());
+                    if !value.is_empty() {
+                        ui.add(
+                            egui::Label::new(RichText::new(value).color(p.text_secondary)).wrap(),
+                        );
+                    }
+                });
+            });
+        });
+    });
+    ui.add_space(4.0);
+    clicked
 }

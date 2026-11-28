@@ -19,16 +19,26 @@ pub enum Period {
     TodayAndYesterday,
     Today,
     Week,
+    Month,
+    Everything,
 }
 
 impl Period {
-    pub const ALL: [Period; 3] = [Period::TodayAndYesterday, Period::Today, Period::Week];
+    pub const ALL: [Period; 5] = [
+        Period::TodayAndYesterday,
+        Period::Today,
+        Period::Week,
+        Period::Month,
+        Period::Everything,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             Period::TodayAndYesterday => "Aujourd'hui et hier",
             Period::Today => "Aujourd'hui",
             Period::Week => "7 derniers jours",
+            Period::Month => "30 derniers jours",
+            Period::Everything => "Tout",
         }
     }
 
@@ -38,6 +48,9 @@ impl Period {
             Period::Today => 0,
             Period::TodayAndYesterday => 1,
             Period::Week => 6,
+            Period::Month => 29,
+            // Le journal garde 6 mois : un an les couvre tous.
+            Period::Everything => 366,
         }
     }
 
@@ -65,8 +78,8 @@ impl Source {
 
     pub fn label(self) -> &'static str {
         match self {
-            Source::All => "Toutes les sources",
-            Source::Agents => "Agents d'IA",
+            Source::All => "Tout",
+            Source::Agents => "Agents IA",
         }
     }
 }
@@ -162,6 +175,18 @@ pub fn load(
     source: Source,
     now: f64,
 ) -> Vec<Entry> {
+    load_up_to(log, user, period, source, now, MAX_ROWS)
+}
+
+/// Comme [`load`], avec au plus `limit` entrées (« Afficher plus »).
+pub fn load_up_to(
+    log: &AuditLog,
+    user: Option<&str>,
+    period: Period,
+    source: Source,
+    now: f64,
+    limit: usize,
+) -> Vec<Entry> {
     let today = Local
         .timestamp_opt(now as i64, 0)
         .single()
@@ -170,7 +195,7 @@ pub fn load(
         &Filter {
             user: user.map(str::to_string),
             since: Some(period.since(today)),
-            limit: Some(MAX_ROWS),
+            limit: Some(limit),
             // Avant la limite : les 500 lignes sont des lignes d'agent, pas les 500 dernières lignes
             // dont quelques-unes seulement en sont.
             agents_only: source == Source::Agents,
@@ -190,6 +215,15 @@ pub fn today() -> NaiveDate {
     Local::now().date_naive()
 }
 
+/// La ligne répond à la recherche (sans tenir compte de la casse) : qui, depuis quoi, ou quoi.
+pub fn matches(row: &Row, query: &str) -> bool {
+    let query = query.trim().to_lowercase();
+    query.is_empty()
+        || [&row.who, &row.from, &row.what]
+            .iter()
+            .any(|t| t.to_lowercase().contains(&query))
+}
+
 /// « 42 lignes », « 1 ligne », « Aucune ligne » : le décompte sous la liste.
 pub fn count_label(shown: usize) -> String {
     match shown {
@@ -206,12 +240,14 @@ pub fn empty_text(period: Period, person: bool, source: Source) -> String {
         Period::Today => "aujourd'hui",
         Period::TodayAndYesterday => "aujourd'hui et hier",
         Period::Week => "ces 7 derniers jours",
+        Period::Month => "ces 30 derniers jours",
+        Period::Everything => "ces 6 derniers mois",
     };
     if source == Source::Agents {
         return if person {
-            format!("Aucun agent d'IA de cette personne n'a rien fait {when}.")
+            format!("Aucun agent IA de cette personne n'a rien fait {when}.")
         } else {
-            format!("Aucun agent d'IA n'a rien fait {when}.")
+            format!("Aucun agent IA n'a rien fait {when}.")
         };
     }
     if person {
@@ -226,6 +262,21 @@ pub const FOOTER: &str = "Gardé 6 mois. Cette activité ne se lit que dans Osta
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_search_looks_at_who_where_and_what() {
+        let row = Row {
+            time: "14:02".into(),
+            who: "Hamdi".into(),
+            from: "iPhone".into(),
+            what: "Mode changé : Présent".into(),
+            tone: Tone::Info,
+        };
+        for q in ["", " hamdi ", "iphone", "PRÉSENT"] {
+            assert!(matches(&row, q), "{q}");
+        }
+        assert!(!matches(&row, "caméra"));
+    }
     use ostal_server::audit::{Action, ConnRef, Who};
     use protocol::wire::Via;
 
@@ -274,7 +325,13 @@ mod tests {
         assert_eq!(Period::default(), Period::TodayAndYesterday);
         assert_eq!(
             Period::ALL.map(Period::label),
-            ["Aujourd'hui et hier", "Aujourd'hui", "7 derniers jours"]
+            [
+                "Aujourd'hui et hier",
+                "Aujourd'hui",
+                "7 derniers jours",
+                "30 derniers jours",
+                "Tout"
+            ]
         );
     }
 
@@ -393,13 +450,10 @@ mod tests {
             .unwrap();
         assert_eq!(command.from, "Agent d'IA · Claude Code");
         assert_eq!(command.who, "Hamdi");
-        assert_eq!(
-            Source::ALL.map(Source::label),
-            ["Toutes les sources", "Agents d'IA"]
-        );
+        assert_eq!(Source::ALL.map(Source::label), ["Tout", "Agents IA"]);
         assert_eq!(
             empty_text(Period::Today, false, Source::Agents),
-            "Aucun agent d'IA n'a rien fait aujourd'hui."
+            "Aucun agent IA n'a rien fait aujourd'hui."
         );
         let _ = std::fs::remove_dir_all(dir);
     }

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>P12 Extensions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 780px; height: 700px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <!-- BARRE DE TITRE macOS (28 px) -->
+  <header style="flex: none; height: 28px; box-sizing: border-box; display: flex; align-items: center; padding: 0 10px; background: #192a35; border-bottom: 1px solid #2a3c47;">
+    <div style="width: 60px; display: flex; align-items: center; gap: 8px;">
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span>
+    </div>
+    <div style="flex: 1; text-align: center; font-size: 13px; font-weight: 600; color: #9aacb5;">Ostal Server</div>
+    <div style="width: 60px;"></div>
+  </header>
+
+  <div style="flex: 1; min-height: 0; display: flex;">
+
+    <!-- BARRE LATÉRALE (184 px) -->
+    <nav aria-label="Pages" style="flex: none; width: 184px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 8px; background: #12202a; border-right: 1px solid #2a3c47;">
+
+      <div style="display: flex; flex-direction: column; gap: 7px;">
+        <a href="P1-va-bien.dc.html" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 10px; border-radius: 6px; color: #e8eef1; text-decoration: none; font-size: 13px; font-weight: 600;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #4cc07e;"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">La maison va bien</span>
+        </a>
+        <div style="height: 1px; background: #2a3c47;"></div>
+      </div>
+
+      <!-- MAISON -->
+      <div style="display: flex; flex-direction: column; gap: 1px;">
+        <div style="height: 22px; display: flex; align-items: center; padding: 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: #9aacb5;">MAISON</div>
+        <a href="P1-va-bien.dc.html" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 8px; border-left: 2px solid transparent; border-radius: 6px; color: #e8eef1; text-decoration: none; font-size: 13px;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Vue d'ensemble</span>
+        </a>
+        <a href="P2-appareils.dc.html" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 8px; border-left: 2px solid transparent; border-radius: 6px; color: #e8eef1; text-decoration: none; font-size: 13px;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Appareils</span>
+        </a>
+        <a href="P3-cameras.dc.html" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 8px; border-left: 2px solid transparent; border-radius: 6px; color: #e8eef1; text-decoration: none; font-size: 13px;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"></path><rect x="2" y="6" width="14" height="12" rx="2"></rect></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Caméras</span>
+        </a>
+        <a href="P4-historique.dc.html" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 8px; border-left: 2px solid transparent; border-radius: 6px; color: #e8eef1; text-decoration: none; font-size: 13px;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Historique</span>
+        </a>
+      </div>
+
+      <!-- ACCÈS -->
+      <div style="display: flex; flex-direction: column; gap: 1px;">
+        <div style="height: 22px; display: flex; align-items: center; padding: 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: #9aacb5;">ACCÈS</div>
+        <a href="P5-ordinateurs.dc.html" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 8px; border-left: 2px solid transparent; border-radius: 6px; color: #e8eef1; text-decoration: none; font-size: 13px;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"></path></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ordinateurs</span>
+        </a>
+        <a href="P6-acces-distance.dc.html" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 8px; border-left: 2px solid transparent; border-radius: 6px; color: #e8eef1; text-decoration: none; font-size: 13px;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Accès à distance</span>
+        </a>
+        <a href="P7-notifications.dc.html" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 8px; border-left: 2px solid transparent; border-radius: 6px; color: #e8eef1; text-decoration: none; font-size: 13px;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><path d="M10.268 21a2 2 0 0 0 3.464 0"></path><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"></path></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Notifications</span>
+        </a>
+        <a href="P8-raccourcis.dc.html" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 8px; border-left: 2px solid transparent; border-radius: 6px; color: #e8eef1; text-decoration: none; font-size: 13px;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"></path></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Raccourcis du mode</span>
+        </a>
+      </div>
+
+      <!-- FOYER -->
+      <div style="display: flex; flex-direction: column; gap: 1px;">
+        <div style="height: 22px; display: flex; align-items: center; padding: 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: #9aacb5;">FOYER</div>
+        <a href="P9-comptes.dc.html" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 8px; border-left: 2px solid transparent; border-radius: 6px; color: #e8eef1; text-decoration: none; font-size: 13px;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Comptes</span>
+        </a>
+        <a href="P10-presence.dc.html" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 8px; border-left: 2px solid transparent; border-radius: 6px; color: #e8eef1; text-decoration: none; font-size: 13px;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><rect x="2" y="14" width="20" height="8" rx="2"></rect><path d="M6.01 18H6"></path><path d="M10.01 18H10"></path><path d="M15 10v4"></path><path d="M17.84 7.17a4 4 0 0 0-5.66 0"></path><path d="M20.66 4.34a8 8 0 0 0-11.31 0"></path></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Présence et box</span>
+        </a>
+        <a href="P11-agents-ia.dc.html" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 8px; border-left: 2px solid transparent; border-radius: 6px; color: #e8eef1; text-decoration: none; font-size: 13px;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><path d="M12 8V4H8"></path><rect x="4" y="8" width="16" height="12" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Agents IA</span>
+          <span title="Les agents IA sont allumés" style="flex: none; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: #ffc35a;"></span>
+        </a>
+        <a href="P12-extensions.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 8px; border-left: 2px solid #5fb6de; border-radius: 6px; background: #192a35; color: #e8eef1; text-decoration: none; font-size: 13px; font-weight: 600;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #5fb6de;"><rect x="14" y="3" width="7" height="7" rx="1"></rect><path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3"></path></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Extensions</span>
+        </a>
+      </div>
+
+      <!-- CE MAC -->
+      <div style="display: flex; flex-direction: column; gap: 1px;">
+        <div style="height: 22px; display: flex; align-items: center; padding: 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: #9aacb5;">CE MAC</div>
+        <a href="P13-ce-mac.dc.html" style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 8px; border-left: 2px solid transparent; border-radius: 6px; color: #e8eef1; text-decoration: none; font-size: 13px;">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8"></path><path d="M12 17v4"></path></svg>
+          <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ce Mac</span>
+        </a>
+      </div>
+    </nav>
+
+    <!-- CONTENU (596 px) -->
+    <main style="flex: none; width: 596px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 20px 24px 12px 24px;">
+
+      <div style="display: flex; align-items: center; gap: 16px; min-height: 44px; padding-bottom: 4px;">
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+          <h1 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; color: #e8eef1;">Extensions</h1>
+          <p style="margin: 0; font-size: 13px; line-height: 18px; color: #9aacb5;">3 extensions allumées. La Bbox se règle ici ; la Météo et Somfy, dans l'app web.</p>
+        </div>
+      </div>
+
+      <!-- Bbox : réglée sur ce Mac -->
+      <section style="display: flex; flex-direction: column; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px; overflow: hidden;">
+        <div style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px;">
+          <h2 style="flex: 1; margin: 0; font-size: 13px; font-weight: 600; color: #e8eef1;">Bbox</h2>
+          <span style="font-size: 12px; color: #9aacb5;">Réglée sur ce Mac</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px; border-top: 1px solid #2a3c47; font-size: 13px;">
+          <span style="flex: none; width: 140px; color: #9aacb5;">Sort de la maison</span>
+          <span style="flex: 1; min-width: 0; color: #e8eef1;">Rien : elle parle à votre box, sur le réseau de la maison.</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px; border-top: 1px solid #2a3c47; font-size: 13px;">
+          <span style="flex: none; width: 140px; color: #9aacb5;">État</span>
+          <span style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #4cc07e;"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+            <span>Reliée, relevé à 14:02</span>
+          </span>
+        </div>
+        <a href="P10-presence.dc.html" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 14px; border-top: 1px solid #2a3c47; color: #e8eef1; text-decoration: none; font-size: 13px;">
+          <span style="flex: 1; min-width: 0;">Régler la box dans Présence et box</span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><path d="m9 18 6-6-6-6"></path></svg>
+        </a>
+      </section>
+
+      <!-- Météo : réglée dans l'app web -->
+      <section style="display: flex; flex-direction: column; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px; overflow: hidden;">
+        <div style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px;">
+          <h2 style="flex: 1; margin: 0; font-size: 13px; font-weight: 600; color: #e8eef1;">Météo (Open-Meteo)</h2>
+          <span style="font-size: 12px; color: #9aacb5;">Réglée dans l'app web</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px; border-top: 1px solid #2a3c47; font-size: 13px;">
+          <span style="flex: none; width: 140px; color: #9aacb5;">Sort de la maison</span>
+          <span style="flex: 1; min-width: 0; color: #e8eef1;">Ostal interroge Open-Meteo, un service sur Internet, pour le lieu choisi.</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px; border-top: 1px solid #2a3c47; font-size: 13px;">
+          <span style="flex: none; width: 140px; color: #9aacb5;">État</span>
+          <span style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #4cc07e;"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+            <span>Allumée, relevé à 14:00</span>
+          </span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px 0 14px; border-top: 1px solid #2a3c47;">
+          <span style="flex: 1; min-width: 0; font-size: 12px; line-height: 16px; color: #9aacb5;">Chaque personne choisit son lieu dans l'app web.</span>
+          <button type="button" style="flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 6px; background: #192a35; border: 1px solid #2a3c47; color: #e8eef1; font-family: inherit; font-size: 13px; white-space: nowrap;">
+            <span>Régler dans l'app web</span>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- Somfy : réglée dans l'app web -->
+      <section style="display: flex; flex-direction: column; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px; overflow: hidden;">
+        <div style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px;">
+          <h2 style="flex: 1; margin: 0; font-size: 13px; font-weight: 600; color: #e8eef1;">Somfy (cloud TaHoma)</h2>
+          <span style="font-size: 12px; color: #9aacb5;">Réglée dans l'app web</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px; border-top: 1px solid #2a3c47; font-size: 13px;">
+          <span style="flex: none; width: 140px; color: #9aacb5;">Sort de la maison</span>
+          <span style="flex: 1; min-width: 0; color: #e8eef1;">Ostal se connecte au cloud de Somfy avec votre compte Somfy.</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 14px; border-top: 1px solid #2a3c47; font-size: 13px;">
+          <span style="flex: none; width: 140px; color: #9aacb5;">État</span>
+          <span style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #4cc07e;"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+            <span>Connectée, dernier échange à 13:58</span>
+          </span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px 0 14px; border-top: 1px solid #2a3c47;">
+          <span style="flex: 1; min-width: 0; font-size: 12px; line-height: 16px; color: #9aacb5;">Le mot de passe Somfy est saisi dans l'app web et n'est jamais relu.</span>
+          <button type="button" style="flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 6px; background: #192a35; border: 1px solid #2a3c47; color: #e8eef1; font-family: inherit; font-size: 13px; white-space: nowrap;">
+            <span>Régler dans l'app web</span>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #9aacb5;"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg>
+          </button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":780,"height":700}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

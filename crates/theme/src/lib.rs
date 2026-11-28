@@ -59,6 +59,7 @@ palette!(
     text,
     text_secondary,
     text_faint,
+    control_line,
     accent,
     accent_hover,
     accent_soft,
@@ -1024,6 +1025,20 @@ mod tests {
     }
 
     #[test]
+    fn control_outlines_reach_three_to_one() {
+        for dark in [false, true] {
+            let p = tokens().palette(dark);
+            for (under, what) in [(p.surface, "surface"), (p.bg, "fond")] {
+                let c = contrast(p.control_line, under);
+                assert!(
+                    c >= 3.0,
+                    "control_line sur {what} (sombre : {dark}) : {c:.2}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn the_switch_tracks_and_the_video_text_have_enough_contrast() {
         for dark in [false, true] {
             let p = tokens().palette(dark);
@@ -1136,7 +1151,7 @@ mod tests {
         );
         assert_eq!(
             (t.size.window_server_w, t.size.window_server_h),
-            (640.0, 700.0)
+            (780.0, 640.0)
         );
         assert_eq!(parse_hex("#9aa8ae"), Some(t.palette(false).text_faint));
         assert_eq!(parse_hex("#08506f"), Some(t.palette(false).accent_hover));

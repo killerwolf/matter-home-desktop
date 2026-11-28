@@ -1,14 +1,10 @@
-//! Le dessin de Réglages › Comptes (maquettes Serveur-Comptes, Serveur-Compte-Ajouter,
-//! Serveur-Compte-Fiche) : la liste des comptes du foyer, « Ajouter un compte » et la fiche d'un
-//! compte (nouveau mot de passe, désactivation). La logique est dans `ostal_server_app::accounts`.
+//! Le dessin des comptes : la page (liste du foyer), la fiche d'un compte, « Toutes les
+//! connexions » et les feuilles « Ajouter un compte », « Nouveau mot de passe » et « Téléphone ».
+//! La logique est dans `ostal_server_app::accounts`.
 //!
 //! Le calcul d'un mot de passe (argon2) se fait dans un fil à part : la fenêtre ne se fige pas.
 //!
-//! Les connexions (maquettes Serveur-Connexions et Serveur-Compte-Fiche) : la colonne
-//! « Connexions » de la liste, la page « Toutes les connexions » et la carte « Connexions de … »
-//! de la fiche, chacune avec « Couper ». Elles se lisent dans les sessions du serveur qui tourne.
-//!
-//! La carte « Téléphone relié » de la fiche est dessinée par `presence_ui::phone_card`.
+//! Les connexions ouvertes se lisent dans les sessions du serveur qui tourne ; chacune se coupe.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -22,10 +18,11 @@ use ostal_server::security::account::User;
 use ostal_server_app::accounts::{self, ConnectionRow, NewAccount};
 use ostal_server_app::confirm::{self, Confirmation};
 use ostal_server_app::controller::Notice;
+use ostal_server_app::overview::Level;
 use ostal_theme as theme;
 
-use crate::presence_ui::{self, PhonePicker};
-use crate::ui::widgets;
+use crate::presence_ui::PhonePicker;
+use crate::ui::{sheet, widgets};
 
 /// Les comptes sont relus à cette cadence tant que la page est ouverte : une commande lancée
 /// dans le Terminal (`ostal-server user …`) apparaît toute seule.
@@ -34,9 +31,7 @@ const RELOAD_EVERY: Duration = Duration::from_secs(2);
 #[derive(Default, Clone, PartialEq, Eq)]
 enum View {
     #[default]
-    Closed,
     List,
-    Add,
     /// La fiche d'un compte (son identifiant interne).
     Detail(String),
     /// Toutes les connexions de la maison.
@@ -79,28 +74,30 @@ pub struct AccountsUi {
     /// Coupure en cours sur un fil à part (elle peut attendre jusqu'à une minute une signature de
     /// raccourcis : la fenêtre ne doit pas se figer) : nom de la connexion et résultat à venir.
     cutting: Option<(String, Receiver<Notice>)>,
-    /// Le choix du téléphone d'un compte (carte « Téléphone relié » de la fiche).
+    /// La feuille du téléphone d'un compte.
     phone: PhonePicker,
+    /// La feuille d'ajout est ouverte, et son compte vient d'être créé.
+    add_open: bool,
+    added: bool,
+}
+
+/// Ce que la page demande à la fenêtre.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ask {
+    Add,
+    LinkBox,
 }
 
 impl AccountsUi {
-    /// La page est ouverte (liste, ajout ou fiche).
-    pub fn is_open(&self) -> bool {
-        self.view != View::Closed
-    }
-
     /// Une saisie est en cours : on ne la jette pas sans prévenir.
     pub fn editing(&self) -> bool {
-        self.view == View::Add || self.password.open
+        self.password.open
+            || !self.add.display_name.is_empty()
+            || !self.add.username.is_empty()
+            || !self.add.password.is_empty()
     }
 
-    /// Ouvre la liste des comptes.
-    pub fn open(&mut self) {
-        self.reset();
-        self.view = View::List;
-    }
-
-    /// Ferme la page et efface toute saisie (aucun mot de passe ne reste en mémoire).
+    /// Efface toute saisie (aucun mot de passe ne reste en mémoire) et revient à la liste.
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -151,7 +148,7 @@ impl AccountsUi {
         match (done.job, done.result) {
             (Job::Add, Ok(user)) => {
                 self.add = NewAccount::default();
-                self.view = View::List;
+                self.added = true;
                 self.notice = Some(Notice::Ok(format!(
                     "Compte de {} créé. Donnez-lui son identifiant et son mot de passe.",
                     user.display_name
@@ -180,15 +177,7 @@ impl AccountsUi {
         }
     }
 
-    /// Dessine la page. Rend `true` si l'utilisateur veut revenir aux Réglages.
-    pub fn show(
-        &mut self,
-        ui: &mut egui::Ui,
-        ctx: &egui::Context,
-        data_dir: &Path,
-        auth: Option<&Arc<Auth>>,
-        hub: Option<&Arc<Hub>>,
-    ) -> bool {
+    fn refresh(&mut self, ctx: &egui::Context, data_dir: &Path, auth: Option<&Arc<Auth>>) {
         self.poll(data_dir);
         self.poll_cut();
         let (now, offset) = accounts::clock();
@@ -199,15 +188,27 @@ impl AccountsUi {
             self.reload(data_dir);
         }
         ctx.request_repaint_after(RELOAD_EVERY);
+    }
+
+    /// La page : la liste, la fiche d'un compte ou toutes les connexions.
+    pub fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        data_dir: &Path,
+        auth: Option<&Arc<Auth>>,
+        hub: Option<&Arc<Hub>>,
+    ) -> Option<Ask> {
+        self.refresh(ctx, data_dir, auth);
         let busy = self.job.is_some();
-        let mut leave = false;
-        match self.view.clone() {
-            View::Closed => leave = true,
-            View::List => leave = self.list(ui, busy),
-            View::Add => self.add_form(ui, ctx, data_dir, busy),
+        let ask = match self.view.clone() {
+            View::List => self.list(ui, busy),
             View::Detail(id) => self.detail(ui, ctx, data_dir, hub, &id, busy),
-            View::Connections => leave = self.connections_page(ui),
-        }
+            View::Connections => {
+                self.connections_page(ui);
+                None
+            }
+        };
         if let Some((name, id)) = self.cut.take() {
             self.cut_connection(ctx, auth, hub, &name, &id);
         }
@@ -225,7 +226,7 @@ impl AccountsUi {
                 ui.label(format!("Coupure de « {name} »…"));
             });
         }
-        leave
+        ask
     }
 
     fn show_notice(&self, ui: &mut egui::Ui) {
@@ -292,81 +293,44 @@ impl AccountsUi {
         }
     }
 
-    /// « Réglages › Comptes » : « Réglages » ramène en arrière.
-    fn breadcrumb(ui: &mut egui::Ui, back_to: &str, here: &str) -> bool {
-        let p = theme::palette(ui);
-        let mut back = false;
-        ui.horizontal(|ui| {
-            back = ui.link(format!("‹ {back_to}")).clicked();
-            ui.label(RichText::new("›").color(p.text_secondary));
-            ui.label(RichText::new(here).color(p.text_secondary));
-        });
-        back
-    }
-
     // ---- la liste --------------------------------------------------------------------------
 
-    fn list(&mut self, ui: &mut egui::Ui, busy: bool) -> bool {
+    fn list(&mut self, ui: &mut egui::Ui, busy: bool) -> Option<Ask> {
         let p = theme::palette(ui);
-        let leave = Self::breadcrumb(ui, "Réglages", "Comptes");
-        ui.add_space(4.0);
-        let mut add = false;
-        ui.horizontal(|ui| {
-            ui.heading("Comptes du foyer");
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                add = ui
-                    .add_enabled(!busy, egui::Button::new("+ Ajouter un compte"))
-                    .clicked();
-            });
-        });
-        ui.label("Chacun a son identifiant, son téléphone et ses connexions. Tout le monde a les mêmes droits pour cette version.");
-        ui.add_space(8.0);
+        let mut ask = None;
+        let count = match self.users.len() {
+            0 => "Aucun compte pour l'instant.".to_string(),
+            1 => "1 compte.".to_string(),
+            n => format!("{n} comptes."),
+        };
+        if widgets::page_header(ui, "Comptes", Some(&count), Some("Ajouter un compte…")) && !busy
+        {
+            ask = Some(Ask::Add);
+        }
         if let Some(e) = &self.load_error {
-            ui.colored_label(p.error, e);
+            widgets::error_line(ui, e);
         }
         let mut open: Option<String> = None;
-        widgets::card(ui, |ui| {
-            if self.users.is_empty() && self.load_error.is_none() {
-                ui.label("Aucun compte pour l'instant.");
-            }
-            for (i, user) in self.users.iter().enumerate() {
-                if i > 0 {
-                    ui.separator();
+        if !self.users.is_empty() {
+            widgets::section(ui, "Chacun a son identifiant et son mot de passe", |ui| {
+                for user in &self.users {
+                    let n = self.rows.iter().filter(|r| r.user_id == user.id).count();
+                    let state = if user.active { "actif" } else { "désactivé" };
+                    let value = format!("{state} · {}", accounts::count_label(n));
+                    let level = if user.active { Level::Ok } else { Level::Info };
+                    if widgets::nav_row(ui, level, &user.display_name, &value) {
+                        open = Some(user.id.clone());
+                    }
                 }
-                ui.horizontal(|ui| {
-                    avatar(ui, user, 34.0);
-                    ui.vertical(|ui| {
-                        ui.label(RichText::new(&user.display_name).strong());
-                        ui.label(
-                            RichText::new(format!("identifiant : {}", user.username))
-                                .small()
-                                .color(p.text_secondary),
-                        );
-                    });
-                    let count = self.rows.iter().filter(|r| r.user_id == user.id).count();
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if theme::secondary_button(ui, "Modifier").clicked() {
-                            open = Some(user.id.clone());
-                        }
-                        ui.label(
-                            RichText::new(accounts::count_label(count)).color(p.text_secondary),
-                        );
-                        if user.active {
-                            theme::state_word(ui, theme::StateWord::Ok, "actif");
-                        } else {
-                            theme::state_word(ui, theme::StateWord::Neutral, "désactivé");
-                        }
-                    });
-                });
-            }
-        });
+            });
+        }
         let mut all = false;
         if !self.users.is_empty() {
             all = ui
-                .link(format!(
-                    "Voir toutes les connexions ({}) ›",
-                    self.rows.len()
-                ))
+                .link(
+                    RichText::new(format!("Toutes les connexions ({})", self.rows.len()))
+                        .color(p.accent_text),
+                )
                 .clicked();
         }
         self.show_notice(ui);
@@ -374,80 +338,99 @@ impl AccountsUi {
             self.notice = None;
             self.view = View::Connections;
         }
-        if add {
-            self.add = NewAccount::default();
-            self.notice = None;
-            self.view = View::Add;
-        }
         if let Some(id) = open {
             self.password = PasswordForm::default();
             self.notice = None;
             self.view = View::Detail(id);
         }
-        leave
+        ask
     }
 
-    // ---- ajouter un compte -----------------------------------------------------------------
-
-    fn add_form(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, data_dir: &Path, busy: bool) {
-        let leave = Self::breadcrumb(ui, "Comptes", "Ajouter un compte");
-        ui.add_space(4.0);
-        ui.heading("Ajouter un compte");
-        ui.label("Vous créez le compte ici, puis vous donnez l'identifiant et le mot de passe à la personne. Il n'y a pas d'inscription depuis l'app.");
-        ui.add_space(8.0);
-        ui.label("Nom affiché");
-        ui.text_edit_singleline(&mut self.add.display_name);
-        widgets::hint(ui, "Le prénom que voient les autres dans la maison.");
-        ui.add_space(4.0);
-        ui.label("Identifiant");
-        ui.text_edit_singleline(&mut self.add.username);
-        widgets::hint(
-            ui,
-            "Sert à se connecter sur son téléphone ou son ordinateur.",
-        );
-        ui.add_space(4.0);
-        ui.label("Mot de passe");
-        ui.add(egui::TextEdit::singleline(&mut self.add.password).password(true));
-        widgets::hint(ui, "10 caractères au minimum.");
-        ui.add_space(4.0);
-        ui.label("Confirmez le mot de passe");
-        ui.add(egui::TextEdit::singleline(&mut self.add.confirm).password(true));
+    /// La feuille « Ajouter un compte ». Rend `true` quand elle se ferme.
+    pub fn add_sheet(&mut self, ctx: &egui::Context, data_dir: &Path) -> bool {
+        self.poll(data_dir);
+        if !self.add_open {
+            // Un message d'un geste précédent ne concerne pas cette feuille.
+            self.add_open = true;
+            self.added = false;
+            self.notice = None;
+        }
+        let busy = self.job.is_some();
         let check = self.add.check();
-        // La raison du bouton grisé se lit à côté : en gris tant que rien n'est écrit, en rouge
-        // ensuite.
-        match &check {
-            Ok(()) => widgets::hint(ui, "Les deux mots de passe sont identiques."),
-            Err(e) => {
-                let started = !(self.add.display_name.is_empty()
-                    && self.add.username.is_empty()
-                    && self.add.password.is_empty());
-                if started {
-                    ui.colored_label(theme::palette(ui).error, e);
+        let dirty = self.editing();
+        let spec = sheet::Sheet {
+            primary: Some("Créer le compte"),
+            enabled: check.is_ok() && !busy,
+            dirty,
+            // Rien ne s'annule pendant le calcul : le compte serait créé quand même.
+            cancel: (!busy).then_some("Annuler"),
+            ..sheet::Sheet::new("Ajouter un compte")
+        };
+        let add = &mut self.add;
+        let notice = self.notice.clone();
+        let event = sheet::show(ctx, spec, |ui| {
+            ui.label("Vous créez le compte ici, puis vous donnez l'identifiant et le mot de passe à la personne.");
+            ui.add_space(6.0);
+            widgets::field(
+                ui,
+                "Nom affiché",
+                &mut add.display_name,
+                false,
+                "Le prénom",
+                None,
+            );
+            widgets::field(ui, "Identifiant", &mut add.username, false, "", None);
+            widgets::field(
+                ui,
+                "Mot de passe",
+                &mut add.password,
+                true,
+                "10 caractères au minimum",
+                None,
+            );
+            widgets::field(
+                ui,
+                "Confirmez le mot de passe",
+                &mut add.confirm,
+                true,
+                "",
+                None,
+            );
+            if let Err(e) = &check {
+                if dirty {
+                    widgets::error_line(ui, e);
                 } else {
                     widgets::hint(ui, e);
                 }
             }
-        }
-        self.show_notice(ui);
-        ui.add_space(8.0);
-        let (mut cancel, mut create) = (false, false);
-        ui.horizontal(|ui| {
-            cancel = ui
-                .add_enabled(!busy, egui::Button::new("Annuler"))
-                .clicked();
-            create = ui
-                .add_enabled(check.is_ok() && !busy, egui::Button::new("Créer le compte"))
-                .clicked();
+            if let Some(Notice::Err(e)) = &notice {
+                widgets::error_line(ui, e);
+            }
+            if busy {
+                ui.spinner();
+            }
         });
-        if create {
-            let form = std::mem::take(&mut self.add);
-            self.spawn(ctx, data_dir, Job::Add, move |dir| {
-                accounts::add(&dir, &form)
-            });
-        } else if cancel || leave {
-            self.add = NewAccount::default();
-            self.notice = None;
-            self.view = View::List;
+        // Créé : le fil a rendu le compte et vidé la saisie.
+        if self.added {
+            self.added = false;
+            self.add_open = false;
+            return true;
+        }
+        match event {
+            sheet::Event::Open => false,
+            sheet::Event::Cancel => {
+                self.add = NewAccount::default();
+                self.notice = None;
+                self.add_open = false;
+                true
+            }
+            sheet::Event::Primary => {
+                let form = self.add.clone();
+                self.spawn(ctx, data_dir, Job::Add, move |dir| {
+                    accounts::add(&dir, &form)
+                });
+                false
+            }
         }
     }
 
@@ -461,146 +444,163 @@ impl AccountsUi {
         hub: Option<&Arc<Hub>>,
         id: &str,
         busy: bool,
-    ) {
+    ) -> Option<Ask> {
         let Some(user) = self.users.iter().find(|u| u.id == id).cloned() else {
             // Le compte a disparu (fichier remplacé pendant ce temps) : retour à la liste.
             self.view = View::List;
-            return;
+            return None;
         };
-        let p = theme::palette(ui);
-        if Self::breadcrumb(ui, "Comptes", &user.display_name) {
+        let mut ask = None;
+        let subtitle = format!("Identifiant : {}", user.username);
+        if widgets::fiche_header(ui, "Comptes", &user.display_name, &subtitle) {
             self.password = PasswordForm::default();
             self.notice = None;
             self.view = View::List;
-            return;
+            return None;
         }
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            avatar(ui, &user, 40.0);
-            ui.vertical(|ui| {
-                ui.heading(&user.display_name);
-                ui.label(
-                    RichText::new(format!(
-                        "Identifiant : {} · Tous les droits, comme les autres comptes",
-                        user.username
-                    ))
-                    .small()
-                    .color(p.text_secondary),
-                );
-            });
-        });
-        ui.add_space(8.0);
+        let mut enable = false;
         if !user.active {
-            ui.colored_label(
-                p.warn,
-                "Ce compte est désactivé : ses connexions et ses raccourcis ne marchent plus.",
-            );
-            ui.add_space(6.0);
+            widgets::card(ui, |ui| {
+                widgets::error_line(
+                    ui,
+                    "Ce compte est désactivé : ses connexions et ses raccourcis ne marchent plus.",
+                );
+                enable = ui
+                    .add_enabled(!busy, egui::Button::new("Réactiver"))
+                    .clicked();
+            });
         }
-        presence_ui::phone_card(ui, &mut self.phone, hub, &user);
         self.connections_section(ui, &user);
-
-        let last_active = accounts::is_last_active(&self.users, &user.id);
-        let (mut new_password, mut save, mut cancel) = (false, false, false);
-        let (mut disable, mut enable) = (false, false);
-        widgets::section(ui, "Gérer le compte", |ui| {
-            ui.label(RichText::new("Mot de passe").strong());
-            if self.password.open {
-                ui.label(format!("Nouveau mot de passe pour {}.", user.display_name));
-                ui.add(egui::TextEdit::singleline(&mut self.password.password).password(true));
-                widgets::hint(ui, "10 caractères au minimum.");
-                ui.label("Confirmez le mot de passe");
-                ui.add(egui::TextEdit::singleline(&mut self.password.confirm).password(true));
-                let check =
-                    accounts::check_passwords(&self.password.password, &self.password.confirm);
-                if let Err(e) = &check {
-                    if self.password.password.is_empty() {
-                        widgets::hint(ui, e);
+        if let Some(hub) = hub {
+            widgets::card(ui, |ui| {
+                let linked = hub.wifi().status().linked;
+                let phone = hub.wifi().phone_of(&user.id);
+                let value = match (&phone, linked) {
+                    (Some(name), _) => name.clone(),
+                    (None, true) => "Non attribué".into(),
+                    (None, false) => "Reliez une box pour attribuer un téléphone.".into(),
+                };
+                let action = if linked {
+                    "Changer…"
+                } else {
+                    "Relier la box…"
+                };
+                if widgets::value_row(ui, "Téléphone", &value, Some(action)) {
+                    if linked {
+                        self.phone.open(&user.id, phone);
                     } else {
-                        ui.colored_label(p.error, e);
+                        ask = Some(Ask::LinkBox);
                     }
                 }
-                ui.horizontal(|ui| {
-                    cancel = ui
-                        .add_enabled(!busy, egui::Button::new("Annuler"))
-                        .clicked();
-                    save = ui
-                        .add_enabled(
-                            check.is_ok() && !busy,
-                            egui::Button::new("Enregistrer le mot de passe"),
-                        )
-                        .clicked();
-                });
-                widgets::hint(
-                    ui,
-                    "Ses connexions ouvertes se ferment : elle devra se reconnecter.",
-                );
-            } else {
-                ui.label(format!(
-                    "Définir un nouveau mot de passe pour {}. Les autres comptes ne sont pas touchés.",
-                    user.display_name
-                ));
-                new_password = ui
-                    .add_enabled(!busy, egui::Button::new("Nouveau mot de passe…"))
-                    .clicked();
-            }
-            ui.add_space(6.0);
-            ui.separator();
-            ui.add_space(6.0);
-            ui.label(RichText::new("Accès à la maison").strong());
+            });
+            self.phone.sheet(ctx, hub, &user);
+        }
+
+        let last_active = accounts::is_last_active(&self.users, &user.id);
+        let (mut new_password, mut disable) = (false, false);
+        widgets::section(ui, "Gérer le compte", |ui| {
+            new_password = widgets::value_row(
+                ui,
+                "Mot de passe",
+                "Ses connexions ouvertes se ferment quand il change.",
+                Some("Changer le mot de passe…"),
+            ) && !busy;
             if user.active {
-                ui.label("Ses connexions, ses raccourcis et son widget cessent de marcher tant que le compte est désactivé. Le compte reste là : vous pouvez le réactiver, et ses raccourcis et son widget remarcheront.");
-                ui.horizontal(|ui| {
-                    // Un bouton grisé dit toujours pourquoi, juste à côté.
-                    let enabled = !busy && !last_active;
-                    disable = ui
-                        .add_enabled(
-                            enabled,
-                            egui::Button::new(RichText::new("Désactiver le compte…").color(
-                                if enabled { p.error } else { p.text_secondary },
-                            )),
-                        )
-                        .clicked();
-                    if last_active {
-                        widgets::hint(
-                            ui,
-                            "C'est le seul compte actif : le désactiver empêcherait toute connexion.",
-                        );
-                    }
-                });
-            } else {
-                ui.label("Ce compte est désactivé. Le réactiver lui permet de se reconnecter avec son mot de passe ; ses anciennes connexions ne reviennent pas.");
-                enable = ui
-                    .add_enabled(!busy, egui::Button::new("Réactiver le compte"))
+                ui.separator();
+                ui.label("Désactivé, le compte reste là : ses connexions, ses raccourcis et son widget cessent de marcher jusqu'à sa réactivation.");
+                disable = ui
+                    .add_enabled(
+                        !busy && !last_active,
+                        egui::Button::new("Désactiver le compte…"),
+                    )
                     .clicked();
+                // Un bouton grisé dit toujours pourquoi.
+                if last_active {
+                    widgets::hint(
+                        ui,
+                        "C'est le seul compte actif : le désactiver empêcherait toute connexion.",
+                    );
+                }
             }
         });
         self.show_notice(ui);
 
-        let id = user.id.clone();
         if new_password {
             self.notice = None;
             self.password.open = true;
-        } else if cancel {
-            self.password = PasswordForm::default();
-        } else if save {
-            let password = std::mem::take(&mut self.password.password);
-            self.password.confirm.clear();
-            self.spawn(ctx, data_dir, Job::Password, move |dir| {
-                accounts::change_password(&dir, &id, &password)
-            });
         } else if disable
             && confirm::ask(&Confirmation::DisableAccount {
                 name: user.display_name.clone(),
             })
         {
+            let id = user.id.clone();
             self.spawn(ctx, data_dir, Job::Active(false), move |dir| {
                 accounts::set_active(&dir, &id, false)
             });
         } else if enable {
+            let id = user.id.clone();
             self.spawn(ctx, data_dir, Job::Active(true), move |dir| {
                 accounts::set_active(&dir, &id, true)
             });
+        }
+        if self.password.open {
+            self.password_sheet(ctx, data_dir, &user);
+        }
+        ask
+    }
+
+    fn password_sheet(&mut self, ctx: &egui::Context, data_dir: &Path, user: &User) {
+        let busy = self.job.is_some();
+        let check = accounts::check_passwords(&self.password.password, &self.password.confirm);
+        let typed = !self.password.password.is_empty();
+        let title = format!("Nouveau mot de passe de {}", user.display_name);
+        let spec = sheet::Sheet {
+            primary: Some("Enregistrer le mot de passe"),
+            enabled: check.is_ok() && !busy,
+            dirty: typed,
+            ..sheet::Sheet::new(&title)
+        };
+        let form = &mut self.password;
+        let event = sheet::show(ctx, spec, |ui| {
+            widgets::field(
+                ui,
+                "Nouveau mot de passe",
+                &mut form.password,
+                true,
+                "10 caractères au minimum",
+                None,
+            );
+            widgets::field(
+                ui,
+                "Confirmez le mot de passe",
+                &mut form.confirm,
+                true,
+                "",
+                None,
+            );
+            if let Err(e) = &check {
+                if typed {
+                    widgets::error_line(ui, e);
+                } else {
+                    widgets::hint(ui, e);
+                }
+            }
+            widgets::hint(
+                ui,
+                "Ses connexions ouvertes se ferment : il faudra se reconnecter.",
+            );
+        });
+        match event {
+            sheet::Event::Open => {}
+            sheet::Event::Cancel => self.password = PasswordForm::default(),
+            sheet::Event::Primary => {
+                let password = std::mem::take(&mut self.password.password);
+                self.password = PasswordForm::default();
+                let id = user.id.clone();
+                self.spawn(ctx, data_dir, Job::Password, move |dir| {
+                    accounts::change_password(&dir, &id, &password)
+                });
+            }
         }
     }
 
@@ -615,38 +615,22 @@ impl AccountsUi {
             .collect();
         let mut cut = None;
         widgets::section(ui, &format!("Connexions de {}", user.display_name), |ui| {
-            ui.label("Les téléphones et ordinateurs où le compte est ouvert. Couper ferme Ostal sur ce téléphone ou cet ordinateur.");
-            ui.add_space(4.0);
             if mine.is_empty() {
                 ui.label(
                     RichText::new("Aucune connexion ouverte pour l'instant.")
                         .color(p.text_secondary),
                 );
             }
-            for (i, row) in mine.iter().enumerate() {
-                if i > 0 {
-                    ui.separator();
+            for row in &mine {
+                let value = format!(
+                    "{} · dernier accès {} · {}",
+                    row.detail,
+                    row.seen.to_lowercase(),
+                    row.via
+                );
+                if widgets::value_row(ui, &row.name, &value, Some("Couper")) {
+                    cut = Some((row.name.clone(), row.id.clone()));
                 }
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        ui.label(RichText::new(&row.name).strong());
-                        ui.label(
-                            RichText::new(format!(
-                                "{} · dernier accès {} · {}",
-                                row.detail,
-                                row.seen.to_lowercase(),
-                                row.via
-                            ))
-                            .small()
-                            .color(p.text_secondary),
-                        );
-                    });
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if theme::secondary_button(ui, "Couper").clicked() {
-                            cut = Some((row.name.clone(), row.id.clone()));
-                        }
-                    });
-                });
             }
         });
         if cut.is_some() {
@@ -656,92 +640,43 @@ impl AccountsUi {
 
     // ---- toutes les connexions -------------------------------------------------------------
 
-    /// « Réglages › Comptes › Toutes les connexions ». Rend `true` pour revenir aux Réglages.
-    fn connections_page(&mut self, ui: &mut egui::Ui) -> bool {
-        let p = theme::palette(ui);
-        if Self::breadcrumb(ui, "Comptes", "Toutes les connexions") {
+    fn connections_page(&mut self, ui: &mut egui::Ui) {
+        if widgets::fiche_header(
+            ui,
+            "Comptes",
+            "Toutes les connexions",
+            &accounts::summary(&self.rows),
+        ) {
             self.notice = None;
             self.view = View::List;
-            return false;
+            return;
         }
-        ui.add_space(4.0);
-        ui.heading("Toutes les connexions");
-        ui.label(accounts::summary(&self.rows));
-        ui.add_space(8.0);
         let rows = self.rows.clone();
         let mut cut = None;
         widgets::card(ui, |ui| {
-            ui.label(RichText::new("Connexions de la maison").strong());
-            ui.label(
-                RichText::new("Chaque téléphone ou ordinateur où un compte Ostal est ouvert.")
-                    .small()
-                    .color(p.text_secondary),
-            );
-            ui.add_space(6.0);
             if rows.is_empty() {
-                ui.vertical_centered(|ui| {
-                    ui.label(
-                        RichText::new("Aucune connexion ouverte pour l'instant.")
-                            .color(p.text_secondary),
-                    );
-                });
-                return;
+                ui.label("Aucune connexion ouverte pour l'instant.");
             }
-            egui::Grid::new("all-connections")
-                .num_columns(5)
-                .spacing([14.0, 8.0])
-                .show(ui, |ui| {
-                    for head in ["Personne", "Connexion", "Dernier accès", "Où", ""] {
-                        ui.label(RichText::new(head).small().color(p.text_secondary));
-                    }
-                    ui.end_row();
-                    for row in &rows {
-                        ui.label(&row.person);
-                        ui.vertical(|ui| {
-                            ui.label(RichText::new(&row.name).strong());
-                            ui.label(RichText::new(&row.detail).small().color(p.text_secondary));
-                        });
-                        ui.label(&row.seen);
-                        ui.label(row.via);
-                        if theme::secondary_button(ui, "Couper").clicked() {
-                            cut = Some((row.name.clone(), row.id.clone()));
-                        }
-                        ui.end_row();
-                    }
-                });
+            for row in &rows {
+                let value = format!(
+                    "{} · {} · dernier accès {} · {}",
+                    row.person,
+                    row.detail,
+                    row.seen.to_lowercase(),
+                    row.via
+                );
+                if widgets::value_row(ui, &row.name, &value, Some("Couper")) {
+                    cut = Some((row.name.clone(), row.id.clone()));
+                }
+            }
         });
-        ui.add_space(6.0);
         widgets::hint(
             ui,
             "Couper ferme la connexion tout de suite. Ce téléphone ou cet ordinateur devra se reconnecter avec son identifiant et son mot de passe.",
-        );
-        widgets::hint(
-            ui,
-            "Une « connexion inconnue » reste ainsi tant que son app n'est pas mise à jour.",
         );
         self.show_notice(ui);
         if cut.is_some() {
             self.cut = cut;
         }
-        false
     }
-}
-
-/// La pastille ronde avec l'initiale du nom (grisée si le compte est désactivé).
-fn avatar(ui: &mut egui::Ui, user: &User, size: f32) {
-    let p = theme::palette(ui);
-    let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(size), egui::Sense::hover());
-    let (fill, text) = if user.active {
-        (p.accent_soft, p.accent_text)
-    } else {
-        (p.surface_alt, p.text_secondary)
-    };
-    ui.painter().circle_filled(rect.center(), size / 2.0, fill);
-    ui.painter().text(
-        rect.center(),
-        egui::Align2::CENTER_CENTER,
-        accounts::initial(&user.display_name),
-        egui::FontId::proportional(size * 0.45),
-        text,
-    );
 }

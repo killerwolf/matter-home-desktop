@@ -35,9 +35,9 @@ pub const PROVIDER_WARNING: &str = "Un agent d'IA envoie ce qu'il lit (appareils
 /// L'interrupteur général : la phrase qui dit ce qu'il fait.
 pub fn switch_text(enabled: bool) -> &'static str {
     if enabled {
-        "Allumé : un agent qui a un jeton valide peut se connecter à ce serveur (local ou Tailscale, jamais en accès public)."
+        "Actif : un agent qui a un accès valide peut se connecter à ce serveur (local ou Tailscale, jamais en accès public)."
     } else {
-        "Éteint : aucun agent ne peut se connecter, le serveur répond comme si cette fonction n'existait pas."
+        "Inactif : aucun agent ne peut se connecter, le serveur répond comme si cette fonction n'existait pas."
     }
 }
 
@@ -185,8 +185,8 @@ pub fn usage_text(usage: Option<agent_tokens::Usage>, now: f64) -> String {
         _ => format!("il y a {} j", (ago + 43_200) / 86_400),
     };
     format!(
-        "Dernier appel {when}, {} aujourd'hui",
-        plural(u.today as usize, "appel", "appels")
+        "Dernière utilisation {when}, {} aujourd'hui",
+        plural(u.today as usize, "utilisation", "utilisations")
     )
 }
 
@@ -294,8 +294,8 @@ pub fn set_switch(
 
 /// Révoque un agent (tous les agents sont montrés ici, quelle que soit la personne).
 pub fn revoke(data_dir: &Path, agent_id: &str) -> Result<Option<AgentInfo>, String> {
-    let gone =
-        agent_tokens::revoke_id(&dir(data_dir), agent_id).map_err(|e| failed("Révocation", &e))?;
+    let gone = agent_tokens::revoke_id(&dir(data_dir), agent_id)
+        .map_err(|e| failed("Retrait de l'accès", &e))?;
     if let Some(a) = &gone {
         record(
             data_dir,
@@ -356,9 +356,9 @@ pub fn save_lists(data_dir: &Path, never: &[u64], sensitive: &[u64]) -> Result<b
 /// La phrase d'un geste réussi.
 pub fn cut_notice(count: usize) -> String {
     match count {
-        0 => "Accès des agents coupé. Il n'y avait aucun agent à révoquer.".into(),
-        1 => "Accès des agents coupé : 1 agent révoqué.".into(),
-        n => format!("Accès des agents coupé : {n} agents révoqués."),
+        0 => "Accès des agents inactif. Il n'y avait aucun agent à retirer.".into(),
+        1 => "Accès des agents inactif : 1 agent retiré.".into(),
+        n => format!("Accès des agents inactif : {n} agents retirés."),
     }
 }
 
@@ -502,10 +502,13 @@ mod tests {
         assert_eq!(log_lines(&data).len(), lines.len());
         assert_eq!(
             cut_notice(0),
-            "Accès des agents coupé. Il n'y avait aucun agent à révoquer."
+            "Accès des agents inactif. Il n'y avait aucun agent à retirer."
         );
-        assert_eq!(cut_notice(1), "Accès des agents coupé : 1 agent révoqué.");
-        assert_eq!(cut_notice(3), "Accès des agents coupé : 3 agents révoqués.");
+        assert_eq!(cut_notice(1), "Accès des agents inactif : 1 agent retiré.");
+        assert_eq!(
+            cut_notice(3),
+            "Accès des agents inactif : 3 agents retirés."
+        );
         let _ = std::fs::remove_dir_all(data);
     }
 
@@ -574,7 +577,8 @@ mod tests {
         );
         assert_eq!(mine.expires, "Expire dans 30 jours");
         assert!(
-            mine.last_use.contains("à l'instant") && mine.last_use.contains("1 appel aujourd'hui")
+            mine.last_use.contains("à l'instant")
+                && mine.last_use.contains("1 utilisation aujourd'hui")
         );
         let orphan = all.iter().find(|r| r.label == "Orphelin").unwrap();
         assert_eq!(orphan.owner, "Compte supprimé");

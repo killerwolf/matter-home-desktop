@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>M Menu : un point à regarder</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 440px; height: 520px; box-sizing: border-box; position: relative; overflow: hidden; border-radius: 10px; background: #1a2831; color: #f2f2f7; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <!-- BARRE DE MENUS macOS (24 px) -->
+  <div style="position: absolute; left: 0; right: 0; top: 0; height: 24px; box-sizing: border-box; display: flex; align-items: center; padding: 0 6px; background: #12191e; border-bottom: 1px solid #0b1014;">
+    <span style="padding: 0 8px; font-weight: 600; color: #f2f2f7;">Finder</span>
+    <span style="padding: 0 8px; color: #f2f2f7;">Fichier</span>
+    <span style="flex: 1;"></span>
+    <!-- Icône « à regarder » : la maison avec un triangle, plus de cercle barré -->
+    <span aria-label="Ostal Server : un point à regarder" style="display: inline-flex; align-items: center; justify-content: center; gap: 2px; height: 20px; padding: 0 6px; border-radius: 4px; background: rgba(255,255,255,0.22); color: #ffffff;">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+      <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: #f08a3c;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+    </span>
+    <span style="display: inline-flex; padding: 0 7px; color: #f2f2f7;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"></path><path d="M2 8.82a15 15 0 0 1 20 0"></path><path d="M5 12.859a10 10 0 0 1 14 0"></path><path d="M8.5 16.429a5 5 0 0 1 7 0"></path></svg></span>
+    <span style="padding: 0 8px; color: #f2f2f7; white-space: nowrap;">sam. 28 nov.  14:12</span>
+  </div>
+
+  <!-- MENU : le problème monte dans le titre, une action par point -->
+  <div role="menu" aria-label="Ostal Server" style="position: absolute; right: 8px; top: 26px; width: 320px; box-sizing: border-box; padding: 5px 0; border-radius: 10px; background: #2c2c2f; border: 1px solid rgba(255,255,255,0.16);">
+
+    <a role="menuitem" href="P1-un-point.dc.html" style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; border-radius: 5px; color: #f2f2f7; text-decoration: none; font-size: 13px; font-weight: 600;">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #f08a3c;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+      <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Chambre ne répond plus</span>
+    </a>
+    <!-- Action en direct : le menu reste ouvert, rien ne s'ouvre -->
+    <button type="button" role="menuitem" style="display: flex; align-items: center; gap: 6px; width: calc(100% - 10px); height: 22px; margin: 0 5px; padding: 0 8px 0 6px; border: 0; border-radius: 5px; background: transparent; color: #f2f2f7; font-family: inherit; font-size: 13px; text-align: left;">
+      <span style="flex: none; width: 14px;"></span>
+      <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Réessayer « Chambre »</span>
+    </button>
+
+    <div role="separator" style="height: 1px; margin: 4px 10px; background: rgba(255,255,255,0.16);"></div>
+
+    <a role="menuitem" href="P2-injoignable.dc.html" style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; border-radius: 5px; color: #f2f2f7; text-decoration: none; font-size: 13px;">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #f08a3c;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+      <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Appareils : 7 sur 8 joignables</span>
+    </a>
+    <a role="menuitem" href="P3-cameras.dc.html" style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; border-radius: 5px; color: #f2f2f7; text-decoration: none; font-size: 13px;">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #4cc07e;"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+      <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Caméras : 3 en service</span>
+    </a>
+    <a role="menuitem" href="P6-acces-distance.dc.html" style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; border-radius: 5px; color: #f2f2f7; text-decoration: none; font-size: 13px;">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #4cc07e;"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+      <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Accès à distance : activé</span>
+    </a>
+    <a role="menuitem" href="P10-presence.dc.html" style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; border-radius: 5px; color: #f2f2f7; text-decoration: none; font-size: 13px;">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #4cc07e;"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+      <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Présence : 2 personnes à la maison</span>
+    </a>
+    <a role="menuitem" href="P11-agents-ia.dc.html" style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; border-radius: 5px; color: #f2f2f7; text-decoration: none; font-size: 13px;">
+      <span style="flex: none; width: 14px; height: 14px; display: flex; align-items: center; justify-content: center;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #ffc35a;"></span></span>
+      <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Agents IA : allumés · 2 agents</span>
+    </a>
+
+    <div role="separator" style="height: 1px; margin: 4px 10px; background: rgba(255,255,255,0.16);"></div>
+
+    <a role="menuitem" href="M-mode.dc.html" style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; border-radius: 5px; color: #f2f2f7; text-decoration: none; font-size: 13px;">
+      <span style="flex: none; width: 14px;"></span>
+      <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Mode de la maison : Présent</span>
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #c7c7cc;"><path d="m9 18 6-6-6-6"></path></svg>
+    </a>
+
+    <div role="separator" style="height: 1px; margin: 4px 10px; background: rgba(255,255,255,0.16);"></div>
+
+    <a role="menuitem" href="F1-ajouter-appareil.dc.html" style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; border-radius: 5px; color: #f2f2f7; text-decoration: none; font-size: 13px;">
+      <span style="flex: none; width: 14px;"></span>
+      <span style="flex: 1; min-width: 0;">Ajouter</span>
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #c7c7cc;"><path d="m9 18 6-6-6-6"></path></svg>
+    </a>
+    <a role="menuitem" href="P5-ordinateurs.dc.html" style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; border-radius: 5px; color: #f2f2f7; text-decoration: none; font-size: 13px;">
+      <span style="flex: none; width: 14px;"></span>
+      <span style="flex: 1; min-width: 0;">Connecter</span>
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #c7c7cc;"><path d="m9 18 6-6-6-6"></path></svg>
+    </a>
+
+    <div role="separator" style="height: 1px; margin: 4px 10px; background: rgba(255,255,255,0.16);"></div>
+
+    <a role="menuitem" href="P1-un-point.dc.html" style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; border-radius: 5px; color: #f2f2f7; text-decoration: none; font-size: 13px;">
+      <span style="flex: none; width: 14px;"></span>
+      <span style="flex: 1; min-width: 0;">Ouvrir Ostal Server</span>
+    </a>
+    <a role="menuitem" href="P13-ce-mac.dc.html" style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; border-radius: 5px; color: #f2f2f7; text-decoration: none; font-size: 13px;">
+      <span style="flex: none; width: 14px;"></span>
+      <span style="flex: 1; min-width: 0;">Réglages…</span>
+      <span style="flex: none; color: #aeaeb2;">⌘,</span>
+    </a>
+
+    <div role="separator" style="height: 1px; margin: 4px 10px; background: rgba(255,255,255,0.16);"></div>
+
+    <a role="menuitem" href="A-alertes.dc.html" style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; border-radius: 5px; color: #f2f2f7; text-decoration: none; font-size: 13px;">
+      <span style="flex: none; width: 14px;"></span>
+      <span style="flex: 1; min-width: 0;">Quitter Ostal Server…</span>
+      <span style="flex: none; color: #aeaeb2;">⌘Q</span>
+    </a>
+  </div>
+
+  <!-- Légende : ce que fait « Réessayer » sans ouvrir la fenêtre -->
+  <div style="position: absolute; left: 16px; top: 380px; width: 408px; display: flex; flex-direction: column; gap: 8px;">
+    <span style="font-size: 12px; line-height: 17px; color: #9aacb5;">« Réessayer » agit tout de suite : le menu reste ouvert et la ligne change. Le résultat se relit à la réouverture.</span>
+
+    <div style="width: 320px; box-sizing: border-box; padding: 5px 0; border-radius: 10px; background: #2c2c2f; border: 1px solid rgba(255,255,255,0.16);">
+      <div style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; font-size: 13px; color: #c7c7cc;">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #5fb6de;"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>
+        <span style="flex: 1;">Chambre : nouvel essai…</span>
+      </div>
+      <div role="separator" style="height: 1px; margin: 4px 10px; background: rgba(255,255,255,0.16);"></div>
+      <div style="display: flex; align-items: center; gap: 6px; height: 22px; margin: 0 5px; padding: 0 8px 0 6px; font-size: 13px; color: #f2f2f7;">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #f08a3c;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+        <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Dernier essai à 14:12 : pas de réponse</span>
+      </div>
+    </div>
+
+    <span style="font-size: 12px; line-height: 17px; color: #9aacb5;">À partir de trois points : deux actions, puis « Voir les 3 points… » qui ouvre <a href="P1-plusieurs-points.dc.html">Vue d'ensemble</a>.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":440,"height":520}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Pourquoi une refonte</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 1440px; height: 4400px; box-sizing: border-box; display: flex; justify-content: center; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 14px; line-height: 1.5;">
+<div style="width: 1200px; display: flex; flex-direction: column; gap: 64px; padding: 72px 0 80px 0;">
+
+  <!-- EN-TÊTE -->
+  <header style="display: flex; flex-direction: column; gap: 14px;">
+    <div style="font-size: 12px; font-weight: 600; letter-spacing: 0.08em; color: #5fb6de;">REFONTE D'OSTAL SERVER · LECTURE</div>
+    <h1 style="margin: 0; font-size: 48px; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em;">Pourquoi une refonte</h1>
+    <p style="margin: 0; max-width: 780px; font-size: 18px; line-height: 1.55; color: #9aacb5;">Quatre audits de l'app du Mac, de la première installation au menu, ont relevé douze problèmes majeurs. Ensemble, ils décident de repartir de la structure de la fenêtre plutôt que de corriger écran par écran.</p>
+  </header>
+
+  <!-- 1. LES 12 PROBLÈMES -->
+  <section style="display: flex; flex-direction: column; gap: 20px;">
+    <div style="display: flex; flex-direction: column; gap: 6px;">
+      <h2 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600;">1. Les douze problèmes majeurs de l'existant</h2>
+      <div style="color: #9aacb5;">Classés par gravité, fréquence et risque. Captures : beta.4 en démonstration, fenêtre 640 × 700. « Déjà signalé » marque un défaut connu avant l'audit.</div>
+    </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 600; color: #9aacb5;">01</span><span style="padding: 1px 9px; border: 1px solid #f27066; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f27066;">Bloquant</span></div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">On n'arrive jamais au bon endroit</div>
+        <div style="color: #9aacb5;">Le menu, la Vue d'ensemble et les renvois ouvrent le mauvais pli de Connexion, ou la racine des Réglages au lieu de la page voulue.</div>
+        <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #2a3c47; font-size: 12px; color: #9aacb5;">Capture citée : <span style="color: #e8eef1;">12-connexion.png</span></div>
+      </div>
+
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 600; color: #9aacb5;">02</span><span style="padding: 1px 9px; border: 1px solid #f27066; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f27066;">Bloquant</span></div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">Une saisie se perd sans prévenir</div>
+        <div style="color: #9aacb5;">Les onglets jettent un formulaire en cours sans rien demander, et le code secret qui vient d'être créé disparaît dès qu'on ouvre un autre pli.</div>
+        <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #2a3c47; font-size: 12px; color: #9aacb5;">Capture citée : <span style="color: #e8eef1;">11-cameras-descriptions-ia.png</span></div>
+      </div>
+
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 600; color: #9aacb5;">03</span><span style="padding: 1px 9px; border: 1px solid #f27066; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f27066;">Bloquant</span></div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">Les contrôles sont presque invisibles</div>
+        <div style="color: #9aacb5;">Champs, cases et boutons radio sont à 1,12:1 de contraste pour 3:1 requis : on ne voit pas si les agents IA sont allumés.</div>
+        <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #2a3c47; font-size: 12px; color: #9aacb5;">Capture citée : <span style="color: #e8eef1;">26-agents-ia-allumes.png</span></div>
+      </div>
+
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 600; color: #9aacb5;">04</span><span style="padding: 1px 9px; border: 1px solid #f27066; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f27066;">Bloquant</span></div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">La Vue d'ensemble n'a pas de hiérarchie</div>
+        <div style="color: #9aacb5;">Le titre ne nomme pas la chose à regarder, quatre boutons « Voir » de même poids se perdent, et la carte Mode est coupée en bas.</div>
+        <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #2a3c47; font-size: 12px; color: #9aacb5;">Capture citée : <span style="color: #e8eef1;">04-vue-ensemble-deux-choses-a-regarder.png</span></div>
+      </div>
+
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 600; color: #9aacb5;">05</span><span style="padding: 1px 9px; border: 1px solid #f27066; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f27066;">Bloquant</span></div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">Le menu de la barre de menus est illisible et incomplet</div>
+        <div style="color: #9aacb5;">L'état s'écrit en grisé, le détail efface la ligne qu'il explique, un seul problème a une action, et un échec de mode passe inaperçu.</div>
+        <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #2a3c47; font-size: 12px; color: #9aacb5;">Capture citée : <span style="color: #e8eef1;">28-menu-barre-de-menus.png</span></div>
+      </div>
+
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 600; color: #9aacb5;">06</span><span style="padding: 1px 9px; border: 1px solid #f27066; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f27066;">Bloquant</span></div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">Le code d'état visuel ment</div>
+        <div style="color: #9aacb5;">L'icône « à regarder » se lit comme une interdiction, « 7 sur 8 » surmonte huit lignes vertes, et le neutre passe pour une panne.</div>
+        <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #2a3c47; font-size: 12px; color: #9aacb5;">Capture citée : <span style="color: #e8eef1;">05-appareils-bas.png</span></div>
+      </div>
+
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 600; color: #9aacb5;">07</span><span style="padding: 1px 9px; border: 1px solid #f27066; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f27066;">Bloquant</span></div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">Serveur à l'arrêt : un paragraphe, ou aucune marche à suivre</div>
+        <div style="color: #9aacb5;">Le message est répété trois fois, l'arrêt après erreur n'a aucune cause, et trois onglets sur six deviennent des impasses.</div>
+        <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #2a3c47; font-size: 12px; color: #9aacb5;">Capture citée : <span style="color: #e8eef1;">40-arret-vue-ensemble.png</span></div>
+      </div>
+
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 600; color: #9aacb5;">08</span><span style="padding: 1px 9px; border: 1px solid #f27066; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f27066;">Bloquant</span><span style="font-size: 12px; color: #9aacb5;">Déjà signalé</span></div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">Connexion : un accordéon exclusif, une étape qui ment</div>
+        <div style="color: #9aacb5;">Les textes renvoient à des cartes que l'accordéon a fermées, et l'étape « Accès à distance activé » affirme le contraire de l'état réel.</div>
+        <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #2a3c47; font-size: 12px; color: #9aacb5;">Capture citée : <span style="color: #e8eef1;">15-connexion-changer-de-mode.png</span></div>
+      </div>
+
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 600; color: #9aacb5;">09</span><span style="padding: 1px 9px; border: 1px solid #f27066; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f27066;">Bloquant pour Activité</span><span style="padding: 1px 9px; border: 1px solid #f08a3c; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f08a3c;">Gênant ailleurs</span><span style="font-size: 12px; color: #9aacb5;">Déjà signalé</span></div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">La place est mal employée</div>
+        <div style="color: #9aacb5;">Activité et Agents IA débordent de la fenêtre, les noms d'appareils sont coupés à 168 px, et le bandeau de démonstration prend un quart de la hauteur.</div>
+        <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #2a3c47; font-size: 12px; color: #9aacb5;">Capture citée : <span style="color: #e8eef1;">16-activite.png</span></div>
+      </div>
+
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 600; color: #9aacb5;">10</span><span style="padding: 1px 9px; border: 1px solid #f27066; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f27066;">Bloquant pour la caméra</span><span style="padding: 1px 9px; border: 1px solid #f08a3c; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f08a3c;">Gênant ailleurs</span><span style="font-size: 12px; color: #9aacb5;">Déjà signalé</span></div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">Les formulaires : celui de la caméra est long et technique</div>
+        <div style="color: #9aacb5;">Environ 1 000 px de haut, boutons dans l'ordre inverse du HIG, enregistrement possible sans test ; ailleurs, chaque formulaire suit sa propre règle.</div>
+        <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #2a3c47; font-size: 12px; color: #9aacb5;">Capture citée : <span style="color: #e8eef1;">08-cameras-ajouter.png</span></div>
+      </div>
+
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 600; color: #9aacb5;">11</span><span style="padding: 1px 9px; border: 1px solid #f08a3c; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f08a3c;">Gênant</span></div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">Les Réglages sont une longue page sans état, les extensions muettes</div>
+        <div style="color: #9aacb5;">Huit cartes sur trois écrans sans aucune valeur affichée, des sous-pages à fil d'Ariane, et rien sur Météo, Somfy ni Bbox.</div>
+        <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #2a3c47; font-size: 12px; color: #9aacb5;">Capture citée : <span style="color: #e8eef1;">17-reglages.png</span></div>
+      </div>
+
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px;"><span style="font-size: 13px; font-weight: 600; color: #9aacb5;">12</span><span style="padding: 1px 9px; border: 1px solid #f08a3c; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f08a3c;">Gênant, au pire moment</span><span style="font-size: 12px; color: #9aacb5;">Déjà signalé</span></div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">L'installation se termine dans le vide</div>
+        <div style="color: #9aacb5;">« Terminer » cache la fenêtre sans transition : l'utilisateur ne voit jamais l'app installée, seulement une icône décrite en mots.</div>
+        <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid #2a3c47; font-size: 12px; color: #9aacb5;">Capture citée : <span style="color: #e8eef1;">34-installation-terminee.png</span></div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 2. PRINCIPES -->
+  <section style="display: flex; flex-direction: column; gap: 20px;">
+    <div style="display: flex; flex-direction: column; gap: 6px;">
+      <h2 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600;">2. Les principes de la refonte</h2>
+      <div style="color: #9aacb5;">Quatre principes gardés, quatre changés, quatre nouveaux. Le calcul de l'état (<span style="color: #e8eef1;">overview.rs</span>) ne change pas : seul son rendu change.</div>
+    </div>
+    <div style="background: #12202a; border: 1px solid #2a3c47; border-radius: 10px; overflow: hidden;">
+      <div style="display: grid; grid-template-columns: 48px 340px 110px 1fr; gap: 16px; padding: 10px 20px; background: #192a35; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #9aacb5;"><div>N°</div><div>PRINCIPE</div><div>SORT</div><div>CE QUE ÇA DONNE</div></div>
+
+      <div style="display: grid; grid-template-columns: 48px 340px 110px 1fr; gap: 16px; align-items: start; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">1</div><div style="font-weight: 600;">Une question d'abord : « est-ce que tout va bien ? »</div><div><span style="padding: 1px 9px; border: 1px solid #4cc07e; border-radius: 999px; font-size: 12px; font-weight: 600; color: #4cc07e;">Gardé</span></div><div style="color: #9aacb5;">L'état reste en tête de la barre latérale, le menu le lit en couleur normale, et l'icône « à regarder » n'est plus un cercle barré.</div></div>
+      <div style="display: grid; grid-template-columns: 48px 340px 110px 1fr; gap: 16px; align-items: start; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">2</div><div style="font-weight: 600;">Une seule action quand quelque chose ne va pas</div><div><span style="padding: 1px 9px; border: 1px solid #5fb6de; border-radius: 999px; font-size: 12px; font-weight: 600; color: #5fb6de;">Changé</span></div><div style="color: #9aacb5;">Une action par point, deux au plus dans le menu, avec réessai sans ouvrir la fenêtre ; un seul bouton principal par écran.</div></div>
+      <div style="display: grid; grid-template-columns: 48px 340px 110px 1fr; gap: 16px; align-items: start; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">3</div><div style="font-weight: 600;">Ce qui n'est pas configuré n'est pas une panne</div><div><span style="padding: 1px 9px; border: 1px solid #4cc07e; border-radius: 999px; font-size: 12px; font-weight: 600; color: #4cc07e;">Gardé</span></div><div style="color: #9aacb5;">Rangé dans la carte « À faire », à trois niveaux : à régler, à terminer, suggestion.</div></div>
+      <div style="display: grid; grid-template-columns: 48px 340px 110px 1fr; gap: 16px; align-items: start; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">4</div><div style="font-weight: 600;">Les tâches rares sont guidées pas à pas</div><div><span style="padding: 1px 9px; border: 1px solid #5fb6de; border-radius: 999px; font-size: 12px; font-weight: 600; color: #5fb6de;">Changé</span></div><div style="color: #9aacb5;">Guidées dans une feuille posée sur la page, dont les étapes avancent seules quand l'état change.</div></div>
+      <div style="display: grid; grid-template-columns: 48px 340px 110px 1fr; gap: 16px; align-items: start; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">5</div><div style="font-weight: 600;">Les mots de l'utilisateur</div><div><span style="padding: 1px 9px; border: 1px solid #4cc07e; border-radius: 999px; font-size: 12px; font-weight: 600; color: #4cc07e;">Gardé</span></div><div style="color: #9aacb5;">Lexique fixe : Révoquer, Supprimer, Délier, Couper ; « agents IA » partout ; le chemin simple avant le chemin expert.</div></div>
+      <div style="display: grid; grid-template-columns: 48px 340px 110px 1fr; gap: 16px; align-items: start; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">6</div><div style="font-weight: 600;">Aucun secret affiché</div><div><span style="padding: 1px 9px; border: 1px solid #4cc07e; border-radius: 999px; font-size: 12px; font-weight: 600; color: #4cc07e;">Gardé</span></div><div style="color: #9aacb5;">Durci : plus de mot de passe de démonstration écrit en clair, et le code secret ne se ferme que par « J'ai copié le code ».</div></div>
+      <div style="display: grid; grid-template-columns: 48px 340px 110px 1fr; gap: 16px; align-items: start; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">7</div><div style="font-weight: 600;">Le même aspect que le client</div><div><span style="padding: 1px 9px; border: 1px solid #5fb6de; border-radius: 999px; font-size: 12px; font-weight: 600; color: #5fb6de;">Changé</span></div><div style="color: #9aacb5;">Mêmes tokens, mais une barre latérale à la place des onglets du client ; nouveau contour de contrôle à 3:1.</div></div>
+      <div style="display: grid; grid-template-columns: 48px 340px 110px 1fr; gap: 16px; align-items: start; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">8</div><div style="font-weight: 600;">Le menu ne jette jamais une saisie</div><div><span style="padding: 1px 9px; border: 1px solid #5fb6de; border-radius: 999px; font-size: 12px; font-weight: 600; color: #5fb6de;">Changé</span></div><div style="color: #9aacb5;">Généralisé : plus rien ne jette une saisie, et les entrées de menu qui changeraient de page sont grisées tant qu'une feuille est ouverte.</div></div>
+      <div style="display: grid; grid-template-columns: 48px 340px 110px 1fr; gap: 16px; align-items: start; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">9</div><div style="font-weight: 600;">On arrive toujours au bon endroit</div><div><span style="padding: 1px 9px; border: 1px solid #e8eef1; border-radius: 999px; font-size: 12px; font-weight: 600; color: #e8eef1;">Nouveau</span></div><div style="color: #9aacb5;">Une destination = page + section + feuille, la même pour le menu, la Vue d'ensemble, les liens et <span style="color: #e8eef1;">--open</span>.</div></div>
+      <div style="display: grid; grid-template-columns: 48px 340px 110px 1fr; gap: 16px; align-items: start; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">10</div><div style="font-weight: 600;">Un sujet, un endroit, toujours visible, avec sa valeur</div><div><span style="padding: 1px 9px; border: 1px solid #e8eef1; border-radius: 999px; font-size: 12px; font-weight: 600; color: #e8eef1;">Nouveau</span></div><div style="color: #9aacb5;">Treize entrées en quatre groupes, la valeur sur chaque ligne (« Éteints », « 2 comptes »), deux niveaux au plus.</div></div>
+      <div style="display: grid; grid-template-columns: 48px 340px 110px 1fr; gap: 16px; align-items: start; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">11</div><div style="font-weight: 600;">Une seule grammaire par geste</div><div><span style="padding: 1px 9px; border: 1px solid #e8eef1; border-radius: 999px; font-size: 12px; font-weight: 600; color: #e8eef1;">Nouveau</span></div><div style="color: #9aacb5;">Saisir = feuille ; détruire ou révoquer = alerte native ; boutons en bas à droite ; erreur sous le champ en faute.</div></div>
+      <div style="display: grid; grid-template-columns: 48px 340px 110px 1fr; gap: 16px; align-items: start; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">12</div><div style="font-weight: 600;">Le Mac ne fait que ce qui exige le Mac, et le dit</div><div><span style="padding: 1px 9px; border: 1px solid #e8eef1; border-radius: 999px; font-size: 12px; font-weight: 600; color: #e8eef1;">Nouveau</span></div><div style="color: #9aacb5;">Reste dans la fenêtre ce qui garde un secret du Mac ; le reste est dit en une ligne avec un lien. Exception voulue : la liste des appareils.</div></div>
+    </div>
+  </section>
+
+  <!-- 3. PARCOURS -->
+  <section style="display: flex; flex-direction: column; gap: 20px;">
+    <div style="display: flex; flex-direction: column; gap: 6px;">
+      <h2 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600;">3. Six parcours, avant et après</h2>
+      <div style="color: #9aacb5;">Un clic = une icône, une entrée de menu, un bouton, une rangée, une case ou un onglet ; ouvrir un sous-menu compte pour un. S = saisie au clavier, D = défilement, comptés à part.</div>
+    </div>
+    <div style="background: #12202a; border: 1px solid #2a3c47; border-radius: 10px; overflow: hidden;">
+      <div style="display: grid; grid-template-columns: 300px 240px 28px 300px 1fr; gap: 16px; padding: 10px 20px; background: #192a35; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #9aacb5;"><div>PARCOURS</div><div>AVANT</div><div></div><div>APRÈS</div><div>CE QUI CHANGE</div></div>
+
+      <div style="display: grid; grid-template-columns: 300px 240px 28px 300px 1fr; gap: 16px; align-items: start; padding: 14px 20px; border-top: 1px solid #2a3c47;"><div style="font-weight: 600;">1. Savoir si tout va bien</div><div>0 / 1 (illisible) / 2 + D</div><div style="color: #9aacb5;">→</div><div style="font-weight: 600;">0 / 1 / 2</div><div style="color: #9aacb5;">L'état se lit sans défiler, en couleur normale.</div></div>
+      <div style="display: grid; grid-template-columns: 300px 240px 28px 300px 1fr; gap: 16px; align-items: start; padding: 14px 20px; border-top: 1px solid #2a3c47;"><div style="font-weight: 600;">2. Réparer un appareil injoignable</div><div>3, sans retour visible</div><div style="color: #9aacb5;">→</div><div style="font-weight: 600;">2 depuis le menu, 3 depuis la fenêtre</div><div style="color: #9aacb5;">Le résultat s'écrit dans la ligne, avec un conseil.</div></div>
+      <div style="display: grid; grid-template-columns: 300px 240px 28px 300px 1fr; gap: 16px; align-items: start; padding: 14px 20px; border-top: 1px solid #2a3c47;"><div style="font-weight: 600;">3. Ajouter un appareil</div><div>4 + D</div><div style="color: #9aacb5;">→</div><div style="font-weight: 600;">3</div><div style="color: #9aacb5;">Menu Ajouter, puis une feuille en trois étapes.</div></div>
+      <div style="display: grid; grid-template-columns: 300px 240px 28px 300px 1fr; gap: 16px; align-items: start; padding: 14px 20px; border-top: 1px solid #2a3c47;"><div style="font-weight: 600;">4. Ajouter une caméra</div><div>6 + 2 D, test facultatif</div><div style="color: #9aacb5;">→</div><div style="font-weight: 600;">6, test toujours fait</div><div style="color: #9aacb5;">Pas de clic gagné : on gagne la certitude que la caméra répond.</div></div>
+      <div style="display: grid; grid-template-columns: 300px 240px 28px 300px 1fr; gap: 16px; align-items: start; padding: 14px 20px; border-top: 1px solid #2a3c47;"><div style="font-weight: 600;">5. L'iPhone hors de la maison</div><div>5 (8 et plus avec l'autorisation)</div><div style="color: #9aacb5;">→</div><div style="font-weight: 600;">4 (6 avec l'autorisation, 3 avec le code QR)</div><div style="color: #9aacb5;">On arrive directement à la bonne étape.</div></div>
+      <div style="display: grid; grid-template-columns: 300px 240px 28px 300px 1fr; gap: 16px; align-items: start; padding: 14px 20px; border-top: 1px solid #2a3c47;"><div style="font-weight: 600;">6. Installation jusqu'au premier appareil</div><div>8 + 2 D, une impasse</div><div style="color: #9aacb5;">→</div><div style="font-weight: 600;">6, sans impasse</div><div style="color: #9aacb5;">La fenêtre ne disparaît plus : elle s'ouvre sur « À faire ».</div></div>
+    </div>
+  </section>
+
+  <!-- 4. DÉCISIONS OUVERTES -->
+  <section style="display: flex; flex-direction: column; gap: 20px;">
+    <div style="display: flex; flex-direction: column; gap: 6px;">
+      <h2 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600;">4. Les décisions encore ouvertes</h2>
+      <div style="color: #9aacb5;">Une décision structurante, difficile à défaire, puis quatre points réversibles et hors du socle.</div>
+    </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 20px 22px; background: #12303d; border: 1px solid #5fb6de; border-radius: 10px;">
+        <div style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #5fb6de;">LA DÉCISION STRUCTURANTE</div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">Une fenêtre à barre latérale de 780 px</div>
+        <div style="color: #e8eef1;">Adopter une barre latérale de 780 px de large, hauteur réglable de 560 à 900 px, au lieu des six onglets de 640 px. On abandonne ainsi les onglets que partage le client : « mêmes tokens, autre navigation ».</div>
+      </div>
+      <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 20px 22px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <div style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #9aacb5;">L'ALTERNATIVE CRÉDIBLE</div>
+        <div style="font-size: 17px; line-height: 1.3; font-weight: 600;">Le centre de tâches</div>
+        <div style="color: #9aacb5;">Rester à 640 px sans barre de navigation, avec une page Maison, une page Historique et un assistant pour chaque configuration. Plus guidé, mais environ 1,4 fois plus cher et moins proche des Réglages Système.</div>
+      </div>
+    </div>
+    <div style="background: #12202a; border: 1px solid #2a3c47; border-radius: 10px; overflow: hidden;">
+      <div style="padding: 10px 20px; background: #192a35; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #9aacb5;">À VALIDER AUSSI : RÉVERSIBLE, HORS DU SOCLE</div>
+      <div style="display: grid; grid-template-columns: 32px 1fr; gap: 16px; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">1</div><div>Relire <span style="color: #e8eef1;">tailscale status</span> toutes les 5 s, en lecture seule, tant que la feuille d'accès à distance attend une étape (10 minutes au plus). Cela contredit « Rien ne le relit en boucle » de la doc actuelle.</div></div>
+      <div style="display: grid; grid-template-columns: 32px 1fr; gap: 16px; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">2</div><div>Un code QR de l'adresse dans cette feuille : il faut une crate qui n'est pas dans <span style="color: #e8eef1;">Cargo.lock</span>.</div></div>
+      <div style="display: grid; grid-template-columns: 32px 1fr; gap: 16px; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">3</div><div>Un bouton « Ouvrir l'app Ostal » dans la feuille d'ajout d'appareil et dans Ce Mac : une entrée de plus dans la liste fermée de <span style="color: #e8eef1;">system::open_url</span>.</div></div>
+      <div style="display: grid; grid-template-columns: 32px 1fr; gap: 16px; padding: 12px 20px; border-top: 1px solid #2a3c47;"><div style="color: #9aacb5;">4</div><div>Garder Météo et Somfy réglées dans l'app web, le Mac ne faisant que les montrer.</div></div>
+    </div>
+  </section>
+
+  <!-- 5. COÛT -->
+  <section style="display: flex; flex-direction: column; gap: 12px;">
+    <h2 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600;">5. Le coût estimé</h2>
+    <div style="padding: 16px 22px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">Environ 20 jours pour le socle (24 si l'on garde tout), plus 6 jours d'options ; rien ne change côté serveur et aucune crate n'est ajoutée dans le socle.</div>
+  </section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":4400}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

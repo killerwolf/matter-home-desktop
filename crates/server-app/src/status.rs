@@ -113,11 +113,12 @@ pub fn icon_kind(phase: &Phase, overview: &Overview) -> IconKind {
     }
 }
 
-/// L'infobulle de l'icône : le titre du résumé, puis ce qui ne va pas (une ligne par point).
-pub fn tooltip(overview: &Overview) -> String {
-    let mut text = format!("Ostal Server : {}", overview.headline);
-    for check in overview.checks.iter().filter(|c| c.level.needs_attention()) {
-        text.push_str(&format!("\n{} : {}", check.title, check.text));
+/// L'infobulle de l'icône : le titre du menu, puis les points à régler (une ligne par point).
+pub fn tooltip(headline: &str, points: &[String]) -> String {
+    let mut text = format!("Ostal Server : {headline}");
+    for point in points {
+        text.push('\n');
+        text.push_str(point);
     }
     text
 }
@@ -160,16 +161,12 @@ mod tests {
     #[test]
     fn tooltip_says_what_is_wrong_and_nothing_else() {
         assert_eq!(
-            tooltip(&overview_of(&Phase::Running, &[])),
-            "Ostal Server : La maison va bien."
+            tooltip("La maison va bien", &[]),
+            "Ostal Server : La maison va bien"
         );
         assert_eq!(
-            tooltip(&overview_of(&Phase::Running, &["Salon"])),
-            "Ostal Server : Une chose à regarder\nAppareils : 4 sur 5 joignables · « Salon » est injoignable"
-        );
-        assert_eq!(
-            tooltip(&overview_of(&Phase::Blocked(Blocker::DesktopV02), &[])),
-            "Ostal Server : Le serveur est à l'arrêt\nServeur : L'ancienne application de bureau tourne"
+            tooltip("Salon ne répond plus", &["Salon ne répond plus".into()]),
+            "Ostal Server : Salon ne répond plus\nSalon ne répond plus"
         );
     }
 }

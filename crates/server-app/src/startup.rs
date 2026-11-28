@@ -143,9 +143,9 @@ impl Blocker {
             Blocker::OtherApp => "Ostal Server est déjà ouvert.",
             Blocker::Service => "Le service installé utilise encore les données.",
             Blocker::OtherServer => "Un autre serveur utilise les données.",
-            Blocker::OldApp => "L'ancienne application tient encore les données.",
+            Blocker::OldApp => "L'ancienne app utilise encore les données.",
             Blocker::Unknown => "Les données sont utilisées ailleurs.",
-            Blocker::DesktopV02 => "L'ancienne application de bureau tourne.",
+            Blocker::DesktopV02 => "L'ancienne app de bureau tourne.",
         }
     }
 
@@ -156,9 +156,9 @@ impl Blocker {
             Blocker::OtherApp => "Ostal Server est déjà ouvert : cherchez son icône dans la barre de menus.",
             Blocker::Service => "Le serveur est déjà installé sur ce Mac comme service (ancienne méthode, au Terminal) et il utilise les données. Ouvrez le Terminal une seule fois, allez dans le dossier de l'archive (celui où se trouve uninstall.sh) et lancez la commande ci-dessous : elle demande le mot de passe administrateur, et vos données restent en place. Rouvrez ensuite Ostal Server.",
             Blocker::OtherServer => "Un autre serveur lancé à la main utilise les données : arrêtez-le, puis réessayez.",
-            Blocker::OldApp => "L'ancienne application Matter Home Server est encore ouverte. Quittez-la depuis son icône de la barre de menus. Ostal Server reprend alors ses données, sous forme de copie : l'ancien dossier reste intact. Supprimez ensuite « Matter Home Server » du dossier Applications.",
+            Blocker::OldApp => "L'ancienne app Matter Home Server est encore ouverte. Quittez-la depuis son icône de la barre de menus. Ostal Server reprend alors ses données, sous forme de copie : l'ancien dossier reste intact. Supprimez ensuite « Matter Home Server » du dossier Applications.",
             Blocker::Unknown => "Un autre programme Ostal utilise les données : fermez-le, puis réessayez.",
-            Blocker::DesktopV02 => "L'ancienne application de bureau est ouverte. Fermez-la sur tous vos Mac : le serveur démarrera alors tout seul.",
+            Blocker::DesktopV02 => "L'ancienne app de bureau est ouverte. Fermez-la sur tous vos Mac : le serveur démarrera alors tout seul.",
         }
     }
 

@@ -20,13 +20,15 @@ pub const PREREQUISITES: [&str; 4] = [
 
 /// La promesse de confidentialité, sans « 100 % local » : elle dit ce qui est vrai.
 pub const PRIVACY_PROMISE: &str =
-    "Aucun cloud de l'éditeur : rien de la maison ne part sans une option que vous activez. L'historique des mesures est gardé 7 jours sur ce Mac.";
+    "Aucun service en ligne de l'éditeur : rien de la maison ne part sans une option que vous activez. L'historique des mesures est gardé 7 jours sur ce Mac.";
 
 /// Les seules exceptions, chacune derrière une option ou un service que vous choisissez.
-pub const PRIVACY_EXCEPTIONS: [&str; 3] = [
+pub const PRIVACY_EXCEPTIONS: [&str; 5] = [
     "Descriptions des événements par IA, si vous les activez : une image par événement choisi part vers l'API d'Anthropic, avec votre clé.",
     "Notifications push, si un appareil s'abonne : le message, chiffré, passe par le service d'Apple, de Google, de Mozilla ou de Microsoft.",
     "Tailscale, si vous l'utilisez pour l'accès à distance : le trafic passe par votre réseau privé Tailscale.",
+    "Météo (Open-Meteo), si vous l'activez : la position du lieu choisi part vers ce service.",
+    "Somfy (TaHoma), si vous l'activez : les ordres et l'état des volets passent par le service en ligne de Somfy.",
 ];
 
 /// Les arguments de l'essai : la démonstration, ouverte sur la vue d'ensemble. Jamais de
@@ -138,7 +140,7 @@ mod tests {
     #[test]
     fn the_privacy_promise_is_honest() {
         assert!(!PRIVACY_PROMISE.contains("100"));
-        assert!(PRIVACY_PROMISE.contains("Aucun cloud de l'éditeur"));
+        assert!(PRIVACY_PROMISE.contains("Aucun service en ligne de l'éditeur"));
         assert!(PRIVACY_PROMISE.contains("7 jours"));
         let all = PRIVACY_EXCEPTIONS.join(" ");
         for needle in ["IA", "Apple", "Google", "Mozilla", "Microsoft", "Tailscale"] {
