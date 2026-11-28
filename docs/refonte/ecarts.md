@@ -30,6 +30,14 @@ Quand une maquette contredisait le code, le code a fait foi.
 - Appareils : « Réessayer » dit l'heure de l'essai demandé, pas « essai en cours » (le serveur ne rend pas le résultat).
 - Thème, textes : les phrases venant du serveur gardent leurs anciens mots.
 
+## À faire hors de cette refonte
+- L'app web et le serveur renvoient encore aux anciens écrans (`crates/server/web/app.js` : « Réglages › Présence » ; messages de `crates/server/src/net/agents.rs`).
+- `docs/` (installation-serveur, notifications, modes, comptes-presence, acces-distant, agents-ia, web-app, depannage, descriptions, detection, utilisation) et `README.md` décrivent encore les onglets et « Réglages › … ».
+
+## Relecture : points non refermés
+- Les feuilles qu'une page ouvre elle-même (téléphone, « À qui est… », mot de passe) ne passent pas par `Dest` ; le menu est bien grisé.
+- Historique en « Tout » après « Afficher plus » : relecture toutes les 2 s sur le fil principal, coût non mesuré.
+
 ## Non vérifié
 - Aucun clic réel : les gestes (feuilles, alertes natives, A15, Entrée et Échap, menu) ne sont pas essayés à la souris ; seules les captures et les tests les couvrent.
 - Thème clair non capturé.
