@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>A Alertes natives</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 1400px; height: 900px; box-sizing: border-box; position: relative; overflow: hidden; padding: 14px 28px 12px 28px; display: flex; flex-direction: column; gap: 10px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <!-- EN-TÊTE DE LA PLANCHE -->
+  <div style="flex: none; display: flex; align-items: baseline; gap: 16px;">
+    <h1 style="flex: none; margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; color: #e8eef1;">Alertes natives</h1>
+    <p style="flex: 1; min-width: 0; margin: 0; font-size: 12px; line-height: 17px; color: #9aacb5;">Dix-huit alertes macOS (A13 est le sélecteur de fichier du Finder). Détruire ou révoquer passe toujours par une alerte, avec <strong style="color: #e8eef1;">Annuler comme bouton par défaut</strong> (en bleu, touche Entrée). A01 à A13 sont reprises telles quelles ; A14 à A18 sont nouvelles.</p>
+  </div>
+
+  <div style="flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1.25fr; gap: 16px; align-items: start;">
+
+    <!-- COLONNE 1 -->
+    <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0;">
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Quitter Ostal Server ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Quitter Ostal Server ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Si vous quittez, les automatismes (règles) ne s'exécutent plus, les capteurs ne sont plus relevés et l'app Ostal ne peut plus se connecter, jusqu'à la prochaine ouverture d'Ostal Server.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-family: inherit; font-size: 13px;">Quitter</button>
+              <a href="P1-va-bien.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A01</strong> · Menu « Quitter Ostal Server… » (⌘Q).<br>Annuler ramène à <a href="P1-va-bien.dc.html">Vue d'ensemble</a>.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Supprimer le code ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Supprimer le code ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Les raccourcis et les automatisations qui changent le mode cesseront de marcher. Le code ne se réaffiche pas : il faudra en créer un nouveau.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="P8-raccourcis.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Supprimer</a>
+              <a href="P8-raccourcis.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A02</strong> · Raccourcis › « Supprimer le code… ».<br>Ramène à <a href="P8-raccourcis.dc.html">Raccourcis du mode</a>.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Révoquer le jeton de lecture ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Révoquer le jeton de lecture ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Le widget de l'iPhone ne pourra plus lire l'état de la maison.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="P8-raccourcis.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Révoquer</a>
+              <a href="P8-raccourcis.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A03</strong> · Raccourcis › jeton du widget, « Révoquer… ».<br>Ramène à <a href="P8-raccourcis.dc.html">Raccourcis du mode</a>.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Renoncer à l'import en attente ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Renoncer à l'import en attente ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">La sauvegarde en attente est retirée. Vos données ne changent pas.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="I1-maison.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Renoncer</a>
+              <a href="I1-maison.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A04</strong> · Installation, un import attend.<br>Ramène à <a href="I1-maison.dc.html">Votre maison</a>.</div>
+      </div>
+    </div>
+
+    <!-- COLONNE 2 -->
+    <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0;">
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Révoquer cet appareil ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Révoquer cet appareil ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Il ne recevra plus de notifications de la maison.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="P7-notifications.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Révoquer</a>
+              <a href="P7-notifications.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A05</strong> · Notifications › « Révoquer… ».<br>Ramène à <a href="P7-notifications.dc.html">Notifications</a>.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Supprimer la caméra Garage ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Supprimer la caméra Garage ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Elle disparaît aussi des clients.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="P3-cameras.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Supprimer</a>
+              <a href="P3-1-fiche-camera.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A06</strong> · Fiche d'une caméra › « Supprimer… ».<br>Annuler : <a href="P3-1-fiche-camera.dc.html">la fiche</a> ; Supprimer : <a href="P3-cameras.dc.html">Caméras</a>.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Retirer la clé ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Retirer la clé ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Les événements ne seront plus décrits.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="P3-2-descriptions-ia.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Retirer</a>
+              <a href="P3-2-descriptions-ia.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A07</strong> · Descriptions par IA › « Retirer la clé… ».<br>Ramène à <a href="P3-2-descriptions-ia.dc.html">Descriptions par IA</a>.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Désactiver le compte de Léa ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Désactiver le compte de Léa ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Ses connexions, ses raccourcis et son widget cessent de marcher tout de suite, tant que le compte est désactivé. Le compte reste là : vous pouvez le réactiver, et ses raccourcis et son widget remarcheront.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="P9-1-fiche-compte.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Désactiver</a>
+              <a href="P9-1-fiche-compte.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A08</strong> · Fiche d'un compte › « Désactiver… ».<br>Ramène à <a href="P9-1-fiche-compte.dc.html">la fiche du compte</a>.</div>
+      </div>
+    </div>
+
+    <!-- COLONNE 3 -->
+    <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0;">
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Couper la connexion iPhone de Léa ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Couper la connexion « iPhone de Léa » ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Elle se ferme tout de suite, et les raccourcis et le widget installés depuis elle cessent de marcher. Ce téléphone ou cet ordinateur devra se reconnecter avec son identifiant et son mot de passe.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="P9-2-connexions.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Couper</a>
+              <a href="P9-2-connexions.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A09</strong> · Fiche d'un compte ou « Toutes les connexions », « Couper ».<br>Ramène à <a href="P9-2-connexions.dc.html">Toutes les connexions</a>.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Révoquer l'agent Claude Code ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Révoquer l'agent « Claude » ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Il est coupé tout de suite : son jeton ne sert plus à rien et ses demandes en attente tombent. Cela ne se défait pas : il faudra créer un nouvel agent et lui donner un nouveau jeton.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="P11-agents-ia.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Révoquer</a>
+              <a href="P11-agents-ia.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A10</strong> · Agents IA › « Révoquer » sur un agent.<br>Ramène à <a href="P11-agents-ia.dc.html">Agents IA</a>.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Délier la box ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Délier la box ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Ostal Server oublie le mot de passe de la box et n'interroge plus le Wi-Fi. La maison ne change plus de mode toute seule ; les téléphones choisis restent enregistrés.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="P10-presence.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Délier</a>
+              <a href="P10-presence.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A11</strong> · Présence et box › « Délier la box… ».<br>Ramène à <a href="P10-presence.dc.html">Présence et box</a>.</div>
+      </div>
+    </div>
+
+    <!-- COLONNE 4 -->
+    <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0;">
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Tout couper ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Tout couper ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">L'accès des agents s'éteint, les 2 agents sont révoqués et leurs demandes en attente sont oubliées. Cela ne se défait pas : il faudra recréer chaque agent avec un nouveau jeton.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="P11-agents-ia.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Tout couper</a>
+              <a href="P11-agents-ia.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A12</strong> · Agents IA › « Tout couper… » (3 variantes : aucun, un, N agents).<br>Ramène à <a href="P11-agents-ia.dc.html">Agents IA</a>.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <!-- A13 : sélecteur de fichier du Finder, pas une alerte -->
+        <div role="dialog" aria-label="Choisir une sauvegarde Ostal" style="box-sizing: border-box; width: 100%; display: flex; flex-direction: column; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16); overflow: hidden;">
+          <div style="height: 26px; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid rgba(255,255,255,0.12); font-size: 12px; font-weight: 600; color: #f5f5f7;">Choisir une sauvegarde Ostal</div>
+          <div style="display: flex; align-items: center; gap: 6px; padding: 8px 10px 4px 10px; font-size: 11px; color: #d1d1d6;">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #8ab4f8;"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
+            <span>Documents</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 1px; padding: 0 8px 8px 8px;">
+            <div style="display: flex; align-items: center; gap: 6px; height: 20px; padding: 0 6px; border-radius: 4px; background: #0a64d4; color: #ffffff; font-size: 11px;"><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Maison-2026-11-27.ostal</span></div>
+            <div style="display: flex; align-items: center; gap: 6px; height: 20px; padding: 0 6px; color: #f5f5f7; font-size: 11px;"><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Maison-2026-10-02.ostal</span></div>
+            <div style="display: flex; align-items: center; gap: 6px; height: 20px; padding: 0 6px; color: #98989d; font-size: 11px;"><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Notes.txt</span></div>
+          </div>
+          <div style="display: flex; gap: 8px; justify-content: flex-end; padding: 8px 10px 10px 10px; border-top: 1px solid rgba(255,255,255,0.12);">
+            <a href="I1-maison.dc.html" style="width: 76px; display: flex; align-items: center; justify-content: center; height: 22px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Annuler</a>
+            <a href="I1b-reprendre.dc.html" style="width: 76px; display: flex; align-items: center; justify-content: center; height: 22px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Ouvrir</a>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A13</strong> · Installation › « J'ai une sauvegarde… ».<br>Annuler : <a href="I1-maison.dc.html">Votre maison</a> ; Ouvrir : <a href="I1b-reprendre.dc.html">Reprendre une sauvegarde</a>.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Remplacer le code secret ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Remplacer le code secret ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">L'ancien code cesse de marcher tout de suite. Les raccourcis qui l'utilisent devront être refaits avec le nouveau.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="F5-code-secret.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Remplacer</a>
+              <a href="P8-raccourcis.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A14</strong> <span style="display: inline-block; padding: 0 5px; border-radius: 3px; background: #12303d; color: #5fb6de; font-size: 10px; font-weight: 600;">NOUVELLE</span> · Raccourcis › « Remplacer le code… ».<br>Remplacer : <a href="F5-code-secret.dc.html">Votre code secret</a> ; Annuler : <a href="P8-raccourcis.dc.html">Raccourcis</a>.</div>
+      </div>
+    </div>
+
+    <!-- COLONNE 5 (un peu plus large) -->
+    <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0;">
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <!-- A15 : trois boutons, donc empilés ; Enregistrer est le bouton par défaut -->
+        <div role="alertdialog" aria-label="Enregistrer les changements ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Enregistrer les changements ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Vos changements à la caméra « Garage » seront perdus si vous ne les enregistrez pas.</p>
+            <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 12px;">
+              <a href="P3-cameras.dc.html" style="display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Enregistrer</a>
+              <a href="P3-cameras.dc.html" style="display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Ne pas enregistrer</a>
+              <a href="P3-1-fiche-camera.dc.html" style="display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A15</strong> <span style="display: inline-block; padding: 0 5px; border-radius: 3px; background: #12303d; color: #5fb6de; font-size: 10px; font-weight: 600;">NOUVELLE</span> · Quitter une fiche caméra modifiée (barre latérale, menu, « ‹ »).<br>Enregistrer ou non : <a href="P3-cameras.dc.html">Caméras</a> ; Annuler : <a href="P3-1-fiche-camera.dc.html">la fiche</a>.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Faire confiance à tout ce réseau ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Faire confiance à tout ce réseau ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Toute machine du réseau 192.168.1.0/24 pourra joindre Ostal Server sans passer par Tailscale. Ne le faites que sur un réseau que vous contrôlez.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="P6-acces-distance.dc.html" style="flex: 1.3; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none; white-space: nowrap;">Faire confiance</a>
+              <a href="F11-relais.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A16</strong> <span style="display: inline-block; padding: 0 5px; border-radius: 3px; background: #12303d; color: #5fb6de; font-size: 10px; font-weight: 600;">NOUVELLE</span> · Relais de confiance : réseau large ou sous-réseau du Mac.<br>Faire confiance : <a href="P6-acces-distance.dc.html">Accès à distance</a> ; Annuler : <a href="F11-relais.dc.html">Relais</a>.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Fermer sans avoir copié le code ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Fermer sans avoir copié le code ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Le code secret ne s'affiche qu'une fois. Sans copie, il faudra en créer un nouveau.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="P8-raccourcis.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Fermer</a>
+              <a href="F5-code-secret.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A17</strong> <span style="display: inline-block; padding: 0 5px; border-radius: 3px; background: #12303d; color: #5fb6de; font-size: 10px; font-weight: 600;">NOUVELLE</span> · Fermer la feuille du code sans l'avoir copié.<br>Fermer : <a href="P8-raccourcis.dc.html">Raccourcis</a> ; Annuler : <a href="F5-code-secret.dc.html">le code</a>.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div role="alertdialog" aria-label="Allumer l'accès des agents IA ?" style="box-sizing: border-box; width: 100%; display: flex; gap: 12px; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+          <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+            <span style="font-size: 13px; line-height: 16px; font-weight: 600; color: #f5f5f7;">Allumer l'accès des agents IA ?</span>
+            <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Les agents pourront lire l'état de la maison et agir sur les appareils que vous n'avez pas marqués « Jamais ». « Tout couper » les arrête en un clic.</p>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+              <a href="F10-listes-agents.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font-size: 13px; text-decoration: none;">Allumer</a>
+              <a href="P11-agents-ia.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 22px; padding: 0 8px; border-radius: 6px; background: #0a64d4; color: #ffffff; font-size: 13px; text-decoration: none;">Annuler</a>
+            </div>
+          </div>
+        </div>
+        <div style="font-size: 11px; line-height: 14px; color: #9aacb5;"><strong style="color: #e8eef1;">A18</strong> <span style="display: inline-block; padding: 0 5px; border-radius: 3px; background: #12303d; color: #5fb6de; font-size: 10px; font-weight: 600;">NOUVELLE</span> · Agents IA › grand interrupteur.<br>Allumer : <a href="F10-listes-agents.dc.html">les listes</a> si elles sont vides ; Annuler : <a href="P11-agents-ia.dc.html">Agents IA</a>.</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

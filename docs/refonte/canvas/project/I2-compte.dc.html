@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>I2 Votre compte</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 780px; height: 640px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <header style="flex: none; height: 28px; box-sizing: border-box; display: flex; align-items: center; padding: 0 10px; background: #192a35; border-bottom: 1px solid #2a3c47;">
+    <div style="width: 60px; display: flex; align-items: center; gap: 8px;">
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span>
+    </div>
+    <div style="flex: 1; text-align: center; font-size: 13px; font-weight: 600; color: #9aacb5;">Ostal Server</div>
+    <div style="width: 60px;"></div>
+  </header>
+
+  <div style="flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 110px 12px 110px; background: #12202a; border-bottom: 1px solid #2a3c47;">
+    <div style="display: flex; align-items: baseline;">
+      <span style="flex: 1; font-size: 12px; color: #9aacb5;">Première installation</span>
+      <span style="font-size: 12px; font-weight: 600; color: #e8eef1;">Étape 2 sur 4</span>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;"><div style="height: 3px; border-radius: 2px; background: #4cc07e;"></div><span style="font-size: 12px; color: #e8eef1;">Votre maison</span></div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;"><div style="height: 3px; border-radius: 2px; background: #5fb6de;"></div><span style="font-size: 12px; font-weight: 600; color: #e8eef1;">Votre compte</span></div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;"><div style="height: 3px; border-radius: 2px; background: #2a3c47;"></div><span style="font-size: 12px; color: #9aacb5;">Ce Mac</span></div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;"><div style="height: 3px; border-radius: 2px; background: #2a3c47;"></div><span style="font-size: 12px; color: #9aacb5;">C'est prêt</span></div>
+    </div>
+  </div>
+
+  <main style="flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 20px 110px 12px 110px;">
+
+    <div style="display: flex; flex-direction: column; gap: 2px; padding-bottom: 4px;">
+      <h1 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; color: #e8eef1;">Créez votre compte</h1>
+      <p style="margin: 0; font-size: 13px; line-height: 18px; color: #9aacb5;">Ce compte vous connecte à l'app Ostal et à la maison. Vous pourrez en ajouter d'autres ensuite, dans Comptes.</p>
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 12px; padding: 14px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <label for="i2-nom" style="font-size: 13px; font-weight: 600; color: #e8eef1;">Nom affiché</label>
+        <input id="i2-nom" type="text" value="Hamdi" style="height: 30px; box-sizing: border-box; padding: 0 8px; border-radius: 6px; background: #0b151b; border: 1px solid #6a8190; color: #e8eef1; font-family: inherit; font-size: 13px;">
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <label for="i2-id" style="font-size: 13px; font-weight: 600; color: #e8eef1;">Identifiant</label>
+        <input id="i2-id" type="text" value="hamdi" style="height: 30px; box-sizing: border-box; padding: 0 8px; border-radius: 6px; background: #0b151b; border: 1px solid #6a8190; color: #e8eef1; font-family: inherit; font-size: 13px;">
+        <span style="font-size: 12px; line-height: 16px; color: #9aacb5;">Sans espace. C'est ce que vous taperez pour vous connecter.</span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <label for="i2-mdp" style="font-size: 13px; font-weight: 600; color: #e8eef1;">Mot de passe</label>
+        <input id="i2-mdp" type="password" value="••••••••••••" style="height: 30px; box-sizing: border-box; padding: 0 8px; border-radius: 6px; background: #0b151b; border: 1px solid #6a8190; color: #e8eef1; font-family: inherit; font-size: 13px;">
+        <span style="display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: #9aacb5;">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: #4cc07e;"><path d="M20 6 9 17l-5-5"></path></svg>
+          <span>12 caractères. Il en faut 10 au minimum.</span>
+        </span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <label for="i2-mdp2" style="font-size: 13px; font-weight: 600; color: #e8eef1;">Confirmez le mot de passe</label>
+        <input id="i2-mdp2" type="password" value="••••••••••••" style="height: 30px; box-sizing: border-box; padding: 0 8px; border-radius: 6px; background: #0b151b; border: 1px solid #6a8190; color: #e8eef1; font-family: inherit; font-size: 13px;">
+      </div>
+
+    </section>
+
+    <p style="margin: 0; font-size: 12px; line-height: 16px; color: #9aacb5;">En créant le compte, le serveur démarre sur ce Mac. Le mot de passe n'est jamais affiché ni envoyé ailleurs.</p>
+
+  </main>
+
+  <div style="flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 110px; border-top: 1px solid #2a3c47; background: #12202a;">
+    <a href="I1-maison.dc.html" style="display: inline-flex; align-items: center; height: 32px; box-sizing: border-box; padding: 0 14px; border-radius: 6px; background: #192a35; border: 1px solid #2a3c47; color: #e8eef1; text-decoration: none; font-size: 13px; white-space: nowrap;">Retour</a>
+    <span style="flex: 1;"></span>
+    <a href="I3-ce-mac.dc.html" style="display: inline-flex; align-items: center; height: 32px; box-sizing: border-box; padding: 0 14px; border-radius: 6px; background: #0b5f86; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 600; white-space: nowrap;">Créer le compte</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":780,"height":640}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
