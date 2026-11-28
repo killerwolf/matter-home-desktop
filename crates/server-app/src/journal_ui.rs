@@ -32,11 +32,6 @@ pub struct JournalUi {
 }
 
 impl JournalUi {
-    /// On repart d'une page propre (filtres par défaut) quand on la quitte.
-    pub fn reset(&mut self) {
-        *self = Self::default();
-    }
-
     /// Arriver filtré sur les agents IA (depuis leur page).
     pub fn only_agents(&mut self) {
         self.source = journal::Source::Agents;
@@ -167,6 +162,9 @@ impl JournalUi {
             self.reload(data_dir);
         }
         widgets::hint(ui, &format!("{shown} affichées sur {}.", self.count));
+        if self.count >= self.limit() && !self.search.trim().is_empty() {
+            widgets::hint(ui, "La recherche ne porte que sur les entrées chargées.");
+        }
     }
 }
 

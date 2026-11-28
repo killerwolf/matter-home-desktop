@@ -55,6 +55,7 @@ impl PhonePicker {
         let title = format!("Téléphone de {}", user.display_name);
         let spec = sheet::Sheet {
             primary: Some("Enregistrer"),
+            dirty: self.choice != current,
             ..sheet::Sheet::new(&title)
         };
         let (choice, error) = (&mut self.choice, self.error.clone());
@@ -124,6 +125,9 @@ pub struct PresenceUi {
     job: Option<Receiver<Done>>,
     notice: Option<Notice>,
     picker: PhonePicker,
+    /// La feuille de la box est ouverte, et la box vient d'être reliée.
+    link_open: bool,
+    linked_now: bool,
     /// Un téléphone non attribué qu'on veut attribuer : on choisit la personne.
     assigning: Option<String>,
 }
@@ -169,6 +173,7 @@ impl PresenceUi {
         match (done.job, done.result) {
             (Job::Link, Ok(())) => {
                 self.password.clear();
+                self.linked_now = true;
                 self.notice = Some(Notice::Ok("Box reliée.".into()));
             }
             (Job::Unlink, Ok(())) => self.notice = Some(Notice::Ok("Box déliée.".into())),
@@ -298,15 +303,20 @@ impl PresenceUi {
     /// La feuille « Relier la box » (aussi « Modifier… »). Rend `true` quand elle se ferme.
     pub fn link_sheet(&mut self, ctx: &egui::Context, hub: &Arc<Hub>) -> bool {
         self.poll();
-        if self.url.is_empty() {
+        if !self.link_open {
+            self.link_open = true;
+            self.linked_now = false;
+            self.notice = None;
             self.url = self.box_url(hub);
         }
         let busy = self.job.is_some();
+        let url_changed = self.url != self.box_url(hub);
         let linked = hub.wifi().status().linked;
         let spec = sheet::Sheet {
             primary: Some(if linked { "Enregistrer" } else { "Relier" }),
             enabled: !busy && !self.password.is_empty(),
-            dirty: !self.password.is_empty(),
+            dirty: url_changed || !self.password.is_empty(),
+            cancel: (!busy).then_some("Annuler"),
             ..sheet::Sheet::new(if linked {
                 "Modifier la box"
             } else {
@@ -333,16 +343,17 @@ impl PresenceUi {
                 ui.spinner();
             }
         });
-        if matches!(self.notice, Some(Notice::Ok(_))) {
-            self.url.clear();
+        if self.linked_now {
+            self.linked_now = false;
+            self.link_open = false;
             return true;
         }
         match event {
             sheet::Event::Open => false,
             sheet::Event::Cancel => {
-                self.url.clear();
                 self.password.clear();
                 self.notice = None;
+                self.link_open = false;
                 true
             }
             sheet::Event::Primary => {

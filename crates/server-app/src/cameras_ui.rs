@@ -27,6 +27,8 @@ struct Test {
     running: Option<CameraTest>,
     streams: Vec<(StreamKind, Tone, String)>,
     general: Option<String>,
+    /// La saisie testée.
+    of: Option<CameraDraft>,
 }
 
 impl Test {
@@ -44,6 +46,19 @@ impl Test {
         }
     }
 
+    /// Oublie le test (même en cours) dès que ce qui sert à se connecter a changé.
+    fn drop_if_changed(&mut self, now: &CameraDraft) {
+        let changed = self.of.as_ref().is_some_and(|d| {
+            d.url != now.url
+                || d.sub_url != now.sub_url
+                || d.username != now.username
+                || d.password != now.password
+        });
+        if changed {
+            *self = Test::default();
+        }
+    }
+
     fn done(&self) -> bool {
         self.running.is_none() && (!self.streams.is_empty() || self.general.is_some())
     }
@@ -53,7 +68,10 @@ impl Test {
     }
 
     fn start(&mut self, ctx: &egui::Context, hub: &Hub, draft: &CameraDraft, editing: Option<u64>) {
-        *self = Test::default();
+        *self = Test {
+            of: Some(draft.clone()),
+            ..Test::default()
+        };
         match hub.start_camera_test(draft, editing) {
             Ok(started) => {
                 self.running = Some(started);
@@ -91,6 +109,19 @@ pub struct CamerasUi {
 pub enum Ask {
     Add,
     Descriptions,
+}
+
+/// Quelque chose a été tapé dans l'ajout d'une caméra.
+fn typed(form: &Form) -> bool {
+    [
+        &form.name,
+        &form.url,
+        &form.sub_url,
+        &form.username,
+        &form.password,
+    ]
+    .iter()
+    .any(|t| !t.is_empty())
 }
 
 fn tone_color(ui: &egui::Ui, tone: Tone) -> Color32 {
@@ -160,10 +191,7 @@ impl CamerasUi {
         self.fiche
             .as_ref()
             .is_some_and(|f| f.form.draft() != f.saved)
-            || self
-                .add
-                .as_ref()
-                .is_some_and(|a| !a.form.name.is_empty() || !a.form.url.is_empty())
+            || self.add.as_ref().is_some_and(|a| typed(&a.form))
     }
 
     /// Avant de quitter la fiche : « Enregistrer les changements ? ». `false` : on reste.
@@ -243,7 +271,10 @@ impl CamerasUi {
         let status = hub.detection().status();
         widgets::section(ui, "Détection", |ui| {
             let (level, line) = if !status.available {
-                (Level::Info, "Indisponible sur ce Mac.".to_string())
+                (
+                    Level::Info,
+                    ostal_server_app::cameras::detection_line(&status).1,
+                )
             } else if status.paused {
                 (
                     Level::Warn,
@@ -386,6 +417,7 @@ impl CamerasUi {
             widgets::error_line(ui, e);
         }
         let (draft, id) = (form.draft(), camera.id);
+        self.test.drop_if_changed(&draft);
         if test {
             self.test.start(ctx, hub, &draft, Some(id));
         }
@@ -426,7 +458,7 @@ impl CamerasUi {
             (1, true) => "Continuer quand même",
             _ => "Ajouter",
         };
-        let dirty = !add.form.name.is_empty() || !add.form.url.is_empty();
+        let dirty = typed(&add.form);
         let spec = sheet::Sheet {
             step: Some((add.step, 2)),
             primary: Some(primary),
@@ -504,6 +536,10 @@ impl CamerasUi {
                 widgets::error_line(ui, e);
             }
         });
+        if add.step == 1 {
+            self.test.drop_if_changed(&add.form.draft());
+        }
+        let failed = self.test.done() && !self.test.passed();
         if previous {
             add.step = 1;
             self.test = Test::default();

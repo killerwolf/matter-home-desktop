@@ -54,6 +54,7 @@ impl App {
             }
             Fix::RetryDevice(id) => {
                 if let Some(hub) = st.hub.as_ref().map(|h| h.0.clone()) {
+                    self.tried = Some((id, ostal_server::events::now_unix()));
                     self.retry_device(id, &hub);
                 }
             }
@@ -133,7 +134,7 @@ impl App {
         });
         widgets::hint(ui, "L'Historique et Ce Mac restent ouverts.");
         // Entrée vaut « Réessayer maintenant ».
-        retry |= ui.input(|i| i.key_pressed(egui::Key::Enter));
+        retry |= !super::button_focused(ui.ctx()) && ui.input(|i| i.key_pressed(egui::Key::Enter));
         if retry {
             let _ = self.handle.tx.send(Cmd::Retry);
         }
@@ -191,11 +192,29 @@ impl App {
 
         let mut go: Option<Dest> = None;
         let lines = self.state_lines(st, false);
+        let extensions = st.hub.as_ref().map(|h| {
+            h.0.extensions()
+                .list(false)
+                .iter()
+                .filter(|e| e.enabled)
+                .map(|e| e.name)
+                .collect::<Vec<_>>()
+        });
         widgets::section(ui, "État", |ui| {
             for line in &lines {
                 if widgets::nav_row(ui, line.level, line.subject, &line.row()) {
                     // La rangée mène à la page ; les feuilles restent aux actions.
                     go = Some(Dest::page(line.dest.page));
+                }
+            }
+            if let Some(active) = &extensions {
+                let value = if active.is_empty() {
+                    "Inactives".to_string()
+                } else {
+                    format!("Actives : {}", active.join(", "))
+                };
+                if widgets::nav_row(ui, Level::Info, "Extensions", &value) {
+                    go = Some(Dest::page(ostal_server_app::dest::Page::Extensions));
                 }
             }
         });

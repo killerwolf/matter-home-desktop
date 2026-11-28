@@ -217,6 +217,13 @@ pub fn list(i: &Input<'_>) -> Vec<Todo> {
                     }
                 });
             }
+            "Ancienne application" => out.push(open(
+                Kind::Settle(false),
+                "L'ancienne app de bureau tourne peut-être".into(),
+                "Si c'est elle, fermez-la.",
+                Dest::page(Page::ThisMac),
+                "Voir le dépannage…",
+            )),
             _ => {}
         }
         // Un point que ce détail ne sait pas nommer garde la phrase du résumé.

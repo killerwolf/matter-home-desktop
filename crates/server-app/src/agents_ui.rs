@@ -158,6 +158,11 @@ impl AgentsUi {
             self.loaded_at = None;
         }
         ui.add_space(6.0);
+        egui::CollapsingHeader::new("À savoir sur les agents").show(ui, |ui| {
+            ui.add(egui::Label::new(agents::PROVIDER_WARNING).wrap());
+            ui.add_space(4.0);
+            ui.add(egui::Label::new(agents::SAME_MAC_WARNING).wrap());
+        });
         widgets::hint(ui, "Les agents se créent dans l'app web, « Mes agents ».");
         if ui.link("Voir ce qu'ont fait les agents").clicked() {
             ask = Some(Ask::History);
@@ -214,6 +219,8 @@ impl AgentsUi {
         }
         let spec = sheet::Sheet {
             primary: Some("Enregistrer"),
+            dirty: edit.never != self.never.iter().copied().collect()
+                || edit.sensitive != self.sensitive.iter().copied().collect(),
             ..sheet::Sheet::new("Droits des agents sur vos appareils")
         };
         let event = sheet::show(ctx, spec, |ui| {

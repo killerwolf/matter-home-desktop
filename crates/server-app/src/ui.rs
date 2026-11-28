@@ -120,6 +120,11 @@ pub fn run(handle: Handle, demo: bool, open: Option<Dest>) -> eframe::Result {
     )
 }
 
+/// Le focus est sur un bouton (ou une case) : Entrée est pour lui, pas pour l'action principale.
+fn button_focused(ctx: &egui::Context) -> bool {
+    ctx.memory(|m| m.focused().is_some()) && !ctx.text_edit_focused()
+}
+
 /// Champs et cases ont un contour à 3:1 (`control_line`) ; les boutons secondaires gardent leur
 /// trait fin, leur libellé les identifie.
 fn control_outlines(ctx: &egui::Context) {
@@ -513,7 +518,14 @@ struct App {
     /// Présence et agents, relus toutes les deux secondes pour le menu et la Vue d'ensemble.
     house: House,
     /// Le dernier essai lancé depuis le menu ou la Vue d'ensemble, et quand.
-    tried: Option<f64>,
+    tried: Option<(u64, f64)>,
+    /// Une feuille est à l'écran (y compris celles qu'une page ouvre elle-même).
+    modal: bool,
+    /// Les ordinateurs connectés, relus toutes les deux secondes.
+    computers: Option<(
+        std::time::Instant,
+        Vec<ostal_server_app::accounts::ConnectionRow>,
+    )>,
     capture: Option<capture::Capture>,
     /// Le résumé « la maison va bien ? » : menu, icône et vue d'ensemble le partagent.
     overview: Overview,
@@ -602,6 +614,8 @@ impl App {
             camera_summary: None,
             house: House::default(),
             tried: None,
+            modal: false,
+            computers: None,
             capture: capture::Capture::from_env(demo),
             open_at_start,
             overview: Overview::default(),
@@ -789,7 +803,6 @@ impl App {
             self.accounts.reset();
             self.presence.reset();
             self.agents.reset();
-            self.journal.reset();
             self.form = AccountForm::default();
             // Le code secret n'est montré qu'une fois : il disparaît avec sa page.
             self.mode_token_shown = None;
@@ -916,7 +929,7 @@ impl App {
             }
             Action::RetryDevice(id) => {
                 if let Some(hub) = hub {
-                    self.tried = Some(ostal_server::events::now_unix());
+                    self.tried = Some((id, ostal_server::events::now_unix()));
                     self.retry_device(id, &hub);
                 }
             }
@@ -989,8 +1002,7 @@ impl App {
             Some(sheet) => return Some(shell::sheet_title(sheet).into()),
             None => {}
         }
-        self.has_unsaved_input()
-            .then(|| self.page.label().to_string())
+        (self.has_unsaved_input() || self.modal).then(|| self.page.label().to_string())
     }
 
     /// Change le mode de la maison (menu ou vue d'ensemble).
@@ -1002,7 +1014,13 @@ impl App {
 
     /// Change le mode sur le hub ; en cas d'échec, une cause et « Réessayer ».
     fn set_mode_on(&mut self, hub: &Arc<ostal_server::hub::Hub>, mode: protocol::mode::HomeMode) {
-        if let Err(e) = hub.set_mode(mode, protocol::mode::ModeSource::ServerApp) {
+        let result = hub.set_mode(mode, protocol::mode::ModeSource::ServerApp);
+        // Réussi : l'échec précédent n'est plus d'actualité.
+        if result.is_ok() && matches!(self.local_retry, Some(Retry::Mode(_))) {
+            self.local_notice = None;
+            self.local_retry = None;
+        }
+        if let Err(e) = result {
             log::warn!("mode non changé : {e:?}");
             self.local_notice = Some(Notice::Err(
                 "Le mode n'a pas pu être enregistré : le serveur n'a pas pu enregistrer ce changement.".into(),
@@ -1068,7 +1086,11 @@ impl App {
             Phase::Blocked(_) | Phase::Problem(_) => "Le serveur est à l'arrêt".into(),
             _ => self.overview.headline.clone(),
         };
-        let tip = tooltip(&headline, &settle);
+        let mut points = settle.clone();
+        if let Phase::Blocked(b) = &st.phase {
+            points.push(menu::cause(b).to_string());
+        }
+        let tip = tooltip(&headline, &points);
         if tip != self.shown_tooltip {
             let _ = self.tray.set_tooltip(Some(&tip));
             self.shown_tooltip = tip;
@@ -1079,9 +1101,13 @@ impl App {
             Vec::new()
         };
         let input = self.input_title();
+        let now = ostal_server::events::now_unix();
         let tried = self
             .tried
-            .and_then(ostal_server_app::status::clock)
+            .filter(|(id, at)| {
+                now - at > 10.0 && st.health.unreachable_details.iter().any(|d| d.id == *id)
+            })
+            .and_then(|(_, at)| ostal_server_app::status::clock(at))
             .map(|at| format!("Dernier essai à {at} : sans réponse"));
         let model = menu::build(&MenuInput {
             phase: &st.phase,
@@ -1297,6 +1323,7 @@ impl eframe::App for App {
         if sidebar {
             self.show_sheet(&ctx, &st);
         }
+        self.modal = ctx.memory(|m| m.top_modal_layer().is_some());
     }
 }
 

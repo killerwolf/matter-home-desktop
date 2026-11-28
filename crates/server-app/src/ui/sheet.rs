@@ -46,7 +46,9 @@ pub fn show(ctx: &egui::Context, sheet: Sheet<'_>, body: impl FnOnce(&mut egui::
     let p = theme::tokens().palette(ctx.global_style().visuals.dark_mode);
     let height = ctx.content_rect().height();
     let mut event = Event::Open;
-    let out = egui::Modal::new(egui::Id::unique("sheet"))
+    // Lu avant le dessin : un champ rend le focus à Entrée.
+    let elsewhere = super::button_focused(ctx);
+    let out = egui::Modal::new(egui::Id::unique(("sheet", sheet.title)))
         .backdrop_color(Color32::from_black_alpha(160))
         .frame(
             egui::Frame::new()
@@ -102,11 +104,11 @@ pub fn show(ctx: &egui::Context, sheet: Sheet<'_>, body: impl FnOnce(&mut egui::
     }
     let (enter, escape) = ctx.input_mut(|i| {
         (
-            i.consume_key(egui::Modifiers::NONE, egui::Key::Enter),
+            !elsewhere && i.consume_key(egui::Modifiers::NONE, egui::Key::Enter),
             i.consume_key(egui::Modifiers::NONE, egui::Key::Escape),
         )
     });
-    if enter && sheet.primary.is_some() && sheet.enabled {
+    if enter && !elsewhere && sheet.primary.is_some() && sheet.enabled {
         Event::Primary
     } else if escape && sheet.cancel.is_some() && !sheet.dirty {
         Event::Cancel

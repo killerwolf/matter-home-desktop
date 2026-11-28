@@ -2,6 +2,7 @@
 //! et relais »), notifications et raccourcis du mode (feuille du code secret).
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use eframe::egui::{self, RichText};
 use ostal_server_app::confirm::{self, Confirmation};
@@ -27,14 +28,26 @@ impl App {
             Some("Les Mac de la maison qui pilotent Ostal avec l'app de bureau."),
             None,
         );
-        let mine = st.auth.as_ref().map_or_else(Vec::new, |auth| {
-            let users = ostal_server_app::accounts::list(&st.data_dir).unwrap_or_default();
-            let (now, offset) = ostal_server_app::accounts::clock();
-            ostal_server_app::accounts::connection_rows(&auth.0, &users, now, offset)
-                .into_iter()
-                .filter(|r| r.detail.starts_with("App Mac"))
-                .collect::<Vec<_>>()
-        });
+        if self
+            .computers
+            .as_ref()
+            .is_none_or(|(at, _)| at.elapsed() > Duration::from_secs(2))
+        {
+            let rows = st.auth.as_ref().map_or_else(Vec::new, |auth| {
+                let users = ostal_server_app::accounts::list(&st.data_dir).unwrap_or_default();
+                let (now, offset) = ostal_server_app::accounts::clock();
+                ostal_server_app::accounts::connection_rows(&auth.0, &users, now, offset)
+                    .into_iter()
+                    .filter(|r| r.detail.starts_with("App Mac"))
+                    .collect::<Vec<_>>()
+            });
+            self.computers = Some((std::time::Instant::now(), rows));
+        }
+        let mine = self
+            .computers
+            .as_ref()
+            .map(|(_, rows)| rows.clone())
+            .unwrap_or_default();
         if !mine.is_empty() {
             widgets::section(ui, "Déjà connectés", |ui| {
                 for row in &mine {
@@ -493,6 +506,8 @@ impl App {
                     return false;
                 }
                 let typed = self.relays_input.clone();
+                self.public_message = None;
+                self.relays_message = None;
                 if changed_public {
                     self.save_public(st);
                 }
@@ -690,7 +705,8 @@ impl App {
         }
         let close = match event {
             sheet::Event::Open => false,
-            sheet::Event::Primary => true,
+            // Rien n'a été copié : on demande, Entrée comprise.
+            sheet::Event::Primary => copied || confirm::ask(&Confirmation::CloseUncopied),
             sheet::Event::Cancel => confirm::ask(&Confirmation::CloseUncopied),
         };
         if close {

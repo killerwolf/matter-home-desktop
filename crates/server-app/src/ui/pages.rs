@@ -311,8 +311,19 @@ impl App {
             return;
         };
         // Une feuille de page qui a besoin du serveur ne s'ouvre pas sans lui.
-        if !Self::reachable(sheet.page(), st) {
+        // Le code secret n'a plus besoin du serveur : sa feuille reste.
+        if sheet != Sheet::SecretCode && !Self::reachable(sheet.page(), st) {
             self.sheet = None;
+            // La saisie part avec la feuille, et on le dit.
+            self.cameras.reset();
+            self.descriptions.reset();
+            self.accounts.reset();
+            self.presence.reset();
+            self.agents.reset();
+            self.local_notice = Some(Notice::Err(
+                "Le serveur s'est arrêté : la saisie en cours est abandonnée.".into(),
+            ));
+            self.local_retry = None;
             return;
         }
         let hub = st.hub.as_ref().map(|h| h.0.clone());
@@ -402,6 +413,8 @@ impl App {
         }
         if down > 0 {
             let mut retry = None;
+            let mut retry_all = false;
+            let tried = self.tried;
             let together = protocol::status::dropped_together(down, health.total);
             let title = if together {
                 "Le réseau de la maison ne répond plus"
@@ -420,9 +433,19 @@ impl App {
                             )
                         },
                     );
+                    let since = match tried
+                        .filter(|(id, _)| *id == d.id)
+                        .and_then(|(_, at)| ostal_server_app::status::clock(at))
+                    {
+                        Some(at) => format!("{since} Essai demandé à {at}."),
+                        None => since,
+                    };
                     if widgets::value_row(ui, &d.name, &since, Some("Réessayer")) {
                         retry = Some(d.id);
                     }
+                }
+                if together {
+                    retry_all = ui.button("Tout réessayer").clicked();
                 }
                 widgets::hint(ui, protocol::status::unreachable_advice(down, health.total));
                 if !together {
@@ -433,8 +456,13 @@ impl App {
                 }
             });
             if let Some(id) = retry {
-                self.tried = Some(ostal_server::events::now_unix());
+                self.tried = Some((id, ostal_server::events::now_unix()));
                 self.retry_device(id, &hub);
+            }
+            if retry_all {
+                for d in &health.unreachable_details {
+                    self.retry_device(d.id, &hub);
+                }
             }
         }
         // Par pièce, sur une colonne : le nom prend toute la largeur, seuls les problèmes

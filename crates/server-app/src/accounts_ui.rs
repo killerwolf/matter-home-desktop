@@ -76,6 +76,9 @@ pub struct AccountsUi {
     cutting: Option<(String, Receiver<Notice>)>,
     /// La feuille du téléphone d'un compte.
     phone: PhonePicker,
+    /// La feuille d'ajout est ouverte, et son compte vient d'être créé.
+    add_open: bool,
+    added: bool,
 }
 
 /// Ce que la page demande à la fenêtre.
@@ -145,6 +148,7 @@ impl AccountsUi {
         match (done.job, done.result) {
             (Job::Add, Ok(user)) => {
                 self.add = NewAccount::default();
+                self.added = true;
                 self.notice = Some(Notice::Ok(format!(
                     "Compte de {} créé. Donnez-lui son identifiant et son mot de passe.",
                     user.display_name
@@ -345,6 +349,12 @@ impl AccountsUi {
     /// La feuille « Ajouter un compte ». Rend `true` quand elle se ferme.
     pub fn add_sheet(&mut self, ctx: &egui::Context, data_dir: &Path) -> bool {
         self.poll(data_dir);
+        if !self.add_open {
+            // Un message d'un geste précédent ne concerne pas cette feuille.
+            self.add_open = true;
+            self.added = false;
+            self.notice = None;
+        }
         let busy = self.job.is_some();
         let check = self.add.check();
         let dirty = self.editing();
@@ -352,6 +362,8 @@ impl AccountsUi {
             primary: Some("Créer le compte"),
             enabled: check.is_ok() && !busy,
             dirty,
+            // Rien ne s'annule pendant le calcul : le compte serait créé quand même.
+            cancel: (!busy).then_some("Annuler"),
             ..sheet::Sheet::new("Ajouter un compte")
         };
         let add = &mut self.add;
@@ -399,7 +411,9 @@ impl AccountsUi {
             }
         });
         // Créé : le fil a rendu le compte et vidé la saisie.
-        if matches!(self.notice, Some(Notice::Ok(_))) {
+        if self.added {
+            self.added = false;
+            self.add_open = false;
             return true;
         }
         match event {
@@ -407,6 +421,7 @@ impl AccountsUi {
             sheet::Event::Cancel => {
                 self.add = NewAccount::default();
                 self.notice = None;
+                self.add_open = false;
                 true
             }
             sheet::Event::Primary => {
