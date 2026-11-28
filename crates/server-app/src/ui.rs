@@ -146,7 +146,7 @@ fn confirm_quit() -> bool {
         .set_level(MessageLevel::Warning)
         .set_title("Quitter Ostal Server ?")
         .set_description(
-            "Si vous quittez, les automatismes (règles) ne s'exécutent plus, les capteurs ne sont plus relevés et le client ne peut plus se connecter, jusqu'à la prochaine ouverture d'Ostal Server.",
+            "Si vous quittez, les automatismes (règles) ne s'exécutent plus, les capteurs ne sont plus lus et l'app Ostal ne peut plus se connecter, jusqu'à la prochaine ouverture d'Ostal Server.",
         )
         .set_buttons(MessageButtons::OkCancelCustom(quit.clone(), "Annuler".into()))
         .show();

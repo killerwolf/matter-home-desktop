@@ -61,7 +61,7 @@ impl Confirmation {
         let (title, body, action): (String, String, &'static str) = match self {
             Confirmation::DeleteModeToken => (
                 "Supprimer le code ?".into(),
-                "Les raccourcis et les automatisations qui changent le mode cesseront de marcher. Le code ne se réaffiche pas : il faudra en créer un nouveau.".into(),
+                "Les raccourcis et les automatismes qui changent le mode cesseront de marcher. Le code ne se réaffiche pas : il faudra en créer un nouveau.".into(),
                 "Supprimer",
             ),
             Confirmation::RevokeReadToken => (
@@ -315,7 +315,7 @@ mod tests {
     fn texts_say_what_stops_and_keep_the_mockup_wording() {
         let d = Confirmation::DeleteModeToken.dialog();
         assert_eq!(d.title, "Supprimer le code ?");
-        assert!(d.body.starts_with("Les raccourcis et les automatisations"));
+        assert!(d.body.starts_with("Les raccourcis et les automatismes"));
         assert!(d.body.contains("Le code ne se réaffiche pas"));
         // Un nom de caméra ou d'appareil est cité, jamais une adresse.
         let d = Confirmation::DeleteCamera {

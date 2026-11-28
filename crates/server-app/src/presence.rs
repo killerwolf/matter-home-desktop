@@ -49,8 +49,8 @@ pub fn clock_text(at: f64) -> String {
 /// Où est la personne, d'après ce qu'on sait. Aucun genre n'est supposé.
 pub fn presence_text(declared: Option<&Declared>) -> String {
     match declared {
-        Some(d) if d.state == Whereabouts::Home => "à la maison".into(),
-        Some(d) => format!("pas là depuis {}", clock_text(d.since)),
+        Some(d) if d.state == Whereabouts::Home => "à l'intérieur".into(),
+        Some(d) => format!("à l'extérieur depuis {}", clock_text(d.since)),
         None => "pas encore vu".into(),
     }
 }
@@ -106,9 +106,9 @@ pub fn snapshot(hub: &Hub, users: &[User]) -> Snapshot {
         .map(|u| u.display_name.as_str())
         .collect();
     let who_is_home = match home.as_slice() {
-        [] => "Personne n'est à la maison.".to_string(),
-        [one] => format!("{one} est à la maison."),
-        [init @ .., last] => format!("{} et {last} sont à la maison.", init.join(", ")),
+        [] => "Personne n'est à l'intérieur.".to_string(),
+        [one] => format!("{one} est à l'intérieur."),
+        [init @ .., last] => format!("{} et {last} sont à l'intérieur.", init.join(", ")),
     };
     Snapshot {
         status: wifi.status(),
@@ -170,10 +170,10 @@ mod tests {
         };
         assert_eq!(
             presence_text(Some(&at(Whereabouts::Home, 1.0))),
-            "à la maison"
+            "à l'intérieur"
         );
         let away = presence_text(Some(&at(Whereabouts::Away, 1_795_000_000.0)));
-        assert!(away.starts_with("pas là depuis "), "{away}");
+        assert!(away.starts_with("à l'extérieur depuis "), "{away}");
         assert!(!away.contains("partie"));
         assert_eq!(presence_text(None), "pas encore vu");
         assert_eq!(clock_text(f64::MAX).len(), 5);

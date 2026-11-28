@@ -127,7 +127,7 @@ fn remote(i: &Input<'_>, text: &str, out: &mut Vec<Todo>) {
             "Une autorisation reste à donner".into(),
             "Tailscale attend votre accord avant d'activer l'accès à distance.",
             sheet,
-            "Terminer l'accès à distance…",
+            "Configurer l'accès à distance…",
         ),
         WebAccess::Funnel => open(
             Kind::Settle(true),
@@ -174,7 +174,7 @@ pub fn list(i: &Input<'_>) -> Vec<Todo> {
                     for name in &cameras.unreachable {
                         out.push(open(
                             Kind::Settle(false),
-                            format!("La caméra {name} est injoignable"),
+                            format!("La caméra {name} ne répond plus"),
                             "Testez la connexion.",
                             Dest::page(Page::Cameras),
                             &format!("Voir la caméra {name}…"),
@@ -243,10 +243,10 @@ pub fn list(i: &Input<'_>) -> Vec<Todo> {
     if matches!(i.web, WebAccess::Off { .. }) && !i.public {
         out.push(open(
             Kind::Finish,
-            "Terminer l'accès à distance".into(),
+            "Configurer l'accès à distance".into(),
             "Tailscale est prêt sur ce Mac. Il reste à activer l'accès.",
             Dest::sheet(Sheet::EnableRemote),
-            "Terminer l'accès à distance…",
+            "Configurer l'accès à distance…",
         ));
     }
     out

@@ -15,7 +15,6 @@ use super::*;
 use crate::{accounts_ui, agents_ui, cameras_ui, descriptions_ui};
 use ostal_server_app::controller::Notice;
 use ostal_server_app::dest::{Dest, Page, Sheet};
-use ostal_server_app::startup::Blocker;
 use protocol::mode::HomeMode;
 
 pub(super) fn notice_label(ui: &mut egui::Ui, notice: &Notice) {
@@ -58,11 +57,11 @@ pub(super) const BUSY_NOTICE: &str =
 /// Les trois pannes courantes, avec ce qu'il faut faire (voir aussi `docs/depannage.md`).
 pub(super) const TROUBLESHOOTING: [(&str, &str); 3] = [
     (
-        "Tous les appareils sont injoignables en même temps",
+        "Tous les appareils ne répondent plus en même temps",
         "Le Mac n'est sans doute plus sur le réseau de la maison (Wi-Fi, IPv6). Vérifiez le Wi-Fi du Mac : les appareils reviennent tout seuls dès qu'il est de nouveau sur le réseau.",
     ),
     (
-        "Un seul appareil est injoignable",
+        "Un seul appareil ne répond plus",
         "Vérifiez son alimentation, puis « Réessayer » dans la page Appareils. Un capteur sur pile se réveille par un appui sur son bouton.",
     ),
     (
@@ -259,7 +258,7 @@ impl App {
     pub(super) fn revoke_subscription(&mut self, id: &str, hub: &Arc<ostal_server::hub::Hub>) {
         if let Err(e) = hub.push().remove(id) {
             self.fail(
-                "L'appareil n'a pas été révoqué",
+                "L'appareil n'a pas été retiré",
                 e,
                 Some(Retry::RevokeSubscription(id.to_string())),
             );
@@ -270,7 +269,7 @@ impl App {
         match hub.window_revoke_read_tokens() {
             Ok(()) => {
                 self.local_notice = Some(Notice::Ok(
-                    "Jeton de lecture révoqué : le widget ne lit plus rien.".into(),
+                    "Accès du widget retiré : il ne lit plus rien.".into(),
                 ))
             }
             Err(e) if e.code == protocol::wire::ErrorCode::Busy => {
@@ -278,7 +277,7 @@ impl App {
                 self.local_retry = Some(Retry::RevokeReadToken);
             }
             Err(e) => self.fail(
-                "Le jeton n'a pas été révoqué",
+                "L'accès du widget n'a pas été retiré",
                 e.code,
                 Some(Retry::RevokeReadToken),
             ),
@@ -302,53 +301,6 @@ impl App {
                 Some(Retry::DeleteModeToken),
             ),
         }
-    }
-
-    // ---- serveur à l'arrêt ---------------------------------------------------------------------
-
-    /// Le lien discret vers le journal, au pied de la page.
-    pub(super) fn journal_link(&mut self, ui: &mut egui::Ui, st: &State) {
-        ui.add_space(4.0);
-        if ui
-            .add(egui::Link::new(
-                RichText::new("Détail technique dans le journal")
-                    .strong()
-                    .small(),
-            ))
-            .clicked()
-        {
-            system::open_file(&st.log_path);
-        }
-    }
-
-    /// « Pourquoi, et quoi faire » : la marche à suivre, les commandes à recopier, « Réessayer
-    /// maintenant ».
-    pub(super) fn blocked_card(&mut self, ui: &mut egui::Ui, st: &State, b: &Blocker) {
-        let mut retry = false;
-        let commands = b.commands();
-        widgets::section(ui, "Pourquoi, et quoi faire", |ui| {
-            ui.add(egui::Label::new(b.advice()).wrap());
-            for (i, command) in commands.iter().enumerate() {
-                if i == 1 {
-                    ui.add_space(4.0);
-                    widgets::hint(
-                        ui,
-                        "Si le dossier de l'archive n'existe plus, ces commandes font la même chose :",
-                    );
-                }
-                let key: &'static str = ["cmd-0", "cmd-1", "cmd-2", "cmd-3", "cmd-4"]
-                    .get(i)
-                    .copied()
-                    .unwrap_or("cmd-n");
-                self.copy_field(ui, key, command);
-            }
-            ui.add_space(6.0);
-            retry = theme::primary_button(ui, "Réessayer maintenant").clicked();
-        });
-        if retry {
-            let _ = self.handle.tx.send(Cmd::Retry);
-        }
-        self.journal_link(ui, st);
     }
 
     // ---- feuilles ------------------------------------------------------------------------------

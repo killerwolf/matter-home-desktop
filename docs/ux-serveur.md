@@ -9,31 +9,26 @@ bougé : seule l'application `crates/server-app` est concernée.
 
 ## Principes
 
-1. **Une question d'abord : « est-ce que tout va bien ? »** L'icône, son infobulle et le haut du
-   menu y répondent sans rien ouvrir : une phrase (« Tout va bien », « 1 point à regarder », « Le
-   serveur est à l'arrêt »), puis une ligne par sujet (appareils, caméras et détection, accès à
-   distance).
-2. **Une seule action quand quelque chose ne va pas**, juste sous le résumé (« Voir l'appareil
-   injoignable… », « Terminer l'accès à distance… »). Elle ouvre la fenêtre là où ça se règle.
-3. **Ce qui n'est pas configuré n'est pas une panne.** Pas d'accès à distance, pas de caméra :
-   c'est dit, en gris, et le résumé reste « Tout va bien ». De même pour ce qui passe tout seul :
-   une pause de détection de trente secondes (Mac momentanément surchargé) est dite sans alerte,
-   pour que l'icône ne clignote pas ; seule la pause pour cause de chaleur, qui dure, compte comme
-   un point à regarder. Une caméra n'est « en service » que si elle répond : éteinte dans ce mode
-   ou pas encore vérifiée, elle est comptée à part.
-8. **Le menu ne jette jamais une saisie.** Un formulaire en cours dans la fenêtre (caméra, clé,
-   mot de passe) reste tel quel quand on rouvre la fenêtre depuis le menu.
-4. **Les tâches rares sont guidées pas à pas**, dans la fenêtre, où il y a la place d'expliquer :
-   première installation, connecter un ordinateur, iPhone hors de la maison, Raccourcis, clé
-   Anthropic, ajout d'un appareil. Chaque étape numérotée dit où on en est (faite, à faire
-   maintenant, plus tard).
-5. **Les mots de l'utilisateur.** Le terme technique ne reste, entre parenthèses, que s'il aide à
-   se repérer ailleurs (dans le client ou la documentation).
-6. **Aucun secret affiché**, sauf le jeton de mode à sa création, une seule fois, comme avant. La
-   clé Anthropic et les mots de passe ne sont jamais réaffichés.
-7. **Le même aspect que le client** : tokens de `design/tokens.json` par la crate
-   `ostal-theme` (couleurs, espacements, rayons, tailles de texte), onglets `theme::tab`,
-   bouton principal `theme::primary_button`, cartes en aplat à trait fin. Ni ombre, ni animation.
+1. **Une question d'abord : « est-ce que tout va bien ? »** Le menu y répond en couleur normale, et
+   l'état reste en tête de la barre latérale sur toutes les pages.
+2. **Une action par point**, deux au plus dans le menu, puis « Voir les N points… ». Un geste sans
+   saisie se fait depuis le menu (réessayer un appareil, faire lire la box, relancer le serveur).
+3. **Ce qui n'est pas configuré n'est pas une panne** : c'est dit en gris. « À faire » distingue ce
+   qui est **à régler** de ce qui est **à terminer**.
+4. **Les tâches rares sont guidées dans une feuille** posée sur la page.
+5. **Les mots de l'utilisateur** : voir le [lexique](refonte/lexique-propose.md) (Actif / Inactif,
+   « ne répond plus », « À l'intérieur / À l'extérieur », « Retirer l'accès »).
+6. **Aucun secret affiché**, sauf le code secret à sa création, dans une feuille qui ne se ferme
+   que par ses boutons. Le mot de passe de la démonstration se copie sans s'afficher.
+7. **Mêmes tokens que le client**, autre navigation : une barre latérale au lieu de `theme::tab`.
+   Aplats à trait fin, contour de contrôle à 3:1 (`control_line`), ni ombre ni animation.
+8. **Rien ne jette une saisie** : une feuille commencée ne se ferme que par ses boutons, une fiche
+   de caméra modifiée demande « Enregistrer les changements ? », le menu grise ce qui changerait de
+   page et propose « Saisie en cours : … ».
+9. **On arrive au bon endroit** : une destination = page + feuille (`dest::Dest`) ; le menu, la Vue
+   d'ensemble, les liens et `--open` passent par la même fonction.
+10. **Une seule grammaire** : saisir = feuille ([Annuler] [Action], Entrée et Échap) ; détruire =
+    alerte native avec Annuler par défaut ; une erreur s'écrit sous ce qu'elle concerne.
 
 ## Audit de l'existant (avant)
 
@@ -92,134 +87,75 @@ l'adresse et l'empreinte en une phrase dense, sans dire ce qu'on fait ensuite.
 
 ## L'organisation (après)
 
-### L'icône
+### La fenêtre
 
-| Icône | Sens |
+780 × 640 (barre de titre comprise), largeur fixe, hauteur de 560 à 900 px. Barre latérale de
+184 px : l'état en tête, puis 13 entrées en 4 groupes. ⌘1 à ⌘9 ouvrent les premières, ⌘W cache la
+fenêtre.
+
+| Groupe | Pages |
 |---|---|
-| Arche épaisse avec un point | Tout va bien. |
-| Arche épaisse avec un point et une pastille en haut à droite | **Nouveau.** Le serveur tourne, un point est à regarder (appareil injoignable, caméra hors ligne, détection suspendue, accès à distance à terminer). |
-| Arche fine, sans point | Démarrage ou arrêt en cours. |
-| Arche fine avec un point d'exclamation | Le serveur ne tourne pas (configuration à terminer, données utilisées ailleurs, erreur). |
+| MAISON | Vue d'ensemble (À faire, État, Mode), Appareils, Caméras (fiche, ajout en 2 étapes, Descriptions par IA), Historique |
+| ACCÈS | Ordinateurs, Accès à distance (« Activer » ; « Avancé » : adresse personnalisée et relais de confiance), Notifications, Raccourcis du mode |
+| FOYER | Comptes (fiche, connexions), Présence et box, Agents IA, Extensions |
+| CE MAC | Démarrage et veille, sauvegarde, dépannage |
 
-L'infobulle donne le titre du résumé, puis une ligne par point à regarder.
+Serveur à l'arrêt : seules Vue d'ensemble, Historique et Ce Mac restent ouvertes ; la Vue
+d'ensemble a un seul titre, « Le serveur est à l'arrêt », la cause, les étapes et « Réessayer
+maintenant ». La démonstration a une bande de 24 px (« Accès… », « Quitter la démonstration »).
+La première installation, en pleine fenêtre, compte 4 étapes (maison, compte, ce Mac, c'est prêt)
+et finit sur la Vue d'ensemble.
 
 ### Le menu
 
 ```text
-1 point à regarder
-Appareils : 12 sur 13 joignables · injoignable : Salon
-Caméras : 3 caméras en service · détection active sur 2
-Accès à distance : activé (iPhone, hors de la maison)
-Voir l'appareil injoignable…          ← seulement quand quelque chose ne va pas
+Chambre ne répond plus                 → Vue d'ensemble
+Réessayer « Chambre »
 ────────────────
-Mode de la maison : Nuit ▸            (Présent, Absent, Nuit, Vacances)
+Appareils : 7 sur 8 répondent          → Appareils
+Caméras : 3 en service                 → Caméras
+Accès à distance : actif               → Accès à distance
+Présence : 2 personnes à l'intérieur   (seulement avec une box reliée)
+Agents IA : actifs · 2 agents          (seulement s'ils sont actifs)
 ────────────────
-Ouvrir Ostal Server…            → Vue d'ensemble
-Connecter un Mac ou un iPhone…        → Connexion
-Caméras…                              → Caméras
-Réglages…                             → Réglages
+Mode de la maison : Présent          ▸
 ────────────────
-Quitter Ostal Server…
+Ajouter                              ▸ Un appareil… · Une caméra… · Un compte…
+Connecter                            ▸ Un ordinateur… · L'iPhone hors de la maison…
+────────────────
+Ouvrir Ostal Server
+Réglages…                         ⌘,
+────────────────
+Quitter Ostal Server…             ⌘Q
 ```
 
-Serveur à l'arrêt : le titre le dit (« Le serveur est à l'arrêt », « Le serveur ne tourne pas »,
-« Configuration à terminer »), une ligne donne la raison en quelques mots, et l'action devient
-« Voir comment le relancer… », « Voir le problème… » ou « Terminer la configuration… ». Le mode et
-les entrées Connexion et Caméras n'apparaissent que lorsque le serveur tourne.
+Aucune ligne n'a plus de 40 caractères. L'icône garde ses quatre formes.
 
-Le calcul est dans `crates/server-app/src/overview.rs` (sans interface, testé) : le menu
-(`menu.rs`), l'icône et l'infobulle (`status.rs`) et la vue d'ensemble de la fenêtre le partagent.
+### Où est le code
 
-### La fenêtre : six onglets
-
-| Onglet | Contenu |
+| Rôle | Fichiers (`crates/server-app/src`) |
 |---|---|
-| **Vue d'ensemble** | Le bandeau « Tout va bien » (ou ce qui ne va pas), les mêmes lignes que le menu avec un bouton vers l'onglet concerné, le mode de la maison (quatre boutons), et « Que voulez-vous faire ? » : les tâches rares, chacune menant au bon onglet. Serveur à l'arrêt : l'explication complète, « Réessayer » et « Ouvrir le journal ». |
-| **Appareils** | Combien répondent, lesquels sont injoignables et quoi faire ; « Ajouter un appareil » en trois étapes (cela se fait dans le client) ; où voir et piloter ses appareils. |
-| **Caméras** | La liste et le formulaire (inchangés sur le fond), l'état de la détection, et « Décrire les événements par IA » : état, puis une page en deux étapes (créer et coller la clé Anthropic, activer et régler). |
-| **Connexion** | Quatre blocs : *depuis un ordinateur de la maison* (adresse et code de vérification à copier), *depuis l'iPhone, même hors de la maison* (Tailscale sur ce Mac, activer l'accès, Tailscale sur l'iPhone, adresse à ouvrir dans Safari), *notifications sur l'iPhone et l'iPad* (ticket n° 17 : interrupteur général, appareils abonnés, « Révoquer »), *changer de mode automatiquement* (accès à distance, code secret, champs à remplir dans Raccourcis). |
-| **Activité** | Qui a fait quoi, depuis quel téléphone ou ordinateur : une liste par jour (Heure, Qui, Depuis, Quoi), filtrée par personne (« Toutes les personnes » ou un compte), par période (« Aujourd'hui et hier », « Aujourd'hui », « 7 derniers jours ») et par source (« Toutes les sources » ou « Agents d'IA », qui montre ce que font les agents et ce qui les concerne ; « Depuis » y dit « Agent d'IA · Claude Code »). Gardé 6 mois ; ne se lit que dans Ostal Server et par `ostal-server audit`. Les phrases viennent de `ostal_server::audit::describe`, les mêmes dans la fenêtre et dans le Terminal. |
-| **Réglages** | Comptes, présence, **Agents IA** (interrupteur général éteint par défaut, « Tout couper », tous les agents avec « Révoquer », listes « jamais » et « sensible » avec leurs propositions ; voir [Agents d'IA](agents-ia.md)), démarrage et veille, sauvegarde (où elle se fait, comment la reprendre), dépannage (journal, dossier des données, version). |
-
-Les onglets apparaissent une fois la première installation terminée. Un onglet qui a besoin du
-serveur (Appareils, Caméras, Connexion) le dit quand il ne tourne pas, et renvoie à la vue
-d'ensemble.
-
-### Première installation
-
-Trois étapes numérotées (« étape 1 sur 3 ») : **la maison** (reprendre une sauvegarde, ou partir de
-zéro), **le compte**, **c'est prêt** (les quatre gestes pour connecter son ordinateur, le lancement
-à l'ouverture de session, la veille, et où retrouver tout cela plus tard).
-
-### Vocabulaire
-
-| Avant | Après |
-|---|---|
-| Connecter un client | Connecter un Mac ou un iPhone ; « depuis un ordinateur de la maison » |
-| Empreinte du certificat | Code de vérification (« empreinte du certificat », le mot que montre le client) |
-| Accès web (Tailscale) | Accès à distance ; « depuis l'iPhone, même hors de la maison » |
-| Serve à autoriser, Funnel actif, port 443 déjà utilisé | « Tailscale demande une autorisation, une seule fois » ; « Tailscale expose ce Mac à tout Internet » ; « Tailscale publie déjà autre chose depuis ce Mac » |
-| Jeton de mode | Code secret (le « jeton de mode ») |
-| Révoquer le jeton | Supprimer le code |
-| Ouvrir à la connexion | Lancer Ostal Server à l'ouverture de session de ce Mac |
-| Journal | Journal (technique), avec sa définition (« le fichier où le serveur note ce qu'il fait ») |
-| Identité Matter (première installation) | Votre maison ; « une nouvelle maison (une nouvelle identité Matter) » |
-| Appairer (côté serveur) | Ajouter un appareil (le bouton du client s'appelle toujours « Appairer ») |
-| Descriptions des événements | Décrire les événements par IA |
-| Classes décrites ; score minimal | Ce qui est décrit ; certitude minimale |
-| Zones et masques (un polygone par ligne) | « Limiter à une partie de l'image (avancé) », replié : zones à surveiller, zones à ignorer |
-
-## Ce qui a changé de place
-
-Rien n'est supprimé. Ce qui a quitté le menu est dans la fenêtre :
-
-| Fonction | Avant | Maintenant |
-|---|---|---|
-| Copier l'adresse du serveur, copier l'empreinte | Menu, « Connecter un client » ; fenêtre | Onglet Connexion, étapes 2 et 3 (et écran de fin de la première installation) |
-| Activer ou couper l'accès web | Menu, case « Accès web (Tailscale) » | Onglet Connexion, étape 2 : bouton « Activer l'accès à distance » / « Désactiver l'accès à distance » |
-| Ouvrir l'app web, copier son adresse | Menu, sous la case | Onglet Connexion, étape 4 : « Copier », « Essayer sur ce Mac » |
-| Page d'autorisation de Tailscale | Menu | Onglet Connexion, étape 2 ; le menu la signale (« Terminer l'accès à distance… ») |
-| Journal | Menu ; fenêtre en cas de problème | Onglet Réglages, Dépannage ; vue d'ensemble en cas de problème |
-| Ouvrir à la connexion | Menu (case) ; fenêtre | Onglet Réglages, Démarrage et veille (et écran de fin) |
-| Version | Première ligne du menu | Onglet Réglages, Dépannage |
-| Liste des appareils injoignables | Une ligne par appareil dans le menu | Une ligne dans le menu (deux noms, puis « et N autres ») ; liste complète dans l'onglet Appareils |
-| Mode de la maison | Sous-menu | Sous-menu, et vue d'ensemble |
-| Caméras, Descriptions | Menu « Caméras… » ; boutons dans la fenêtre | Onglet Caméras (le menu y mène) ; Descriptions depuis l'onglet Caméras |
-| Jeton de mode (créer, renouveler, révoquer) | Fenêtre, section « Mode de la maison » | Onglet Connexion, « Changer de mode automatiquement » |
-| Compte, veille, dossier des données | Fenêtre | Onglet Réglages |
-| Notifications push (interrupteur général, appareils abonnés, Révoquer ; ticket n° 17) | Fenêtre, section « Notifications (iPhone, iPad) » | Onglet Connexion, « Notifications sur l'iPhone et l'iPad », juste après l'accès depuis l'iPhone (l'abonnement se fait depuis l'app web ouverte par cet accès). Même comportement. Pas de ligne dans le résumé : un abonnement en erreur n'empêche rien de tourner, et le résumé ne lit pas un état de plus à chaque passe. |
-
-Ajouts, tous à l'initiative de l'utilisateur :
-
-- l'icône « à regarder » ;
-- « Montrer le dossier des données » (ouvre le dossier dans le Finder) ;
-- trois boutons qui ouvrent une page d'aide dans le navigateur, aux adresses fixes écrites dans
-  `system::HelpPage` (télécharger Tailscale, console Anthropic, guide des Raccourcis) ; les autres
-  adresses passent toujours par `system::open_url`, qui n'accepte que Tailscale ;
-- « C'est fait, vérifier » : relit l'état de Tailscale (lecture seule) ;
-- l'option de lancement `--open ONGLET` (essais et captures).
-
-L'état de Tailscale est relu comme avant à l'ouverture et à la fermeture du menu, et en plus à
-l'ouverture de l'onglet Connexion. Rien ne le relit en boucle.
+| Sans interface, testé | `dest.rs` (destinations), `todo.rs` (« À faire »), `labels.rs` (lignes d'état), `menu.rs`, `overview.rs` (calcul, inchangé) |
+| Squelette | `ui/shell.rs` (barre latérale), `ui/sheet.rs` (feuilles), `ui/widgets.rs`, `ui/icons.rs` |
+| Pages | `ui/home.rs`, `ui/pages.rs`, `ui/acces.rs`, `ui/cemac.rs`, `ui/install.rs`, `*_ui.rs` |
 
 ## Essayer sans risque
 
 ```text
-ostal-server-app --demo --data-dir /tmp/essai --open connexion
+ostal-server-app --demo --open vue
 ```
 
 En démonstration : appareils et caméras simulés, écoute sur `127.0.0.1` (port libre), aucun
-LaunchAgent, jamais le vrai Tailscale, verrous et journal dans le dossier donné. `--demo-setup`
-passe par la première installation. `OSTAL_THEME=light` ou `dark` force le thème.
+LaunchAgent, jamais le vrai Tailscale, dossier temporaire. `--demo-setup` passe par la première
+installation, `--demo-blocked` montre l'arrêt. `--open` prend une page (`vue`, `appareils`,
+`cameras`, `historique`, `ordinateurs`, `acces`, `notifications`, `raccourcis`, `comptes`,
+`presence`, `agents`, `extensions`, `ce-mac`) ou une feuille (`ajouter-appareil`, `ajouter-camera`,
+`cle-api`, `activer-acces`, `relais`, `ajouter-compte`, `relier-box`, `listes-agents`,
+`acces-demo`). `OSTAL_THEME=light` ou `dark` force le thème ; `OSTAL_DEMO_HEALTHY=1` rend la caméra
+Garage joignable.
 
-## Refonte « Nuit et Lueur » (préversion)
+**Captures** : en démonstration, `OSTAL_CAPTURE=fichier.bmp` écrit l'image de la fenêtre (ce que
+dessine egui, rien d'autre de l'écran) puis quitte ; `sips -s format png` la convertit. Les
+captures de la refonte sont dans `docs/refonte/captures/`.
 
-- Fenêtre fixe de 640 × 700 (barre de titre de 28 px comprise, onglets de 42 px, corps de 630 px), non redimensionnable.
-- Titre d'état : `protocol::status::headline`, en comptant une chose à regarder par catégorie (appareils, caméras, accès à distance). Le détail vient de `protocol::status::detail` ; le menu le met à la place de la ligne du sujet concerné. Un seul mot pour « ne répond pas » : « injoignable ».
-- Vue d'ensemble : cartes État, Mode (avec `HomeMode::effect()`) et « Que voulez-vous faire ? » (repliée quand une chose est à regarder). Serveur à l'arrêt : « Pourquoi, et quoi faire », commandes dans des blocs copiables, « Réessayer maintenant ».
-- Appareils : phrase « N appareils sur M sont joignables. », carte des injoignables avec « Réessayer » (`Hub::retry`), liste par pièce, ajout replié. Connexion : quatre cartes repliables, une ouverte à la fois.
-- Six gestes se confirment dans une alerte native (`confirm.rs`, Annuler par défaut) : supprimer le code secret, révoquer le jeton de lecture, révoquer un appareil abonné, renoncer à l'import, supprimer une caméra, retirer la clé d'API.
-- Les erreurs disent une cause et proposent « Réessayer » ; le détail va au journal. La version n'apparaît que dans Réglages.
-- Menu : ⌘, (Réglages) et ⌘Q (Quitter) sont posés comme raccourcis des éléments (`muda`). Dans une icône de barre de menus ils ne répondent qu'une fois le menu ouvert. Le titre en gras n'est pas possible avec `tray-icon` : écart assumé.
-- Un bouton grisé dit toujours pourquoi, dès l'ouverture (création du compte, caméra, clé d'API des descriptions).
-- Captures : `OSTAL_DEMO_HEALTHY=1 ostal-server-app --demo` rend la caméra Garage joignable (« La maison va bien. »).
+Les écarts avec les maquettes sont listés dans [refonte/ecarts.md](refonte/ecarts.md).

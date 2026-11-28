@@ -35,9 +35,9 @@ pub const PROVIDER_WARNING: &str = "Un agent d'IA envoie ce qu'il lit (appareils
 /// L'interrupteur général : la phrase qui dit ce qu'il fait.
 pub fn switch_text(enabled: bool) -> &'static str {
     if enabled {
-        "Allumé : un agent qui a un jeton valide peut se connecter à ce serveur (local ou Tailscale, jamais en accès public)."
+        "Actif : un agent qui a un accès valide peut se connecter à ce serveur (local ou Tailscale, jamais en accès public)."
     } else {
-        "Éteint : aucun agent ne peut se connecter, le serveur répond comme si cette fonction n'existait pas."
+        "Inactif : aucun agent ne peut se connecter, le serveur répond comme si cette fonction n'existait pas."
     }
 }
 
@@ -294,8 +294,8 @@ pub fn set_switch(
 
 /// Révoque un agent (tous les agents sont montrés ici, quelle que soit la personne).
 pub fn revoke(data_dir: &Path, agent_id: &str) -> Result<Option<AgentInfo>, String> {
-    let gone =
-        agent_tokens::revoke_id(&dir(data_dir), agent_id).map_err(|e| failed("Révocation", &e))?;
+    let gone = agent_tokens::revoke_id(&dir(data_dir), agent_id)
+        .map_err(|e| failed("Retrait de l'accès", &e))?;
     if let Some(a) = &gone {
         record(
             data_dir,

@@ -64,7 +64,7 @@ impl App {
     /// compte. (Aussi sur l'écran de fin de la première installation.)
     pub(super) fn desktop_steps(&mut self, ui: &mut egui::Ui, st: &State) {
         widgets::step(ui, 1, StepState::Todo, |ui| {
-            ui.label("Installez et ouvrez l'application Ostal sur votre Mac, branché sur le même réseau que ce Mac.");
+            ui.label("Installez et ouvrez l'app Ostal sur votre Mac, branché sur le même réseau que ce Mac.");
         });
         widgets::step(ui, 2, StepState::Todo, |ui| {
             ui.label("Elle trouve ce Mac toute seule sur le réseau de la maison : choisissez-le dans la liste.");
@@ -74,7 +74,7 @@ impl App {
             }
         });
         widgets::step(ui, 3, StepState::Todo, |ui| {
-            ui.label("Elle affiche un code de vérification (« empreinte du certificat »). Acceptez seulement s'il est identique à celui-ci : c'est la preuve que vous parlez bien à ce Mac.");
+            ui.label("Elle affiche un code de vérification. Acceptez seulement s'il est identique à celui-ci : c'est la preuve que vous parlez bien à ce Mac.");
             if let Some(fingerprint) = &st.fingerprint {
                 self.copy_field(ui, "fingerprint", fingerprint);
             }
@@ -285,7 +285,7 @@ impl App {
             }
             match &web {
                 WebAccess::On { .. } => {
-                    ui.label(RichText::new("Activé : ce Mac est joignable par vos appareils connectés à votre compte Tailscale, et par eux seuls.").color(p.text_secondary));
+                    ui.label(RichText::new("Actif : seuls les appareils connectés à votre compte Tailscale joignent ce Mac.").color(p.text_secondary));
                     toggle = ui.button("Désactiver l'accès à distance").clicked();
                 }
                 WebAccess::Off { .. } => {

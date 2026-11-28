@@ -59,7 +59,7 @@ impl App {
     pub(super) fn this_mac_page(&mut self, ui: &mut egui::Ui, st: &State) {
         widgets::page_header(ui, "Ce Mac", None, None);
         if let Some(migrated) = &st.migrated {
-            widgets::section(ui, "Ancienne application", |ui| {
+            widgets::section(ui, "Ancienne app", |ui| {
                 ui.label(migrated);
             });
         }

@@ -48,27 +48,24 @@ fn after_colon(detail: &str) -> String {
 /// L'état d'une caméra, en une ligne.
 pub fn status_line(camera: &CameraAdmin) -> (Tone, String) {
     match &camera.status {
-        CameraStatus::Off => (Tone::Neutral, "Éteinte dans le mode actuel".into()),
+        CameraStatus::Off => (Tone::Neutral, "Arrêtée dans le mode actuel".into()),
         CameraStatus::Unknown => (Tone::Neutral, "Pas encore vérifiée".into()),
         CameraStatus::Online => {
             let stream = camera.stream.as_ref().map(|info| {
                 let which = if camera.sub_url.is_some() {
-                    "flux réduit"
+                    "vidéo allégée"
                 } else {
-                    "flux principal"
+                    "vidéo principale"
                 };
                 format!(" · {} ({which})", describe_stream(info))
             });
-            (
-                Tone::Good,
-                format!("Joignable{}", stream.unwrap_or_default()),
-            )
+            (Tone::Good, format!("Répond{}", stream.unwrap_or_default()))
         }
         CameraStatus::Unreachable { detail, .. } => (
             Tone::Warn,
             match detail {
-                Some(d) => format!("Injoignable : {}", after_colon(d)),
-                None => "Injoignable".into(),
+                Some(d) => format!("Ne répond plus : {}", after_colon(d)),
+                None => "Ne répond plus".into(),
             },
         ),
     }
@@ -301,9 +298,9 @@ impl Form {
     /// Pourquoi « Enregistrer » et « Tester » sont grisés (`None` : ils ne le sont pas).
     pub fn missing_reason(&self) -> Option<&'static str> {
         match (self.name.trim().is_empty(), self.url.trim().is_empty()) {
-            (true, true) => Some("Donnez un nom et l'adresse du flux principal pour continuer."),
+            (true, true) => Some("Donnez un nom et l'adresse vidéo pour continuer."),
             (true, false) => Some("Donnez un nom à la caméra pour continuer."),
-            (false, true) => Some("Ajoutez l'adresse du flux principal pour continuer."),
+            (false, true) => Some("Ajoutez l'adresse vidéo pour continuer."),
             (false, false) => None,
         }
     }
@@ -498,7 +495,7 @@ mod tests {
             since: None,
         };
         assert_eq!(dot_tone(&camera), Tone::Warn);
-        assert_eq!(problem_text(&camera).as_deref(), Some("Injoignable"));
+        assert_eq!(problem_text(&camera).as_deref(), Some("Ne répond plus"));
     }
 
     #[test]
@@ -518,11 +515,11 @@ mod tests {
             status_line(&camera),
             (
                 Tone::Good,
-                "Joignable · H.264 · 1280 × 720 (flux réduit)".into()
+                "Répond · H.264 · 1280 × 720 (vidéo allégée)".into()
             )
         );
         camera.sub_url = None;
-        assert!(status_line(&camera).1.ends_with("(flux principal)"));
+        assert!(status_line(&camera).1.ends_with("(vidéo principale)"));
         camera.status = CameraStatus::Unreachable {
             problem: CameraProblem::Unauthorized,
             detail: Some("La caméra refuse l'identifiant ou le mot de passe.".into()),
@@ -532,7 +529,7 @@ mod tests {
             status_line(&camera),
             (
                 Tone::Warn,
-                "Injoignable : la caméra refuse l'identifiant ou le mot de passe.".into()
+                "Ne répond plus : la caméra refuse l'identifiant ou le mot de passe.".into()
             )
         );
         camera.status = CameraStatus::Unreachable {
@@ -546,7 +543,7 @@ mod tests {
         let line = status_line(&camera).1;
         assert_eq!(
             line,
-            "Injoignable : la caméra ne répond pas (éteinte, hors réseau ou mauvais port)."
+            "Ne répond plus : la caméra ne répond pas (éteinte, hors réseau ou mauvais port)."
         );
         assert!(!line.contains("RTSP"));
         camera.status = CameraStatus::Unreachable {

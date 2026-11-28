@@ -213,7 +213,7 @@ impl PresenceUi {
         let mut link = widgets::page_header(
             ui,
             "Présence et box",
-            Some(&snap.who_is_home.replace("à la maison", "à l'intérieur")),
+            Some(&snap.who_is_home),
             (!linked).then_some("Relier la box…"),
         );
         link |= self.box_card(ui, ctx, hub, auth, &snap, busy);
@@ -396,7 +396,7 @@ impl PresenceUi {
                 let value = format!(
                     "{} · {}",
                     row.phone.as_deref().unwrap_or("pas de téléphone"),
-                    row.state.replace("à la maison", "à l'intérieur")
+                    row.state
                 );
                 let action = snap.status.linked.then_some(if row.phone.is_some() {
                     "Changer…"

@@ -6,10 +6,12 @@ use ostal_server_app::controller::{Cmd, State};
 use ostal_server_app::dest::Dest;
 use ostal_server_app::overview::Level;
 use ostal_server_app::status::Phase;
+use ostal_server_app::system;
 use ostal_server_app::todo::{self, Fix, Kind, Todo};
 use ostal_theme as theme;
 use protocol::mode::HomeMode;
 
+use super::widgets::StepState;
 use super::{widgets, App};
 
 /// Les points montrés avant « et N autres ».
@@ -77,28 +79,63 @@ impl App {
         }
     }
 
+    /// Le serveur est à l'arrêt : un seul titre quelle que soit la cause, la cause en une phrase,
+    /// des étapes numérotées et « Réessayer maintenant ».
     fn stopped_page(&mut self, ui: &mut egui::Ui, st: &State) {
-        let detail = match &st.phase {
-            Phase::Blocked(b) => format!("{} Rien n'est démarré en attendant.", b.short()),
-            _ => "Il s'est arrêté après une erreur.".into(),
+        let (cause, advice, commands) = match &st.phase {
+            Phase::Blocked(b) => (b.short(), b.advice().to_string(), b.commands()),
+            // La cause par famille n'est pas connue : on ne promet rien, le journal la dit.
+            _ => (
+                "Il s'est arrêté après une erreur.",
+                ostal_server_app::controller::STOPPED_AFTER_ERROR.to_string(),
+                Vec::new(),
+            ),
         };
-        widgets::page_header(ui, &self.overview.headline.clone(), Some(&detail), None);
-        match &st.phase {
-            Phase::Blocked(b) => self.blocked_card(ui, st, b),
-            _ => {
-                // Le détail technique ne va qu'au journal : la fenêtre dit la cause probable et
-                // propose de réessayer.
-                let mut retry = false;
-                widgets::section(ui, "Pourquoi, et quoi faire", |ui| {
-                    ui.label(ostal_server_app::controller::STOPPED_AFTER_ERROR);
-                    ui.add_space(6.0);
-                    retry = theme::primary_button(ui, "Réessayer").clicked();
+        let mut retry = widgets::page_header(
+            ui,
+            "Le serveur est à l'arrêt",
+            Some(cause),
+            Some("Réessayer maintenant"),
+        );
+        widgets::section(ui, "Pourquoi", |ui| {
+            ui.add(egui::Label::new(advice).wrap());
+            widgets::hint(
+                ui,
+                "Rien n'est démarré en attendant. Les automatismes et l'accès à distance reprennent au démarrage.",
+            );
+        });
+        widgets::section(ui, "Quoi faire", |ui| {
+            widgets::step(ui, 1, StepState::Current, |ui| {
+                ui.label(if commands.is_empty() {
+                    "Faites ce que dit « Pourquoi » ; au besoin, lisez le journal technique."
+                } else {
+                    "Copiez ces commandes et collez-les dans Terminal."
                 });
-                if retry {
-                    let _ = self.handle.tx.send(Cmd::Retry);
+                for (i, command) in commands.iter().enumerate() {
+                    if i == 1 {
+                        widgets::hint(ui, "Si le dossier de l'archive n'existe plus, ces commandes font la même chose :");
+                    }
+                    let key: &'static str = ["cmd-0", "cmd-1", "cmd-2", "cmd-3", "cmd-4"]
+                        .get(i)
+                        .copied()
+                        .unwrap_or("cmd-n");
+                    self.copy_field(ui, key, command);
                 }
-                self.journal_link(ui, st);
+            });
+            widgets::step(ui, 2, StepState::Todo, |ui| {
+                ui.label("Réessayez : Ostal Server démarre sans fermer cette fenêtre.");
+            });
+        });
+        ui.horizontal(|ui| {
+            if ui.button("Ouvrir le journal technique").clicked() {
+                system::open_file(&st.log_path);
             }
+        });
+        widgets::hint(ui, "L'Historique et Ce Mac restent ouverts.");
+        // Entrée vaut « Réessayer maintenant ».
+        retry |= ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if retry {
+            let _ = self.handle.tx.send(Cmd::Retry);
         }
     }
 
@@ -175,7 +212,14 @@ impl App {
                 ui.add_space(4.0);
                 widgets::hint(
                     ui,
-                    &format!("{} {}", super::pages::mode_hint(current), current.effect()),
+                    &format!(
+                        "{} {}",
+                        super::pages::mode_hint(current),
+                        current
+                            .effect()
+                            .replace("éteintes", "arrêtées")
+                            .replace("en diffusion", "en direct")
+                    ),
                 );
             });
             if let Some(mode) = chosen {
