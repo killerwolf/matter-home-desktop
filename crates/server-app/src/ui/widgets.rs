@@ -103,31 +103,6 @@ pub fn paint_state(painter: &egui::Painter, rect: egui::Rect, level: Level, colo
     }
 }
 
-/// Une ligne cliquable pleine largeur, avec un « › » à droite (« Que voulez-vous faire ? »).
-pub fn link_row(ui: &mut egui::Ui, text: &str) -> bool {
-    let p = theme::palette(ui);
-    let (rect, response) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), 24.0), Sense::click());
-    if response.hovered() {
-        ui.painter().rect_filled(rect, 6.0, p.surface_alt);
-    }
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text));
-    ui.painter().text(
-        rect.left_center() + Vec2::new(6.0, 0.0),
-        Align2::LEFT_CENTER,
-        text,
-        FontId::proportional(13.0),
-        p.text,
-    );
-    chevron(
-        ui,
-        rect.right_center() - Vec2::new(10.0, 0.0),
-        false,
-        p.text_secondary,
-    );
-    response.clicked()
-}
-
 /// Un chevron dessiné : « › » (fermé) ou « ⌄ » (ouvert).
 pub fn chevron(ui: &egui::Ui, at: egui::Pos2, open: bool, color: Color32) {
     let stroke = Stroke::new(1.6, color);
@@ -395,4 +370,79 @@ pub fn switch_row(ui: &mut egui::Ui, title: &str, help: &str, on: &mut bool) -> 
         });
     });
     changed
+}
+
+/// Un champ nommé sur toute la largeur, avec son erreur dessous (contour et texte `error`).
+pub fn field(
+    ui: &mut egui::Ui,
+    label: &str,
+    text: &mut String,
+    password: bool,
+    hint_text: &str,
+    error: Option<&str>,
+) -> egui::Response {
+    let p = theme::palette(ui);
+    let name = ui.label(label);
+    let response = ui
+        .add(
+            egui::TextEdit::singleline(text)
+                .desired_width(f32::INFINITY)
+                .password(password)
+                .hint_text(hint_text),
+        )
+        .labelled_by(name.id);
+    if let Some(error) = error {
+        ui.painter().rect_stroke(
+            response.rect,
+            4.0,
+            Stroke::new(1.0, p.error),
+            egui::StrokeKind::Outside,
+        );
+        error_line(ui, error);
+    }
+    ui.add_space(6.0);
+    response
+}
+
+/// Une erreur sous ce qu'elle concerne : l'icône et la phrase.
+pub fn error_line(ui: &mut egui::Ui, text: &str) {
+    let p = theme::palette(ui);
+    ui.horizontal(|ui| {
+        state_icon(ui, Level::Error, 13.0);
+        ui.add(egui::Label::new(RichText::new(text).color(p.error)).wrap());
+    });
+}
+
+/// Le fil d'une fiche : « ‹ Caméras », puis son titre et sa phrase. Rend `true` pour revenir.
+pub fn fiche_header(ui: &mut egui::Ui, parent: &str, title: &str, subtitle: &str) -> bool {
+    let back = ui.link(format!("‹ {parent}")).clicked();
+    page_header(ui, title, (!subtitle.is_empty()).then_some(subtitle), None);
+    back
+}
+
+/// Une ligne « nom : valeur » avec, à droite, un bouton secondaire. Rend `true` au clic.
+pub fn value_row(ui: &mut egui::Ui, title: &str, value: &str, action: Option<&str>) -> bool {
+    let p = theme::palette(ui);
+    let mut clicked = false;
+    ui.horizontal(|ui| {
+        ui.set_min_height(28.0);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if let Some(action) = action {
+                clicked = theme::secondary_button(ui, action).clicked();
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    ui.add(egui::Label::new(RichText::new(title).strong()).wrap());
+                    if !value.is_empty() {
+                        ui.add(
+                            egui::Label::new(RichText::new(value).color(p.text_secondary)).wrap(),
+                        );
+                    }
+                });
+            });
+        });
+    });
+    ui.add_space(4.0);
+    clicked
 }

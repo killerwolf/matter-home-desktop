@@ -1,12 +1,6 @@
-//! Le dessin de Réglages › Agents IA : l'avertissement, l'interrupteur général, « Tout couper »,
-//! la liste de tous les agents (avec « Révoquer »), et les listes « jamais par un agent » et
-//! « sensible » avec leurs propositions par défaut. La logique et les phrases sont dans
+//! Le dessin de la page « Agents IA » (interrupteur, résumé des droits, agents, « Retirer tous les
+//! agents ») et de la feuille « Droits des agents sur vos appareils ». La logique est dans
 //! `ostal_server_app::agents`.
-//!
-//! La page se relit toutes les deux secondes tant qu'elle est ouverte : un agent créé depuis l'app
-//! web ou révoqué en ligne de commande apparaît tout seul, et « dernier appel » avance. Les listes
-//! en cours de choix ne sont **jamais écrasées** par cette relecture, et rien n'est écrit tant que
-//! « Enregistrer » n'est pas cliqué (les propositions sont cochées d'avance, pas appliquées).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -22,7 +16,7 @@ use ostal_server_app::confirm::{self, Confirmation};
 use ostal_server_app::controller::Notice;
 use ostal_theme as theme;
 
-use crate::ui::widgets;
+use crate::ui::{sheet, widgets};
 
 const RELOAD_EVERY: Duration = Duration::from_secs(2);
 
@@ -34,9 +28,15 @@ struct ListsEdit {
     from_suggestion: bool,
 }
 
+/// Ce que la page demande à la fenêtre.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ask {
+    Lists,
+    History,
+}
+
 #[derive(Default)]
 pub struct AgentsUi {
-    open: bool,
     owners: Vec<(String, String)>,
     /// Les prises, lampes et volets de la maison : (identifiant, nom).
     devices: Vec<(u64, String)>,
@@ -52,14 +52,9 @@ pub struct AgentsUi {
 }
 
 impl AgentsUi {
-    /// Un choix de listes est en cours : on ne le jette pas sans prévenir.
+    /// Un choix de droits est en cours : on ne le jette pas sans prévenir.
     pub fn editing(&self) -> bool {
         self.editing.is_some()
-    }
-
-    pub fn open(&mut self) {
-        self.reset();
-        self.open = true;
     }
 
     pub fn reset(&mut self) {
@@ -79,24 +74,19 @@ impl AgentsUi {
         self.loaded_at = Some(Instant::now());
     }
 
-    fn name_of(&self, id: u64) -> String {
-        self.devices
-            .iter()
-            .find(|(i, _)| *i == id)
-            .map_or_else(|| format!("appareil retiré ({id})"), |(_, n)| n.clone())
-    }
-
-    fn names(&self, ids: &[u64]) -> String {
-        if ids.is_empty() {
-            return "aucun appareil".into();
+    fn refresh(
+        &mut self,
+        ctx: &egui::Context,
+        data_dir: &Path,
+        auth: &Auth,
+        hub: Option<&Arc<Hub>>,
+    ) {
+        if self.loaded_at.is_none_or(|at| at.elapsed() > RELOAD_EVERY) {
+            self.reload(data_dir, auth, hub);
         }
-        ids.iter()
-            .map(|id| self.name_of(*id))
-            .collect::<Vec<_>>()
-            .join(", ")
+        ctx.request_repaint_after(RELOAD_EVERY);
     }
 
-    /// Dessine la page. Rend `true` si la personne veut revenir aux Réglages.
     pub fn show(
         &mut self,
         ui: &mut egui::Ui,
@@ -104,87 +94,80 @@ impl AgentsUi {
         data_dir: &Path,
         auth: Option<&Arc<Auth>>,
         hub: Option<&Arc<Hub>>,
-    ) -> bool {
-        let p = theme::palette(ui);
-        let leave = false;
-        ui.heading("Agents IA");
-        let Some(auth) = auth else {
-            ui.label("Le serveur ne tourne pas : les agents se règlent quand il tourne.");
-            return leave;
+    ) -> Option<Ask> {
+        let auth = auth?;
+        self.refresh(ctx, data_dir, auth, hub);
+        let mut ask = None;
+        let status = if self.enabled {
+            "Les agents IA ont accès à la maison, dans les droits ci-dessous."
+        } else {
+            "Les agents IA n'ont pas accès à la maison."
         };
-        if self.loaded_at.is_none_or(|at| at.elapsed() > RELOAD_EVERY) {
-            self.reload(data_dir, auth, hub);
-        }
-        ctx.request_repaint_after(RELOAD_EVERY);
-
-        ui.label("Un agent d'IA (Claude Code, Cursor…) lit la maison par un jeton, et la commande si vous le lui permettez. Chaque personne crée ses agents dans l'app web, « Mes agents » ; ici on décide s'ils existent, on les voit tous et on les coupe.");
-        ui.add_space(8.0);
-
-        // L'avertissement : ce qui part, et l'agent sur ce Mac.
+        widgets::page_header(ui, "Agents IA", Some(status), None);
+        let mut on = self.enabled;
         widgets::card(ui, |ui| {
-            ui.label(RichText::new("À savoir avant d'allumer").strong());
-            ui.add(egui::Label::new(agents::PROVIDER_WARNING).wrap());
-            ui.add_space(4.0);
-            ui.add(egui::Label::new(agents::SAME_MAC_WARNING).wrap());
-        });
-        ui.add_space(8.0);
-
-        self.switch_card(ui, data_dir, auth);
-        ui.add_space(8.0);
-        self.lists_card(ui, data_dir);
-        ui.add_space(8.0);
-        self.agents_card(ui, data_dir);
-        if let Some(notice) = &self.notice {
-            ui.add_space(6.0);
-            match notice {
-                Notice::Ok(t) => ui.colored_label(p.ok, t),
-                Notice::Err(t) => ui.colored_label(p.error, t),
-            };
-        }
-        ui.add_space(6.0);
-        widgets::hint(
-            ui,
-            "Ce que font les agents se lit dans l'onglet Activité, filtre « Agents d'IA ».",
-        );
-        leave
-    }
-
-    fn switch_card(&mut self, ui: &mut egui::Ui, data_dir: &Path, auth: &Arc<Auth>) {
-        widgets::section(ui, "Accès des agents", |ui| {
-            let mut on = self.enabled;
-            if widgets::switch_row(ui, "Accès des agents", "", &mut on) {
+            if widgets::switch_row(
+                ui,
+                "Accès des agents",
+                agents::switch_text(self.enabled),
+                &mut on,
+            ) && (!on || confirm::ask(&Confirmation::EnableAgents))
+            {
                 self.notice = match agents::set_switch(data_dir, on, Some(&auth.confirmations)) {
                     Ok(_) => None,
                     Err(e) => Some(Notice::Err(e)),
                 };
                 self.enabled = auth.agents.enabled();
                 self.loaded_at = None;
-                // On allume : si les listes n'ont jamais été choisies, on les propose tout de suite.
-                if on && self.never.is_empty() && self.sensitive.is_empty() {
-                    self.start_lists_edit();
+                // On allume : si les droits n'ont jamais été choisis, on les propose tout de suite.
+                if self.enabled && self.never.is_empty() && self.sensitive.is_empty() {
+                    ask = Some(Ask::Lists);
                 }
             }
-            widgets::hint(ui, agents::switch_text(self.enabled));
-            ui.add_space(6.0);
-            let count = self.rows.len();
-            ui.horizontal(|ui| {
-                if theme::destructive_button(ui, "Tout couper").clicked()
-                    && confirm::ask(&Confirmation::CutAllAgents { count })
-                {
-                    self.notice =
-                        Some(match agents::cut_all(data_dir, Some(&auth.confirmations)) {
-                            Ok(n) => Notice::Ok(agents::cut_notice(n)),
-                            Err(e) => Notice::Err(e),
-                        });
-                    self.editing = None;
-                    self.loaded_at = None;
-                }
-                widgets::hint(
-                    ui,
-                    "Éteint l'accès, révoque tous les agents et oublie leurs demandes en attente.",
-                );
-            });
         });
+        widgets::card(ui, |ui| {
+            if self.broken {
+                widgets::error_line(ui, "Une des listes a une entrée illisible (écrite à la main). Par prudence, aucune commande d'agent n'est permise et chaque commande demande votre accord. Enregistrez les droits pour réparer.");
+            }
+            let summary = format!(
+                "{} jamais, {} avec votre accord",
+                self.never.len(),
+                self.sensitive.len()
+            );
+            if widgets::value_row(
+                ui,
+                "Droits des agents sur vos appareils",
+                &summary,
+                Some("Modifier…"),
+            ) {
+                ask = Some(Ask::Lists);
+            }
+        });
+        let count = self.rows.len();
+        self.agents_card(ui, data_dir);
+        // Masqué quand il n'y a rien à couper : accès inactif et aucun agent.
+        if (self.enabled || count > 0)
+            && theme::destructive_button(ui, "Retirer tous les agents…").clicked()
+            && confirm::ask(&Confirmation::CutAllAgents { count })
+        {
+            self.notice = Some(match agents::cut_all(data_dir, Some(&auth.confirmations)) {
+                Ok(n) => Notice::Ok(agents::cut_notice(n)),
+                Err(e) => Notice::Err(e),
+            });
+            self.editing = None;
+            self.loaded_at = None;
+        }
+        ui.add_space(6.0);
+        widgets::hint(ui, "Les agents se créent dans l'app web, « Mes agents ».");
+        if ui.link("Voir ce qu'ont fait les agents").clicked() {
+            ask = Some(Ask::History);
+        }
+        match &self.notice {
+            Some(Notice::Ok(t)) => widgets::hint(ui, t),
+            Some(Notice::Err(t)) => widgets::error_line(ui, t),
+            None => {}
+        }
+        ask
     }
 
     fn start_lists_edit(&mut self) {
@@ -201,114 +184,112 @@ impl AgentsUi {
         });
     }
 
-    fn lists_card(&mut self, ui: &mut egui::Ui, data_dir: &Path) {
-        widgets::section(ui, "Ce que les agents ne touchent pas", |ui| {
-            if self.broken {
-                ui.colored_label(
-                    theme::palette(ui).error,
-                    "Une des listes a une entrée illisible (écrite à la main). Par prudence, aucune commande d'agent n'est permise et chaque commande demande votre accord. Enregistrez les listes ci-dessous pour réparer.",
-                );
+    /// La feuille des droits : pour chaque appareil, sans demander, avec votre accord ou jamais.
+    /// Rend `true` quand elle se ferme.
+    pub fn lists_sheet(
+        &mut self,
+        ctx: &egui::Context,
+        data_dir: &Path,
+        auth: &Arc<Auth>,
+        hub: Option<&Arc<Hub>>,
+    ) -> bool {
+        self.refresh(ctx, data_dir, auth, hub);
+        if self.editing.is_none() {
+            self.start_lists_edit();
+        }
+        let Some(edit) = &mut self.editing else {
+            return true;
+        };
+        let devices = &self.devices;
+        let error = match &self.notice {
+            Some(Notice::Err(e)) => Some(e.clone()),
+            _ => None,
+        };
+        let mut ids: Vec<u64> = devices.iter().map(|(id, _)| *id).collect();
+        // Un appareil retiré qui figure encore dans une liste reste visible, pour pouvoir l'ôter.
+        for id in edit.never.iter().chain(edit.sensitive.iter()) {
+            if !ids.contains(id) {
+                ids.push(*id);
             }
-            let Some(edit) = &mut self.editing else {
-                ui.label(RichText::new("Jamais par un agent").strong());
-                widgets::hint(ui, "Aucun agent ne les commande, même avec le droit de commander : congélateur, box, prise du Mac du serveur (la couper supprimerait aussi le journal).");
-                ui.add(egui::Label::new(self.names(&self.never)).wrap());
-                ui.add_space(6.0);
-                ui.label(RichText::new("Sensibles").strong());
-                widgets::hint(ui, "Chaque commande d'un agent attend votre accord dans l'app : porte de garage, baie vitrée.");
-                ui.add(egui::Label::new(self.names(&self.sensitive)).wrap());
-                if self.never.is_empty() && self.sensitive.is_empty() && !self.devices.is_empty() {
-                    ui.add_space(6.0);
-                    widgets::hint(ui, "Les deux listes sont vides. Choisissez-les avant de donner à un agent le droit de commander.");
-                }
-                ui.add_space(6.0);
-                if theme::secondary_button(ui, "Régler les listes…").clicked() {
-                    self.start_lists_edit();
-                }
-                return;
-            };
+        }
+        let spec = sheet::Sheet {
+            primary: Some("Enregistrer"),
+            ..sheet::Sheet::new("Droits des agents sur vos appareils")
+        };
+        let event = sheet::show(ctx, spec, |ui| {
+            widgets::hint(ui, "Jamais : aucun agent ne le commande (congélateur, box, prise du Mac du serveur). Avec votre accord : chaque commande attend votre accord dans l'app (porte de garage, baie vitrée).");
             if edit.from_suggestion {
-                widgets::hint(ui, "Propositions d'après le nom de vos appareils (congélateur, box, Mac du serveur ; porte de garage, baie vitrée). Vérifiez, corrigez, puis Enregistrer : rien n'est écrit avant.");
-            }
-            let mut ids: Vec<u64> = self.devices.iter().map(|(id, _)| *id).collect();
-            // Un appareil retiré qui figure encore dans une liste reste visible, pour pouvoir l'ôter.
-            for id in edit.never.iter().chain(edit.sensitive.iter()) {
-                if !ids.contains(id) {
-                    ids.push(*id);
-                }
+                widgets::hint(ui, "Propositions d'après le nom de vos appareils : vérifiez, corrigez, puis Enregistrer. Rien n'est écrit avant.");
             }
             if ids.is_empty() {
                 widgets::hint(ui, "Aucune prise, lampe ou volet à classer pour l'instant.");
-            } else {
-                egui::Grid::new("agent_lists")
-                    .num_columns(3)
-                    .spacing([16.0, 4.0])
-                    .show(ui, |ui| {
-                        ui.label(RichText::new("Appareil").strong().small());
-                        ui.label(RichText::new("Jamais").strong().small());
-                        ui.label(RichText::new("Sensible").strong().small());
-                        ui.end_row();
-                        for id in ids {
-                            let name = self.devices.iter().find(|(i, _)| *i == id).map_or_else(
-                                || format!("appareil retiré ({id})"),
-                                |(_, n)| n.clone(),
-                            );
-                            ui.label(name);
-                            let mut never = edit.never.contains(&id);
-                            if ui.checkbox(&mut never, "").changed() {
-                                if never {
-                                    edit.never.insert(id);
-                                    edit.sensitive.remove(&id);
-                                } else {
-                                    edit.never.remove(&id);
-                                }
-                            }
-                            let mut sensitive = edit.sensitive.contains(&id);
-                            if ui
-                                .add_enabled(
-                                    !edit.never.contains(&id),
-                                    egui::Checkbox::new(&mut sensitive, ""),
-                                )
-                                .changed()
-                            {
-                                if sensitive {
-                                    edit.sensitive.insert(id);
-                                } else {
-                                    edit.sensitive.remove(&id);
-                                }
-                            }
-                            ui.end_row();
-                        }
-                    });
             }
-            let (mut save, mut cancel, mut propose) = (false, false, false);
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                cancel = ui.button("Annuler").clicked();
-                propose = ui.button("Cocher les propositions").clicked();
-                save = theme::primary_button(ui, "Enregistrer").clicked();
-            });
-            if propose {
-                let (never, sensitive) = agents::suggestion(&self.devices);
+            for id in &ids {
+                let name = devices
+                    .iter()
+                    .find(|(i, _)| i == id)
+                    .map_or_else(|| format!("appareil retiré ({id})"), |(_, n)| n.clone());
+                ui.horizontal(|ui| {
+                    ui.add_sized([180.0, 22.0], egui::Label::new(name).truncate());
+                    let selected = if edit.never.contains(id) {
+                        2
+                    } else if edit.sensitive.contains(id) {
+                        1
+                    } else {
+                        0
+                    };
+                    if let Some(i) = widgets::segmented(
+                        ui,
+                        &["Sans demander", "Avec votre accord", "Jamais"],
+                        selected,
+                    ) {
+                        edit.never.remove(id);
+                        edit.sensitive.remove(id);
+                        match i {
+                            1 => {
+                                edit.sensitive.insert(*id);
+                            }
+                            2 => {
+                                edit.never.insert(*id);
+                            }
+                            _ => {}
+                        }
+                    }
+                });
+            }
+            if ui.link("Cocher les propositions").clicked() {
+                let (never, sensitive) = agents::suggestion(devices);
                 edit.never = never.into_iter().collect();
                 edit.sensitive = sensitive.into_iter().collect();
                 edit.from_suggestion = true;
             }
-            if cancel {
+            if let Some(e) = &error {
+                widgets::error_line(ui, e);
+            }
+        });
+        match event {
+            sheet::Event::Open => false,
+            sheet::Event::Cancel => {
                 self.editing = None;
-            } else if save {
+                true
+            }
+            sheet::Event::Primary => {
                 let never: Vec<u64> = edit.never.iter().copied().collect();
                 let sensitive: Vec<u64> = edit.sensitive.iter().copied().collect();
                 match agents::save_lists(data_dir, &never, &sensitive) {
                     Ok(_) => {
-                        self.notice = Some(Notice::Ok("Listes enregistrées.".into()));
+                        self.notice = Some(Notice::Ok("Droits enregistrés.".into()));
                         self.editing = None;
                         self.loaded_at = None;
+                        true
                     }
-                    Err(e) => self.notice = Some(Notice::Err(e)),
+                    Err(e) => {
+                        self.notice = Some(Notice::Err(e));
+                        false
+                    }
                 }
             }
-        });
+        }
     }
 
     fn agents_card(&mut self, ui: &mut egui::Ui, data_dir: &Path) {
@@ -351,7 +332,7 @@ impl AgentsUi {
                         );
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if theme::secondary_button(ui, "Révoquer").clicked() {
+                        if theme::secondary_button(ui, "Retirer l'accès").clicked() {
                             revoke = Some((row.id.clone(), row.label.clone()));
                         }
                     });
@@ -360,13 +341,13 @@ impl AgentsUi {
             ui.add_space(4.0);
             widgets::hint(
                 ui,
-                "Le dernier appel et les appels du jour comptent depuis le démarrage du serveur.",
+                "La dernière utilisation et les utilisations du jour comptent depuis le démarrage du serveur.",
             );
         });
         if let Some((id, label)) = revoke {
             if confirm::ask(&Confirmation::RevokeAgent { label }) {
                 self.notice = Some(match agents::revoke(data_dir, &id) {
-                    Ok(Some(a)) => Notice::Ok(format!("Agent « {} » révoqué.", a.label)),
+                    Ok(Some(a)) => Notice::Ok(format!("Accès de « {} » retiré.", a.label)),
                     Ok(None) => Notice::Ok("Cet agent n'existe plus.".into()),
                     Err(e) => Notice::Err(e),
                 });

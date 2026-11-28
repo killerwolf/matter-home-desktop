@@ -36,6 +36,14 @@ pub enum Confirmation {
     RevokeAgent { label: String },
     /// « Tout couper » : éteindre l'accès des agents et révoquer tous les agents.
     CutAllAgents { count: usize },
+    /// A14 : remplacer le code secret du mode.
+    ReplaceModeCode,
+    /// A16 : faire confiance à tout un réseau, ou à celui du Mac.
+    TrustNetwork,
+    /// A17 : fermer la feuille du code secret sans l'avoir copié.
+    CloseUncopied,
+    /// A18 : activer l'accès des agents IA.
+    EnableAgents,
 }
 
 /// Ce que l'alerte affiche.
@@ -57,19 +65,19 @@ impl Confirmation {
                 "Supprimer",
             ),
             Confirmation::RevokeReadToken => (
-                "Révoquer le jeton de lecture ?".into(),
+                "Retirer l'accès du widget ?".into(),
                 "Le widget de l'iPhone ne pourra plus lire l'état de la maison.".into(),
-                "Révoquer",
+                "Retirer l'accès",
             ),
             Confirmation::RevokeSubscription { .. } => (
-                "Révoquer cet appareil ?".into(),
+                "Retirer cet appareil ?".into(),
                 "Il ne recevra plus de notifications de la maison.".into(),
-                "Révoquer",
+                "Retirer",
             ),
             Confirmation::AbandonImport => (
-                "Renoncer à l'import en attente ?".into(),
+                "Abandonner la reprise de sauvegarde ?".into(),
                 "La sauvegarde en attente est retirée. Vos données ne changent pas.".into(),
-                "Renoncer",
+                "Abandonner",
             ),
             Confirmation::DeleteCamera { name } => (
                 format!("Supprimer la caméra {name} ?"),
@@ -92,23 +100,47 @@ impl Confirmation {
                 "Couper",
             ),
             Confirmation::RevokeAgent { label } => (
-                format!("Révoquer l'agent « {label} » ?"),
-                "Il est coupé tout de suite : son jeton ne sert plus à rien et ses demandes en attente tombent. Cela ne se défait pas : il faudra créer un nouvel agent et lui donner un nouveau jeton.".into(),
-                "Révoquer",
+                format!("Retirer l'accès de l'agent « {label} » ?"),
+                "Il est coupé tout de suite : son accès ne marche plus et ses demandes en attente tombent. Cela ne se défait pas : il faudra créer un nouvel agent et lui donner un nouvel accès.".into(),
+                "Retirer l'accès",
             ),
             Confirmation::CutAllAgents { count } => (
-                "Tout couper ?".into(),
+                "Retirer tous les agents ?".into(),
                 match count {
-                    0 => "L'accès des agents s'éteint et leurs demandes en attente sont oubliées. Il n'y a aucun agent à révoquer.".to_string(),
-                    1 => "L'accès des agents s'éteint, l'agent est révoqué et ses demandes en attente sont oubliées. Cela ne se défait pas : il faudra recréer l'agent avec un nouveau jeton.".to_string(),
-                    n => format!("L'accès des agents s'éteint, les {n} agents sont révoqués et leurs demandes en attente sont oubliées. Cela ne se défait pas : il faudra recréer chaque agent avec un nouveau jeton."),
+                    0 => "L'accès des agents devient inactif et leurs demandes en attente sont oubliées. Il n'y a aucun agent à retirer.".to_string(),
+                    1 => "L'accès des agents devient inactif, l'agent est retiré et ses demandes en attente sont oubliées. Cela ne se défait pas : il faudra recréer l'agent avec un nouvel accès.".to_string(),
+                    n => format!("L'accès des agents devient inactif, les {n} agents sont retirés et leurs demandes en attente sont oubliées. Cela ne se défait pas : il faudra recréer chaque agent avec un nouvel accès."),
                 },
-                "Tout couper",
+                "Tout retirer",
             ),
             Confirmation::UnlinkBox => (
                 "Délier la box ?".into(),
                 "Ostal Server oublie le mot de passe de la box et n'interroge plus le Wi-Fi. La maison ne change plus de mode toute seule ; les téléphones choisis restent enregistrés.".into(),
                 "Délier",
+            ),
+            Confirmation::ReplaceModeCode => (
+                "Remplacer le code secret ?".into(),
+                "L'ancien code cessera de marcher : les automatismes déjà créés sur l'iPhone devront être mis à jour.".into(),
+                "Remplacer",
+            ),
+            Confirmation::TrustNetwork => (
+                "Faire confiance à tout ce réseau ?".into(),
+                "Tout appareil de ce réseau pourra se faire passer pour un autre, échapper au compte des essais de mot de passe et brouiller le journal.".into(),
+                "Faire confiance",
+            ),
+            Confirmation::CloseUncopied => (
+                "Fermer sans avoir copié le code ?".into(),
+                "Il ne sera plus jamais affiché : il faudra en créer un autre.".into(),
+                "Fermer",
+            ),
+            Confirmation::EnableAgents => (
+                "Activer l'accès des agents IA ?".into(),
+                format!(
+                    "{}\n\n{}",
+                    crate::agents::PROVIDER_WARNING,
+                    crate::agents::SAME_MAC_WARNING
+                ),
+                "Activer",
             ),
         };
         Dialog {
@@ -218,6 +250,10 @@ mod tests {
                 label: "Claude Code".into(),
             },
             Confirmation::CutAllAgents { count: 3 },
+            Confirmation::ReplaceModeCode,
+            Confirmation::TrustNetwork,
+            Confirmation::CloseUncopied,
+            Confirmation::EnableAgents,
         ]
     }
 
@@ -257,22 +293,22 @@ mod tests {
     #[test]
     fn cutting_the_agents_says_how_many_go_and_that_it_cannot_be_undone() {
         let one = Confirmation::CutAllAgents { count: 1 }.dialog();
-        assert!(one.body.contains("l'agent est révoqué"), "{}", one.body);
+        assert!(one.body.contains("l'agent est retiré"), "{}", one.body);
         let many = Confirmation::CutAllAgents { count: 3 }.dialog();
         assert!(
-            many.body.contains("les 3 agents sont révoqués"),
+            many.body.contains("les 3 agents sont retirés"),
             "{}",
             many.body
         );
         assert!(many.body.contains("ne se défait pas"));
-        assert_eq!(many.action, "Tout couper");
+        assert_eq!(many.action, "Tout retirer");
         let none = Confirmation::CutAllAgents { count: 0 }.dialog();
-        assert!(none.body.contains("aucun agent à révoquer"));
+        assert!(none.body.contains("aucun agent à retirer"));
         let revoke = Confirmation::RevokeAgent {
             label: "Claude Code".into(),
         }
         .dialog();
-        assert_eq!(revoke.title, "Révoquer l'agent « Claude Code » ?");
+        assert_eq!(revoke.title, "Retirer l'accès de l'agent « Claude Code » ?");
     }
 
     #[test]

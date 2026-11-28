@@ -26,6 +26,8 @@ pub enum Fix {
     Open(Dest),
     /// Relancer un appareil injoignable, sans quitter la page.
     RetryDevice(u64),
+    /// Faire lire la box tout de suite.
+    PollBox,
     /// Redemander le mode qui n'a pas pu être enregistré.
     RetryMode(HomeMode),
 }
@@ -203,13 +205,16 @@ pub fn list(i: &Input<'_>) -> Vec<Todo> {
                         "Donner le nouveau mot de passe…",
                     )
                 } else {
-                    open(
-                        Kind::Settle(false),
-                        "La box ne répond pas".into(),
-                        "La présence est figée : le mode de la maison ne change pas.",
-                        Dest::page(Page::Presence),
-                        "Voir la présence…",
-                    )
+                    Todo {
+                        fix: Fix::PollBox,
+                        ..open(
+                            Kind::Settle(false),
+                            "La box ne répond pas".into(),
+                            "La présence est figée : le mode de la maison ne change pas.",
+                            Dest::page(Page::Presence),
+                            "Vérifier maintenant",
+                        )
+                    }
                 });
             }
             _ => {}

@@ -14,6 +14,7 @@ pub mod descriptions;
 pub mod dest;
 pub mod icon;
 pub mod journal;
+pub mod labels;
 pub mod menu;
 pub mod overview;
 pub mod presence;

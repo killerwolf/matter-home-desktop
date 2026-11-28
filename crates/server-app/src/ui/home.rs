@@ -3,8 +3,8 @@
 
 use eframe::egui::{self, RichText};
 use ostal_server_app::controller::{Cmd, State};
-use ostal_server_app::dest::{Dest, Page};
-use ostal_server_app::overview::{sentence, Level};
+use ostal_server_app::dest::Dest;
+use ostal_server_app::overview::Level;
 use ostal_server_app::status::Phase;
 use ostal_server_app::todo::{self, Fix, Kind, Todo};
 use ostal_theme as theme;
@@ -44,6 +44,12 @@ impl App {
     fn do_fix(&mut self, st: &State, fix: Fix) {
         match fix {
             Fix::Open(dest) => self.go(dest),
+            Fix::PollBox => {
+                if let (Some(hub), Some(auth)) = (&st.hub, &st.auth) {
+                    let (hub, auth) = (hub.0.clone(), auth.0.clone());
+                    std::thread::spawn(move || hub.wifi_poll(&auth.accounts, true));
+                }
+            }
             Fix::RetryDevice(id) => {
                 if let Some(hub) = st.hub.as_ref().map(|h| h.0.clone()) {
                     self.retry_device(id, &hub);
@@ -147,18 +153,12 @@ impl App {
         }
 
         let mut go: Option<Dest> = None;
-        let agents = st.auth.as_ref().map(|a| a.0.agents.enabled());
-        let checks = self.overview.checks.clone();
+        let lines = self.state_lines(st, false);
         widgets::section(ui, "État", |ui| {
-            for check in &checks {
-                if widgets::nav_row(ui, check.level, check.title, &sentence(&check.text)) {
-                    go = Some(Dest::for_check(check));
-                }
-            }
-            if let Some(on) = agents {
-                let value = if on { "Allumés" } else { "Éteints" };
-                if widgets::nav_row(ui, Level::Info, "Agents IA", value) {
-                    go = Some(Dest::page(Page::Agents));
+            for line in &lines {
+                if widgets::nav_row(ui, line.level, line.subject, &line.row()) {
+                    // La rangée mène à la page ; les feuilles restent aux actions.
+                    go = Some(Dest::page(line.dest.page));
                 }
             }
         });

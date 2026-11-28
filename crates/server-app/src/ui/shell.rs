@@ -26,6 +26,22 @@ enum Mark {
     Lit,
 }
 
+/// Le titre d'une feuille (aussi nommé par le menu pendant la saisie).
+pub(super) fn sheet_title(sheet: Sheet) -> &'static str {
+    match sheet {
+        Sheet::AddDevice => "Ajouter un appareil",
+        Sheet::AddCamera => "Ajouter une caméra",
+        Sheet::ApiKey => "Clé Anthropic",
+        Sheet::EnableRemote => "Activer l'accès à distance",
+        Sheet::Relays => "Adresse et relais",
+        Sheet::SecretCode => "Votre code secret",
+        Sheet::AddAccount => "Ajouter un compte",
+        Sheet::LinkBox => "Relier la box",
+        Sheet::Protected => "Droits des agents",
+        Sheet::DemoAccess => "Accès à la démonstration",
+    }
+}
+
 /// Les neuf premières entrées, ouvertes par ⌘1 à ⌘9.
 const DIGITS: [Key; 9] = [
     Key::Num1,
@@ -51,7 +67,8 @@ impl App {
 
     /// ⌘1 à ⌘9 ouvrent les premières entrées, ⌘W cache la fenêtre.
     pub(super) fn shortcuts_keys(&mut self, ctx: &egui::Context, st: &State) {
-        if self.sheet.is_some() {
+        // Sous une feuille, le clavier est à elle.
+        if self.sheet.is_some() || ctx.memory(|m| m.top_modal_layer().is_some()) {
             return;
         }
         let digit = ctx.input_mut(|i| {

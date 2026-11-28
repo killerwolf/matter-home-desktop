@@ -1,7 +1,7 @@
 //! Les destinations : la page de la barre latérale et, s'il y a lieu, la feuille à ouvrir dessus.
 //! Le menu, la Vue d'ensemble, les liens dans un texte et `--open` passent tous par là.
 
-use crate::overview::{Check, Overview, Tab};
+use crate::overview::{Check, Tab};
 
 /// Les pages de la barre latérale (et la fiche « Descriptions par IA » des caméras).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -210,19 +210,6 @@ impl Dest {
             "Présence" => Dest::page(Page::Presence),
             _ => Dest::page(Page::Overview),
         }
-    }
-
-    /// Où mène l'action unique du résumé (`Overview::fix`).
-    pub fn for_fix(overview: &Overview) -> Dest {
-        let Some(fix) = &overview.fix else {
-            return Dest::page(Page::Overview);
-        };
-        overview
-            .checks
-            .iter()
-            .find(|c| c.fix.as_ref() == Some(fix))
-            .map(Dest::for_check)
-            .unwrap_or_else(|| Dest::from(fix.tab))
     }
 }
 

@@ -59,7 +59,7 @@ pub fn check_passwords(password: &str, confirm: &str) -> Result<(), String> {
 }
 
 /// Le formulaire « Ajouter un compte ».
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct NewAccount {
     pub display_name: String,
     pub username: String,

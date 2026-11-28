@@ -20,6 +20,19 @@ pub fn parse_input(text: &str) -> Result<Vec<String>> {
     Ok(TrustedProxies::parse_list(&items)?.list())
 }
 
+/// La saisie fait confiance à plus d'une adresse (un réseau) : à confirmer. Une saisie refusée
+/// n'est pas « large » : son refus s'affiche à l'enregistrement.
+pub fn is_wide(text: &str) -> bool {
+    parse_input(text).is_ok_and(|list| {
+        list.iter().any(|item| {
+            item.split_once('/').is_some_and(|(address, prefix)| {
+                let one = if address.contains(':') { 128 } else { 32 };
+                prefix.parse::<u32>().is_ok_and(|p| p < one)
+            })
+        })
+    })
+}
+
 /// La liste réglée sur le serveur, telle que le serveur la lit.
 pub fn current(server_dir: &Path) -> Vec<String> {
     network::read(server_dir).trusted.list()
@@ -48,6 +61,16 @@ pub fn to_input(list: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_network_of_several_addresses_is_wide() {
+        for text in ["", "10.0.0.5", "10.0.0.5/32", "fd00::1", "n'importe quoi"] {
+            assert!(!is_wide(text), "{text}");
+        }
+        for text in ["10.0.0.0/24", "10.0.0.5, 192.168.1.0/24", "fd00::/64"] {
+            assert!(is_wide(text), "{text}");
+        }
+    }
     use ostal_server::audit::{Action, AuditLog, Filter};
 
     fn temp(name: &str) -> std::path::PathBuf {

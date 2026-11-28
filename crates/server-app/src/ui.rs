@@ -10,11 +10,14 @@
 //! par un minuteur lent. Une fenêtre jamais montrée n'en profite pas : elle reçoit une passe
 //! complète (`ui()` compris, qui ne dessine rien) à chaque réveil.
 
+mod acces;
 mod capture;
+mod cemac;
 mod home;
 mod icons;
+mod install;
 mod pages;
-mod sheet;
+pub(crate) mod sheet;
 mod shell;
 pub(crate) mod widgets;
 
@@ -32,15 +35,16 @@ use crate::journal_ui::JournalUi;
 use crate::presence_ui::PresenceUi;
 use eframe::egui::{self, RichText};
 use ostal_server::backup;
-use ostal_server::setup::{self, IdentityComparison, IdentityState};
+use ostal_server::setup::{self, IdentityComparison};
 use ostal_server_app::controller::{Cmd, Handle, Notice, State};
 use ostal_server_app::dest::{Dest, Page, Sheet};
+use ostal_server_app::labels;
 use ostal_server_app::menu::{self, Action, Entry, MenuInput};
 use ostal_server_app::overview::{self, CameraSummary, Overview};
 use ostal_server_app::startup::SetupNeed;
 use ostal_server_app::status::{icon_kind, tooltip, IconKind, Phase};
 use ostal_server_app::tailscale::{self, WebAccess};
-use ostal_server_app::todo::Todo;
+use ostal_server_app::todo::{self, Kind, Todo};
 use ostal_server_app::{agent, icon, system};
 use ostal_theme as theme;
 use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
@@ -451,6 +455,14 @@ enum Retry {
     Mode(protocol::mode::HomeMode),
 }
 
+/// Ce que le menu dit de la maison et qui ne vient pas du résumé.
+#[derive(Default)]
+struct House {
+    at_home: usize,
+    agents: Option<usize>,
+    read_at: Option<std::time::Instant>,
+}
+
 struct App {
     handle: Handle,
     demo: bool,
@@ -498,6 +510,10 @@ struct App {
     todos: Vec<Todo>,
     all_todos: bool,
     camera_summary: Option<CameraSummary>,
+    /// Présence et agents, relus toutes les deux secondes pour le menu et la Vue d'ensemble.
+    house: House,
+    /// Le dernier essai lancé depuis le menu ou la Vue d'ensemble, et quand.
+    tried: Option<f64>,
     capture: Option<capture::Capture>,
     /// Le résumé « la maison va bien ? » : menu, icône et vue d'ensemble le partagent.
     overview: Overview,
@@ -532,8 +548,12 @@ struct App {
     /// Le jeton de mode qui vient d'être généré, en clair : montré une seule fois (il disparaît
     /// quand on le valide ou qu'on cache la fenêtre ; le serveur n'en garde que l'empreinte).
     mode_token_shown: Option<String>,
-    /// « Générer un nouveau jeton » demande une confirmation : l'ancien cessera de marcher.
-    mode_token_confirm: bool,
+    /// Le code a été copié : la feuille peut se fermer sans question.
+    code_copied: bool,
+    /// Installation : l'étape « C'est prêt » est atteinte.
+    setup_ready: bool,
+    /// Le hub du serveur qui tourne, pour enregistrer avant de changer de page.
+    hub: Option<Arc<ostal_server::hub::Hub>>,
     /// La démonstration lancée depuis la première installation (processus à part).
     demo_session: ostal_server_app::welcome::DemoSession,
     /// Le lancement de la démonstration a échoué : la phrase à montrer.
@@ -580,6 +600,8 @@ impl App {
             todos: Vec::new(),
             all_todos: false,
             camera_summary: None,
+            house: House::default(),
+            tried: None,
             capture: capture::Capture::from_env(demo),
             open_at_start,
             overview: Overview::default(),
@@ -601,7 +623,9 @@ impl App {
             relays_message: None,
             web_auth_url: None,
             mode_token_shown: None,
-            mode_token_confirm: false,
+            code_copied: false,
+            setup_ready: false,
+            hub: None,
             demo_session: Default::default(),
             demo_error: None,
         };
@@ -728,10 +752,11 @@ impl App {
     /// changement de mot de passe.
     fn has_unsaved_input(&self) -> bool {
         self.cameras.editing()
-            || self.page == Page::Descriptions
+            || self.descriptions.typing()
             || self.accounts.editing()
             || self.presence.editing()
             || self.agents.editing()
+            || self.mode_token_shown.is_some()
     }
 
     /// Le menu demande la fenêtre sur une destination : on l'amène au premier plan, sans jeter
@@ -752,6 +777,10 @@ impl App {
 
     /// La seule façon de changer de page : barre latérale, menu, lien ou `--open`.
     fn go(&mut self, dest: Dest) {
+        // Une fiche de caméra modifiée demande d'abord « Enregistrer les changements ? ».
+        if dest.page != self.page && !self.cameras.may_leave(self.hub.as_ref()) {
+            return;
+        }
         if dest.page != self.page {
             // On repart d'une page propre : ni formulaire de caméra, ni saisie de clé, ni mot de
             // passe à moitié faits.
@@ -764,14 +793,7 @@ impl App {
             self.form = AccountForm::default();
             // Le code secret n'est montré qu'une fois : il disparaît avec sa page.
             self.mode_token_shown = None;
-            self.mode_token_confirm = false;
             self.all_todos = false;
-            match dest.page {
-                Page::Accounts => self.accounts.open(),
-                Page::Presence => self.presence.open(),
-                Page::Agents => self.agents.open(),
-                _ => {}
-            }
         }
         self.page = dest.page;
         self.sheet = dest.sheet;
@@ -793,9 +815,7 @@ impl App {
             self.show_done = false;
             self.setup_session = false;
         }
-        // Un jeton montré une seule fois ne reste pas à l'écran d'une fenêtre qu'on cache.
-        self.mode_token_shown = None;
-        self.mode_token_confirm = false;
+        // Cacher la fenêtre ne ferme pas la feuille du code secret : il ne se perd pas.
         self.visible = false;
         self.hide_sent = true;
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
@@ -879,10 +899,8 @@ impl App {
     }
 
     fn do_action(&mut self, ctx: &egui::Context, action: Action, st: &State) {
+        let hub = st.hub.as_ref().map(|h| h.0.clone());
         match action {
-            Action::Fix => {
-                self.open_from_menu(ctx, Dest::for_fix(&self.overview));
-            }
             Action::Open(dest) => self.open_from_menu(ctx, dest),
             Action::Quit => self.ask_quit(),
             Action::Mode(mode) => {
@@ -891,7 +909,88 @@ impl App {
                 // change : on redessine le menu pour remettre la coche.
                 self.shown_menu.clear();
             }
+            Action::RetryMode(mode) => {
+                self.local_notice = None;
+                self.local_retry = None;
+                self.set_mode(st, mode);
+            }
+            Action::RetryDevice(id) => {
+                if let Some(hub) = hub {
+                    self.tried = Some(ostal_server::events::now_unix());
+                    self.retry_device(id, &hub);
+                }
+            }
+            Action::PollBox => self.poll_box(ctx, st),
+            Action::RetryServer => {
+                let _ = self.handle.tx.send(Cmd::Retry);
+            }
+            Action::OpenLog => system::open_file(&st.log_path),
+            Action::ShowInput => self.show_window(ctx),
         }
+    }
+
+    /// Fait lire la box tout de suite, hors du fil principal.
+    fn poll_box(&mut self, ctx: &egui::Context, st: &State) {
+        let (Some(hub), Some(auth)) = (&st.hub, &st.auth) else {
+            return;
+        };
+        let (hub, auth, ctx) = (hub.0.clone(), auth.0.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            hub.wifi_poll(&auth.accounts, true);
+            ctx.request_repaint();
+        });
+    }
+
+    fn refresh_house(&mut self, st: &State) {
+        if self
+            .house
+            .read_at
+            .is_some_and(|at| at.elapsed() < Duration::from_secs(2))
+        {
+            return;
+        }
+        self.house.read_at = Some(std::time::Instant::now());
+        self.house.at_home = st.hub.as_ref().map_or(0, |h| {
+            h.0.declared_presence()
+                .iter()
+                .filter(|d| d.state == ostal_server::presence::Whereabouts::Home)
+                .count()
+        });
+        self.house.agents = st.auth.as_ref().filter(|a| a.0.agents.enabled()).map(|a| {
+            ostal_server_app::agents::rows(&a.0.agents, &[], &[], ostal_server::events::now_unix())
+                .len()
+        });
+    }
+
+    /// Les lignes d'état, pour le menu (`menu_only`) ou la Vue d'ensemble.
+    fn state_lines(&self, st: &State, menu_only: bool) -> Vec<labels::Line> {
+        let wifi = st.hub.as_ref().map(|h| h.0.wifi().status());
+        let facts = labels::Facts {
+            overview: &self.overview,
+            health: &st.health,
+            cameras: self.camera_summary.as_ref(),
+            web: &self.web,
+            public: self.public.is_some(),
+            wifi: wifi.as_ref(),
+            at_home: self.house.at_home,
+            agents: self.house.agents,
+        };
+        if menu_only {
+            labels::menu_lines(&facts)
+        } else {
+            labels::lines(&facts)
+        }
+    }
+
+    /// La saisie en cours, nommée par le menu.
+    fn input_title(&self) -> Option<String> {
+        match self.sheet {
+            Some(Sheet::DemoAccess) => {}
+            Some(sheet) => return Some(shell::sheet_title(sheet).into()),
+            None => {}
+        }
+        self.has_unsaved_input()
+            .then(|| self.page.label().to_string())
     }
 
     /// Change le mode de la maison (menu ou vue d'ensemble).
@@ -949,19 +1048,58 @@ impl App {
 
     /// Met à jour l'icône, l'infobulle et le menu quand ils ont changé.
     fn sync_tray(&mut self, st: &State) {
-        let kind = icon_kind(&st.phase, &self.overview);
+        let settle: Vec<String> = self
+            .todos
+            .iter()
+            .filter(|t| matches!(t.kind, Kind::Settle(_)))
+            .map(|t| t.title.clone())
+            .collect();
+        let mut kind = icon_kind(&st.phase, &self.overview);
+        // Un changement de mode raté se voit aussi à l'icône.
+        if kind == IconKind::Running && !settle.is_empty() {
+            kind = IconKind::Attention;
+        }
         if self.shown_icon != Some(kind) {
             self.shown_icon = Some(kind);
             let _ = self.tray.set_icon_templated(Some(tray_image(kind)));
         }
-        let tip = tooltip(&self.overview);
+        let headline = match st.phase {
+            Phase::Running => todo::headline(&self.todos),
+            Phase::Blocked(_) | Phase::Problem(_) => "Le serveur est à l'arrêt".into(),
+            _ => self.overview.headline.clone(),
+        };
+        let tip = tooltip(&headline, &settle);
         if tip != self.shown_tooltip {
             let _ = self.tray.set_tooltip(Some(&tip));
             self.shown_tooltip = tip;
         }
+        let lines = if st.phase == Phase::Running {
+            self.state_lines(st, true)
+        } else {
+            Vec::new()
+        };
+        let input = self.input_title();
+        let tried = self
+            .tried
+            .and_then(ostal_server_app::status::clock)
+            .map(|at| format!("Dernier essai à {at} : sans réponse"));
         let model = menu::build(&MenuInput {
-            overview: &self.overview,
+            phase: &st.phase,
+            todos: &self.todos,
+            lines: &lines,
             mode: st.hub.as_ref().map(|h| h.0.mode()),
+            demo: self.demo,
+            input: input.as_deref(),
+            cause: match &st.phase {
+                Phase::Blocked(b) => Some(menu::cause(b)),
+                _ => None,
+            },
+            setup_left: match &st.setup {
+                Some(SetupNeed::Account) => Some("votre compte"),
+                Some(SetupNeed::Identity { .. }) => Some("votre maison"),
+                None => None,
+            },
+            tried: tried.as_deref(),
         });
         match plan_menu(&self.shown_menu, &model) {
             MenuPlan::Keep => {}
@@ -1024,10 +1162,12 @@ impl eframe::App for App {
             self.hide_window(ctx);
         }
         let st = self.handle.snapshot();
+        self.hub = st.hub.as_ref().map(|h| h.0.clone());
         self.refresh_login();
         self.poll_picking();
         self.poll_web(&st);
         self.refresh_overview(&st);
+        self.refresh_house(&st);
         self.refresh_todos(&st);
         while let Ok(action) = self.actions.try_recv() {
             self.do_action(ctx, action, &st);
@@ -1114,10 +1254,6 @@ impl eframe::App for App {
                     )
                     .show_separator_line(false)
                     .show(ui, |ui| self.show_local_notice(ui, &st));
-            }
-            // Page Caméras : l'avertissement de sécurité reste en pied de fenêtre.
-            if self.page == Page::Cameras && st.hub.is_some() {
-                egui::Panel::bottom("cameras_footer").show(ui, crate::cameras_ui::footer);
             }
         }
         // Le corps : 20 px en haut, 24 px sur les côtés, 12 px en bas (maquettes).
@@ -1286,22 +1422,29 @@ mod tests {
     }
 
     fn running_menu(unreachable: &[&str], mode: protocol::mode::HomeMode) -> Vec<Entry> {
-        let health = ostal_server_app::status::Health {
-            total: 5,
-            online: 5 - unreachable.len(),
-            unreachable: unreachable.iter().map(|s| s.to_string()).collect(),
-            ..Default::default()
-        };
-        let overview = overview::build(
-            &Phase::Running,
-            &health,
-            Some(&CameraSummary::default()),
-            &WebAccess::Checking,
-            false,
-        );
+        let todos: Vec<Todo> = unreachable
+            .iter()
+            .enumerate()
+            .take(1)
+            .map(|(n, name)| Todo {
+                kind: Kind::Settle(false),
+                title: format!("{name} ne répond plus"),
+                detail: String::new(),
+                dest: Dest::page(Page::Devices),
+                label: format!("Réessayer « {name} »"),
+                fix: todo::Fix::RetryDevice(n as u64),
+            })
+            .collect();
         menu::build(&MenuInput {
-            overview: &overview,
+            phase: &Phase::Running,
+            todos: &todos,
+            lines: &[],
             mode: Some(mode),
+            demo: false,
+            input: None,
+            cause: None,
+            setup_left: None,
+            tried: None,
         })
     }
 
