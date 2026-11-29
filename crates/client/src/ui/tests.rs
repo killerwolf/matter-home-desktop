@@ -5,7 +5,8 @@ use super::*;
 use ostal_client::net::Store;
 use protocol::events::{BridgeLink, Capabilities, CoverMotion};
 use protocol::wire::{
-    DeviceView, ErrorCode, HistoryPoint, LatestReading, Metric, RuleRunView, WireBridge, WireNode,
+    DeviceView, ErrorCode, HistoryPoint, IdentityInfo, LatestReading, Metric, RuleRunView,
+    WireBridge, WireNode,
 };
 
 fn node(node_id: u64, name: &str, caps: Capabilities) -> WireNode {
@@ -73,8 +74,10 @@ impl Fixture {
             Backend::start(Store::at(path), std::sync::Arc::new(|| {}));
         let (tx, events) = mpsc::channel();
         let mut app = MatterApp::new(backend, events);
-        // Jamais de vraie notification du système pendant les tests.
+        // Jamais de vraie notification ni d'alerte du système pendant les tests.
         app.notifier = Box::new(|_, _| {});
+        app.ask = Box::new(|_| false);
+        app.inform = Box::new(|_, _| {});
         Fixture { app, tx }
     }
 
@@ -586,31 +589,26 @@ fn backup_summary_reads_naturally() {
         disabled_rules: Vec::new(),
     };
     let text = describe_backup(&s);
-    assert!(
-        text.starts_with("12 appareils, 7 pièces, 1 automatisme, sauvegarde du "),
-        "{text}"
-    );
-    assert!(!text.contains("désactivée"), "{text}");
+    assert!(text.date.starts_with("Du "), "{text:?}");
+    assert_eq!(text.counts, "12 appareils · 7 pièces · 1 automatisme");
+    assert_eq!(text.disabled, None);
     // Les caméras sont comptées quand il y en a.
     let with_cameras = ImportSummary {
         cameras: 2,
         ..s.clone()
     };
-    assert!(
-        describe_backup(&with_cameras)
-            .starts_with("12 appareils, 7 pièces, 1 automatisme, 2 caméras, sauvegarde du "),
-        "{}",
-        describe_backup(&with_cameras)
+    assert_eq!(
+        describe_backup(&with_cameras).counts,
+        "12 appareils · 7 pièces · 1 automatisme · 2 caméras"
     );
-    // Les brouillons désactivés par l'import sont nommés.
+    // Les automatismes désactivés par la reprise sont nommés.
     let with_drafts = ImportSummary {
         disabled_rules: vec!["Alerte porte".into(), "Test".into()],
         ..s
     };
-    let text = describe_backup(&with_drafts);
-    assert!(
-        text.contains("2 automatismes désactivé(s)") && text.contains("« Alerte porte », « Test »"),
-        "{text}"
+    assert_eq!(
+        describe_backup(&with_drafts).disabled.as_deref(),
+        Some("« Alerte porte », « Test » seront désactivés : leur adresse web est incomplète.")
     );
 }
 
@@ -1132,7 +1130,7 @@ fn disconnecting_forgets_the_journal_the_toasts_the_code_and_the_dialogs_in_prog
     f.connect(snapshot(1, vec![]));
     f.app.data_dialog = Some(DataDialog::ConfirmImport {
         path: PathBuf::from("/tmp/x.ostal"),
-        summary: "1 appareil".into(),
+        summary: BackupSummary::default(),
         bytes: Arc::new(vec![1, 2, 3]),
         server: f.app.server.clone(),
         identity_warning: None,
@@ -1155,7 +1153,7 @@ fn a_backup_is_only_sent_to_the_server_that_checked_it() {
     let bytes = Arc::new(vec![b'{', b'}']);
     let confirm = |server: Option<String>| DataDialog::ConfirmImport {
         path: PathBuf::from("/tmp/x.ostal"),
-        summary: "résumé".into(),
+        summary: BackupSummary::default(),
         bytes: bytes.clone(),
         server,
         identity_warning: None,
@@ -1167,7 +1165,7 @@ fn a_backup_is_only_sent_to_the_server_that_checked_it() {
     assert!(pending_of(&f, |p| matches!(p, Pending::ImportApply)).is_none());
     assert!(matches!(
         f.app.data_dialog,
-        Some(DataDialog::Message { ok: false, .. })
+        Some(DataDialog::Message { .. })
     ));
     // Validée par ce serveur : elle part, sans copie du contenu.
     f.app.data_dialog = Some(confirm(f.app.server.clone()));
@@ -1217,7 +1215,7 @@ fn the_backup_read_by_a_network_thread_is_shared_never_copied() {
     f.app.pump_network();
     assert!(matches!(
         f.app.data_dialog,
-        Some(DataDialog::Message { ok: false, .. })
+        Some(DataDialog::Message { .. })
     ));
     assert!(f.app.pending.is_empty());
 }
@@ -1314,16 +1312,31 @@ fn closing_asks_before_losing_a_draft_that_cannot_be_sent() {
     assert_eq!(f.app.close_prompt.as_deref(), Some(text.as_str()));
     // Il insiste : la fenêtre ne reste jamais bloquée (Cmd+Q ne passe de toute façon pas ici).
     assert_eq!(f.app.on_close_requested(), CloseDecision::Allow);
-    // « Rester » : la question disparaît, la prochaine demande la repose.
-    f.app.close_prompt = None;
-    assert!(matches!(f.app.on_close_requested(), CloseDecision::Ask(_)));
-    // Dès qu'il n'y a plus rien à perdre, la question disparaît d'elle-même.
-    f.app.rules.set_webhook_url("https://exemple.fr/ok");
+    // « Rester » dans l'alerte : la question disparaît, la prochaine demande la repose.
     let ctx = egui::Context::default();
-    let mut output = ctx.run_ui(Default::default(), |ui| {
-        f.app.close_prompt_window(&ui.ctx().clone());
+    let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = asked.clone();
+    f.app.ask = Box::new(move |d| {
+        seen.borrow_mut().push(d.clone());
+        false
     });
-    output.textures_delta.clear();
+    f.app.run_close_question(&ctx);
+    assert_eq!(asked.borrow().len(), 1);
+    assert_eq!(asked.borrow()[0].cancel, "Rester");
+    assert!(asked.borrow()[0].body.contains(&text));
+    assert!(f.app.close_prompt.is_none());
+    assert!(matches!(f.app.on_close_requested(), CloseDecision::Ask(_)));
+    // « Quitter sans enregistrer » : la fermeture demandée ensuite passe.
+    f.app.ask = Box::new(|_| true);
+    f.app.run_close_question(&ctx);
+    // Une image passe avant la fermeture : la question n'est pas reposée.
+    f.app.ask = Box::new(|_| panic!("déjà répondu"));
+    f.app.run_close_question(&ctx);
+    assert_eq!(f.app.on_close_requested(), CloseDecision::Allow);
+    // Dès qu'il n'y a plus rien à perdre, la question n'est pas posée.
+    f.app.rules.set_webhook_url("https://exemple.fr/ok");
+    f.app.ask = Box::new(|_| panic!("aucune question à poser"));
+    f.app.run_close_question(&ctx);
     assert!(f.app.close_prompt.is_none());
 
     // Liaison coupée avec un brouillon gardé.
@@ -1503,7 +1516,6 @@ fn the_draft_widgets_draw_without_a_window() {
                 }
                 View::Devices => {}
             }
-            f.app.close_prompt_window(&ui.ctx().clone());
         });
         output.textures_delta.clear();
     }
@@ -1524,23 +1536,22 @@ fn identity(differs: bool) -> ImportIdentity {
     }
 }
 
-/// Une sauvegarde d'une autre identité Matter prévient clairement, ne part jamais sans une
-/// confirmation séparée, et n'envoie `replace_identity=1` qu'alors.
+/// La sauvegarde d'une autre maison prévient clairement, ne part jamais sans la case à cocher,
+/// et n'envoie `replace_identity=1` qu'alors.
 #[test]
 fn a_different_identity_is_only_sent_after_a_separate_confirmation() {
     let warning = describe_identity_warning(&identity(true)).expect("avertissement");
     assert!(
-        warning.contains("0xff") && warning.contains("0x1") && warning.contains("3 appareils"),
+        warning.contains("autre maison") && warning.contains("réajouter"),
         "{warning}"
     );
-    assert!(warning.contains("réappairer"), "{warning}");
     assert!(describe_identity_warning(&identity(false)).is_none());
 
     let mut f = Fixture::new();
     f.connect(snapshot(1, vec![]));
     let confirm = |armed: bool, server: Option<String>| DataDialog::ConfirmImport {
         path: PathBuf::from("/tmp/x.ostal"),
-        summary: "résumé".into(),
+        summary: BackupSummary::default(),
         bytes: Arc::new(vec![b'{', b'}']),
         server,
         identity_warning: Some(warning.clone()),
@@ -1553,7 +1564,7 @@ fn a_different_identity_is_only_sent_after_a_separate_confirmation() {
     assert!(!sent(&f));
     assert!(matches!(
         f.app.data_dialog,
-        Some(DataDialog::Message { ok: false, .. })
+        Some(DataDialog::Message { .. })
     ));
     // Même `replace_identity` sans que la confirmation séparée ait été affichée : rien.
     f.app.data_dialog = Some(confirm(false, f.app.server.clone()));
@@ -2360,8 +2371,8 @@ fn the_home_mode_follows_the_server_and_changes_are_requested_not_assumed() {
     assert_eq!(f.app.model.mode, HomeMode::Nuit);
 }
 
-/// La barre montre le mode (un seul sélecteur, visible depuis toutes les vues) ; grisé sans
-/// liaison, absent d'un serveur sans modes.
+/// La barre montre le mode (un seul sélecteur, visible depuis toutes les vues) ; pas de barre sans
+/// liaison, pas de sélecteur pour un serveur sans modes.
 #[test]
 fn the_bar_shows_the_mode_only_when_connected() {
     use protocol::mode::HomeMode;
@@ -2379,8 +2390,8 @@ fn the_bar_shows_the_mode_only_when_connected() {
         output.drop_without_applying_deltas();
         out
     };
-    // Sans liaison, la pastille est là mais grisée (maquette Bureau-Deconnecte).
-    assert!(texts(&mut f).contains("Présent ▾"));
+    // Sans liaison, il n'y a plus de barre (maquette App-Liaison-perdue).
+    assert!(!texts(&mut f).contains("Présent ▾"));
     let mut snap = snapshot(1, vec![]);
     snap.mode = Some(HomeMode::Vacances);
     f.connect(snap);
@@ -2671,11 +2682,11 @@ fn every_view_draws_in_the_default_and_minimum_windows() {
 fn a_never_reached_server_has_its_own_lost_text() {
     assert_eq!(
         shell::lost_reason_text(true, "127.0.0.1:9"),
-        "Aucun serveur n'a répondu à 127.0.0.1:9."
+        "Aucun serveur n'a répondu à 127.0.0.1:9. Vérifiez que le Mac serveur est allumé."
     );
     assert_eq!(
         shell::lost_reason_text(false, "127.0.0.1:9"),
-        "Liaison perdue : le serveur ne répond plus."
+        "Vérifiez que le Mac serveur est allumé."
     );
     let f = Fixture::new();
     assert!(!f.app.ever_connected);

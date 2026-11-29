@@ -2,11 +2,10 @@
 
 [← Retour au README](../README.md)
 
-Onglet **« Automatisations »** (anciennement « Règles ») : à gauche, une liste de 420 px où chaque
-règle s'écrit en phrase, avec son interrupteur et sa **dernière exécution** (« aujourd'hui 18:30 »).
-Une règle dont la dernière exécution a échoué le dit (icône, cause) et propose **Réessayer**, qui
-relance un essai. À droite, l'éditeur de la règle sélectionnée (**Quand**, **Seulement si**,
-**Alors**, **Essayer maintenant**) ; en bas, la dernière exécution et **Historique ▸**.
+Dans l'app Mac, la fenêtre **Automatismes** (**Maison › Automatismes**, ⌥⌘A) : à gauche la liste,
+chaque automatisme avec son interrupteur et une ligne (« + » en bas pour en créer un, un triangle
+si la dernière exécution a échoué) ; à droite l'éditeur **Quand · Si · Alors** et **Essayer** ;
+l'historique au pied.
 
 ## Composer une règle
 
@@ -16,7 +15,7 @@ relance un essai. À droite, l'éditeur de la règle sélectionnée (**Quand**, 
 | **Si** (toutes les conditions) | plage horaire (elle peut passer minuit : 22:00 → 07:00) ; le mode de la maison est l'un des modes cochés (« Absent ou Vacances ») ; porte ouverte / fermée ; prise allumée / éteinte ; mesure au-dessus / en dessous d'une valeur |
 | **Alors** (dans l'ordre) | notification macOS ; allumer / éteindre / inverser une prise ou lampe ; ouvrir / fermer / arrêter un volet ou l'amener à N % d'ouverture ; appeler une URL (webhook) ; attendre N secondes ; changer le mode de la maison (voir [Modes](modes.md)) |
 
-**« ▶ Tester »** exécute les actions tout de suite, sans vérifier « Quand » ni « Si ».
+**« Essayer »** exécute les actions tout de suite, sans vérifier « Quand » ni « Si ».
 
 ## Exemples
 

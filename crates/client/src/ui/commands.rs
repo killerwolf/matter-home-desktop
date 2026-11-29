@@ -69,6 +69,8 @@ pub enum MenuCommand {
     ClearHistory,
     Forget,
     // Aide
+    /// « Aide d'Ostal » : le guide d'utilisation en ligne.
+    Help,
     PlanGestures,
     RuleVariables,
     ShowJournal,
@@ -141,6 +143,7 @@ impl MenuCommand {
             C::Fullscreen => ("f", Mods::CmdCtrl),
             C::EditPlan => ("e", Mods::Cmd),
             C::ShowRules => ("a", Mods::CmdAlt),
+            C::Help => ("?", Mods::Cmd),
             C::ToggleOnOff => ("\r", Mods::Cmd),
             C::CoverOpen => ("\u{F700}", Mods::Cmd),
             C::CoverClose => ("\u{F701}", Mods::Cmd),
@@ -159,6 +162,7 @@ impl MenuCommand {
                 | C::CloseWindow
                 | C::Edit(_)
                 | C::ShowJournal
+                | C::Help
                 | C::PlanGestures
                 | C::RuleVariables
                 | C::Mode(_)
@@ -230,7 +234,7 @@ pub struct MenuSpec {
 use Entry::{Bridges, Item, Separator};
 use MenuCommand as C;
 
-/// La barre de menus, dans l'ordre (`archi.md` § 4). « Aide d'Ostal » attend son contenu.
+/// La barre de menus, dans l'ordre (`archi.md` § 4).
 pub const MENUS: [MenuSpec; 8] = [
     MenuSpec {
         title: "Ostal",
@@ -332,6 +336,7 @@ pub const MENUS: [MenuSpec; 8] = [
     MenuSpec {
         title: "Aide",
         entries: &[
+            Item(C::Help),
             Item(C::PlanGestures),
             Item(C::RuleVariables),
             Item(C::ShowJournal),
@@ -547,6 +552,7 @@ pub fn availability(command: MenuCommand, cx: &MenuContext) -> ItemState {
         C::TechInfo => ("Informations techniques…", subject.is_some()),
         C::ClearHistory => ("Supprimer l'historique…", has(|s| !s.extension)),
         C::Forget => ("Supprimer d'Ostal…", has(|s| !s.bridged && !s.extension)),
+        C::Help => ("Aide d'Ostal", true),
         C::PlanGestures => ("Gestes du plan", true),
         C::RuleVariables => ("Variables des automatismes", true),
         C::ShowJournal => ("Journal", true),
@@ -674,10 +680,10 @@ mod tests {
                 seen.push(label);
             }
         }
-        // Les raccourcis de la maquette (App-Barre-menus), sauf « ⌘? » (aide à écrire).
+        // Les raccourcis de la maquette (App-Barre-menus).
         for expected in [
             "⌘,", "⌘Q", "⌘N", "⇧⌘N", "⌘W", "⌘Z", "⇧⌘Z", "⌘X", "⌘C", "⌘V", "⌫", "⌘A", "⌘1", "⌘2",
-            "⌘3", "⌘4", "⌘I", "⌥⌘E", "⌘0", "⌘R", "⌃⌘F", "⌘E", "⌥⌘A", "⌘↩", "⌘↑", "⌘↓",
+            "⌘3", "⌘4", "⌘I", "⌥⌘E", "⌘0", "⌘R", "⌃⌘F", "⌘E", "⌥⌘A", "⌘↩", "⌘↑", "⌘↓", "⌘?",
         ] {
             assert!(seen.iter().any(|s| s == expected), "{expected} manque");
         }
@@ -720,6 +726,7 @@ mod tests {
                 C::Edit(E::Paste),
                 C::Edit(E::SelectAll),
                 C::Fullscreen,
+                C::Help,
                 C::PlanGestures,
                 C::RuleVariables,
                 C::ShowJournal,

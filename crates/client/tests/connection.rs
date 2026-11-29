@@ -216,11 +216,7 @@ fn incompatible_protocol_is_reported_clearly() {
         _ => None,
     });
     assert_eq!(err.api_code(), Some(ErrorCode::VersionIncompatible));
-    assert!(
-        err.message().contains("version du protocole"),
-        "{}",
-        err.message()
-    );
+    assert!(err.message().contains("même version"), "{}", err.message());
     assert!(!path.exists());
 
     // Jeton valide mais protocole différent : message clair, sans boucle de reconnexion.
@@ -231,11 +227,8 @@ fn incompatible_protocol_is_reported_clearly() {
     let link = stale.wait_link(T, |l| matches!(l, Link::Incompatible { .. }));
     match link {
         Link::Incompatible { message } => {
-            assert!(
-                message.contains("version 99")
-                    && message.contains(&format!("version {}", protocol::wire::PROTOCOL_VERSION)),
-                "{message}"
-            )
+            // L'app « parle » la version 99 : c'est le serveur qui est en retard.
+            assert_eq!(message, "Mettez à jour Ostal Server sur le Mac serveur.")
         }
         _ => unreachable!(),
     }
@@ -653,7 +646,7 @@ fn logout_revokes_the_token_and_keeps_only_the_address_and_the_fingerprint() {
         Event::Notice(n) => Some(n.clone()),
         _ => None,
     });
-    assert!(notice.contains("révoqué"), "{notice}");
+    assert!(notice.contains("retiré"), "{notice}");
     // Le fichier garde l'adresse et l'empreinte, jamais le jeton révoqué.
     let kept = saved_json(&dir);
     assert_eq!(kept["url"], server.url());

@@ -45,7 +45,7 @@ fn overflow_summary(count: usize) -> (&'static str, String) {
     (
         "Ostal",
         format!(
-            "{count} autre{} notification{} non affichée{} : voir le journal de l'application.",
+            "{count} autre{} notification{} non affichée{} : voir le journal de l'app.",
             if count > 1 { "s" } else { "" },
             if count > 1 { "s" } else { "" },
             if count > 1 { "s" } else { "" },

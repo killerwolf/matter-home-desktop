@@ -46,7 +46,7 @@ pub fn apply_theme(ctx: &egui::Context) {
 }
 use commands::{EditCommand, Front, MenuCommand, MenuContext, Screen, Subject};
 use ostal_client::model::{Change, Model};
-use ostal_client::net::error::api_message;
+use ostal_client::net::error::{api_message, reword};
 use ostal_client::net::files::MAX_BACKUP_BYTES;
 use ostal_client::net::{Backend, Body, Event, Link, NetError, Request, Response};
 use ostal_client::series::{metrics_for, needs_fetch, DeviceSeries, TimeWindow};
@@ -56,9 +56,9 @@ use protocol::events::{now_unix, CoverMotion};
 use protocol::home::{HomePlan, Symbol};
 use protocol::mode::{HomeMode, ModeSource};
 use protocol::wire::{
-    CoverRequest, CustomizeRequest, ErrorCode, HistoryResponse, IdentityInfo, ImportIdentity,
-    ImportResponse, ImportSummary, ModeRequest, OnOffRequest, PairRequest, Snapshot, TextIds,
-    WireEvent, WireStatus, HISTORY_MAX_LIMIT,
+    CoverRequest, CustomizeRequest, ErrorCode, HistoryResponse, ImportIdentity, ImportResponse,
+    ImportSummary, ModeRequest, OnOffRequest, PairRequest, Snapshot, TextIds, WireEvent,
+    WireStatus, HISTORY_MAX_LIMIT,
 };
 use windows::Which;
 
@@ -156,31 +156,41 @@ enum Pending {
     },
 }
 
-/// Fenêtre ouverte par le menu Fichier → Exporter / Importer.
+/// Les feuilles de « Enregistrer / Reprendre une sauvegarde… ».
 enum DataDialog {
     /// Téléchargement ou vérification en cours.
     Busy(String),
-    Message {
-        ok: bool,
-        text: String,
-    },
+    /// Un échec : son titre et sa cause.
+    Message { title: &'static str, text: String },
+    /// La sauvegarde est écrite : où.
+    Saved(String),
     /// Sauvegarde choisie et validée par le serveur (`dry_run`), en attente de confirmation.
     ConfirmImport {
         path: PathBuf,
-        summary: String,
-        /// Lue une fois, partagée (jamais copiée) entre la vérification et l'import.
+        summary: BackupSummary,
+        /// Lue une fois, partagée (jamais copiée) entre la vérification et la reprise.
         bytes: Arc<Vec<u8>>,
         /// Le serveur qui a validé cette sauvegarde : elle ne part jamais vers un autre.
         server: Option<String>,
-        /// Avertissement quand la sauvegarde porte une autre identité Matter que le serveur :
-        /// l'import ne part alors qu'après une confirmation séparée (`replace_armed`) et avec
-        /// `replace_identity=1`.
+        /// Elle vient d'une autre maison : la reprise ne part alors qu'après la case à cocher
+        /// (`replace_armed`) et avec `replace_identity=1`.
         identity_warning: Option<String>,
-        /// La confirmation séparée de remplacement d'identité est affichée.
+        /// La case « Remplacer ma maison actuelle » est cochée.
         replace_armed: bool,
     },
-    /// Import accepté : le serveur redémarre pour l'appliquer.
+    /// Reprise acceptée : le serveur redémarre pour l'appliquer.
     ImportStarted,
+}
+
+/// Ce que dit la confirmation d'une reprise.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct BackupSummary {
+    /// « Du 28/11/2026 à 18:02 ».
+    date: String,
+    /// « 7 appareils · 4 pièces · 3 automatismes ».
+    counts: String,
+    /// Les automatismes que la reprise désactivera, et pourquoi.
+    disabled: Option<String>,
 }
 
 /// Notification d'une règle, affichée tant que le client est ouvert.
@@ -189,6 +199,10 @@ struct Toast {
     message: String,
     until: Instant,
 }
+
+/// Le guide d'utilisation publié avec le dépôt.
+const HELP_URL: &str =
+    "https://github.com/killerwolf/matter-home-desktop/blob/main/docs/utilisation.md";
 
 const TOAST_LIFETIME: Duration = Duration::from_secs(20);
 /// Au plus 5 toasts à l'écran : le plus ancien part quand un sixième arrive.
@@ -328,6 +342,8 @@ pub struct MatterApp {
     /// qui serait perdu, tant que la question est posée. Une seconde demande de fermeture
     /// pendant la question la laisse passer : la fenêtre ne reste jamais bloquée.
     close_prompt: Option<String>,
+    /// « Quitter sans enregistrer » a été choisi : plus de question en attendant la fermeture.
+    leaving: bool,
 }
 
 /// Réponse à une demande de fermeture de la fenêtre.
@@ -424,6 +440,7 @@ impl MatterApp {
             test_after_save: None,
             notifier: notify::system_notifier(),
             close_prompt: None,
+            leaving: false,
         }
     }
 
@@ -452,12 +469,12 @@ impl MatterApp {
     }
 
     /// Lit la sauvegarde `path` dès que la liaison est établie, comme si on l'avait choisie dans
-    /// Fichier → Importer (essais et captures : pas de sélecteur système).
+    /// Fichier → Reprendre une sauvegarde (essais et captures : pas de sélecteur système).
     pub fn import_file_on_arrival(&mut self, path: std::path::PathBuf) {
         self.import_on_arrival = Some(path);
     }
 
-    /// Essais et captures seulement : ouvre la confirmation d'import avec une sauvegarde d'une
+    /// Essais et captures seulement : ouvre la confirmation de reprise d'une sauvegarde d'une
     /// autre maison, sans fichier. Elle ne peut rien envoyer (aucun serveur ne l'a vérifiée).
     pub fn show_import_preview(&mut self) {
         self.import_preview_on_arrival = true;
@@ -472,16 +489,14 @@ impl MatterApp {
     fn open_import_preview(&mut self) {
         self.data_dialog = Some(DataDialog::ConfirmImport {
             path: PathBuf::from("maison-2026-11-20.ostal"),
-            summary:
-                "10 appareils · 5 pièces · 3 automatismes · 2 caméras · sauvegardée le 20/11/2026"
-                    .into(),
+            summary: BackupSummary {
+                date: "Du 20/11/2026 à 09:14".into(),
+                counts: "10 appareils · 5 pièces · 3 automatismes · 2 caméras".into(),
+                disabled: None,
+            },
             bytes: Arc::new(Vec::new()),
             server: None,
-            identity_warning: Some(
-                "Cette sauvegarde vient d'une autre maison. L'importer remplace l'identité du \
-                 serveur : les appareils actuels ne seront plus reconnus."
-                    .into(),
-            ),
+            identity_warning: Some(OTHER_HOUSE.into()),
             replace_armed: false,
         });
     }
@@ -725,6 +740,7 @@ impl MatterApp {
                     self.run_device_command(command, id);
                 }
             }
+            C::Help => Self::open_help(),
             C::PlanGestures => (self.inform)("Gestes du plan", plan::GESTURES),
             C::RuleVariables => (self.inform)("Variables des automatismes", rules::VARIABLES),
         }
@@ -829,11 +845,29 @@ impl MatterApp {
         }
     }
 
-    /// « Changer de serveur » : sans révoquer le jeton, la session reste ouverte, seul l'écran de
-    /// connexion revient.
+    /// « Changer de serveur » (liaison perdue, Réglages), après confirmation : l'accès à ce
+    /// serveur est gardé, seul l'écran de connexion revient.
     fn change_server(&mut self) {
-        self.connect.arm_resume();
-        self.backend.leave_server();
+        if (self.ask)(&confirm::Confirmation::ChangeServerKeeping.dialog()) {
+            self.connect.arm_resume();
+            self.backend.leave_server();
+        }
+    }
+
+    /// Une demande qui ouvre une alerte : traitée par la logique, une fois la fenêtre dessinée.
+    fn ask_later(&mut self, ctx: &egui::Context, request: settings::Request) {
+        self.settings_requests.push(request);
+        ctx.request_repaint();
+    }
+
+    /// « Aide d'Ostal » : le guide d'utilisation, en ligne.
+    fn open_help() {
+        let opened = std::process::Command::new("/usr/bin/open")
+            .arg(HELP_URL)
+            .spawn();
+        if let Err(e) = opened {
+            log::warn!("aide non ouverte : {e}");
+        }
     }
 
     /// « Ajouter un appareil… ».
@@ -1363,39 +1397,23 @@ impl MatterApp {
         alerts
     }
 
-    /// Question posée à la fermeture de la fenêtre.
-    fn close_prompt_window(&mut self, ctx: &egui::Context) {
+    /// La question posée à la fermeture, dans une alerte native : appelée par la logique de
+    /// l'app, à l'image qui suit le refus de fermer.
+    fn run_close_question(&mut self, ctx: &egui::Context) {
         // Plus rien à perdre (la liaison est revenue, le brouillon est parti) : plus de question.
         if self.close_prompt.is_some() && self.unsaved_on_exit().is_none() {
             self.close_prompt = None;
         }
-        let Some(lost) = self.close_prompt.clone() else {
+        let Some(lost) = self.close_prompt.clone().filter(|_| !self.leaving) else {
             return;
         };
-        let (mut quit, mut stay) = (false, false);
-        egui::Window::new("Modifications non enregistrées")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .show(ctx, |ui| {
-                ui.set_max_width(420.0);
-                ui.label(format!("Ces modifications seraient perdues : {lost}."));
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if ui.button("Rester").clicked() {
-                        stay = true;
-                    }
-                    if ui.button("Quitter sans enregistrer").clicked() {
-                        quit = true;
-                    }
-                });
-            });
-        if stay {
-            self.close_prompt = None;
-        }
-        if quit {
+        let question = confirm::Confirmation::CloseUnsaved { lost };
+        if (self.ask)(&question.dialog()) {
             // La demande de fermeture qui en découle trouve la question encore posée : elle passe.
+            self.leaving = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        } else {
+            self.close_prompt = None;
         }
     }
 
@@ -1774,7 +1792,7 @@ impl MatterApp {
         self.plan.on_server(plan);
         self.rules.on_server(rules);
         if busy && matches!(self.pairing, Pairing::Idle) {
-            self.pairing = Pairing::InProgress("Appairage en cours…".into());
+            self.pairing = Pairing::InProgress("Ajout en cours…".into());
         } else if !busy
             && matches!(self.pairing, Pairing::InProgress(_))
             && !self.pending.values().any(|p| matches!(p, Pending::Pair))
@@ -1866,7 +1884,7 @@ impl MatterApp {
                 }
             }
             Change::Journal(line) | Change::Detection(line) => self.push_log(line),
-            Change::PairingProgress(m) => self.pairing = Pairing::InProgress(m),
+            Change::PairingProgress(m) => self.pairing = Pairing::InProgress(reword(&m)),
             Change::PairingDone { name, .. } => {
                 self.push_log(format!("Ajouté : {name}"));
                 self.pairing = Pairing::Success(format!("« {name} » est ajouté."));
@@ -1999,7 +2017,7 @@ impl MatterApp {
             }
             Pending::Pair => {
                 if let Err(e) = result {
-                    self.toast("Appairage échoué", e.message());
+                    self.toast("Ajout échoué", e.message());
                     self.pairing = Pairing::Failed(e.message());
                     self.code.clear();
                 }
@@ -2074,22 +2092,12 @@ impl MatterApp {
             Pending::Export { path } => {
                 self.data_dialog = Some(match result {
                     Ok(_) => {
-                        self.push_log(format!("Export enregistré dans {}", path.display()));
-                        DataDialog::Message {
-                            ok: true,
-                            text: format!(
-                                "Exporté dans {}\n\nCe fichier contient les clés privées de \
-                                 votre maison, les mots de passe de vos caméras et les heures \
-                                 d'ouverture des portes : \
-                                 transférez-le par AirDrop ou clé USB, ne le partagez pas, et \
-                                 supprimez-le une fois l'import fait.",
-                                path.display()
-                            ),
-                        }
+                        self.push_log(format!("Sauvegarde enregistrée dans {}", path.display()));
+                        DataDialog::Saved(home_relative(&path))
                     }
                     Err(e) => DataDialog::Message {
-                        ok: false,
-                        text: format!("Export impossible : {}", e.message()),
+                        title: "Sauvegarde non enregistrée",
+                        text: e.message(),
                     },
                 });
             }
@@ -2104,19 +2112,13 @@ impl MatterApp {
                         identity_warning: r.identity.as_ref().and_then(describe_identity_warning),
                         replace_armed: false,
                     },
-                    Err(e) => DataDialog::Message {
-                        ok: false,
-                        text: format!("Import impossible : {}", e.message()),
-                    },
+                    Err(e) => restore_failed(e.message()),
                 });
             }
             Pending::ImportApply => {
                 self.data_dialog = Some(match result {
                     Ok(_) => DataDialog::ImportStarted,
-                    Err(e) => DataDialog::Message {
-                        ok: false,
-                        text: format!("Import impossible : {}", e.message()),
-                    },
+                    Err(e) => restore_failed(e.message()),
                 });
             }
             Pending::Connections => {
@@ -2186,7 +2188,7 @@ impl MatterApp {
     /// Menu Fichier → Exporter : choisit un fichier, le serveur produit la sauvegarde.
     fn export_data(&mut self) {
         let Some(dest) = rfd::FileDialog::new()
-            .set_title("Exporter mes données")
+            .set_title("Enregistrer une sauvegarde")
             .set_file_name(format!(
                 "ostal-{}.ostal",
                 chrono::Local::now().format("%Y%m%d")
@@ -2206,10 +2208,10 @@ impl MatterApp {
         }
     }
 
-    /// Menu Fichier → Importer : choisit une sauvegarde, le serveur la valide, on confirme.
+    /// « Reprendre une sauvegarde… » : choisit une sauvegarde, le serveur la valide, on confirme.
     fn import_data(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .set_title("Importer des données")
+            .set_title("Reprendre une sauvegarde")
             // « matterhome » : les sauvegardes faites avant le renommage en Ostal.
             .add_filter("Sauvegarde Ostal", &["ostal", "matterhome"])
             .pick_file()
@@ -2239,10 +2241,7 @@ impl MatterApp {
         let bytes = match result {
             Ok(b) => b,
             Err(e) => {
-                self.data_dialog = Some(DataDialog::Message {
-                    ok: false,
-                    text: format!("Import impossible : {}", e.message()),
-                });
+                self.data_dialog = Some(restore_failed(e.message()));
                 return;
             }
         };
@@ -2261,149 +2260,11 @@ impl MatterApp {
         }
     }
 
-    /// Fenêtre d'information ou de confirmation du menu Fichier.
-    #[allow(deprecated)]
-    fn data_dialog_window(&mut self, ctx: &egui::Context) {
-        let Some(dialog) = &self.data_dialog else {
-            return;
-        };
-        let mut close = false;
-        let mut confirmed = false;
-        let mut replace_confirmed = false;
-        let mut set_armed: Option<bool> = None;
-        let screen = ctx.content_rect();
-        egui::Area::new(egui::Id::new("data_veil"))
-            .order(egui::Order::Middle)
-            .fixed_pos(screen.min)
-            .show(ctx, |ui| {
-                ui.painter().rect_filled(
-                    screen,
-                    0.0,
-                    Color32::from_rgba_unmultiplied(16, 35, 45, 107),
-                );
-                ui.allocate_rect(screen, egui::Sense::click_and_drag());
-            });
-        egui::Area::new(egui::Id::new("data_card"))
-            .order(egui::Order::Foreground)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .show(ctx, |ui| {
-                theme::card_frame(ui)
-                    .inner_margin(egui::Margin::same(22))
-                    .shadow(egui::Shadow {
-                        offset: [0, 8],
-                        blur: 24,
-                        spread: 0,
-                        color: Color32::from_black_alpha(64),
-                    })
-                    .show(ui, |ui| {
-                        ui.set_width(420.0 - 44.0);
-                        ui.spacing_mut().item_spacing.y = 10.0;
-                        // Petite fenêtre : la carte ne dépasse pas, son contenu défile.
-                        let page = egui::ScrollArea::vertical().max_height(screen.height() - 60.0);
-                        page.show(ui, |ui| {
-                            ui.label(
-                                RichText::new("Données")
-                                    .size(theme::tokens().font.size.heading)
-                                    .strong(),
-                            );
-                            match dialog {
-                                DataDialog::Busy(text) => {
-                                    ui.horizontal(|ui| {
-                                        ui.spinner();
-                                        ui.label(text);
-                                    });
-                                    close = ui.button("Fermer").clicked();
-                                }
-                                DataDialog::Message { ok, text } => {
-                                    let color = if *ok {
-                                        theme::palette(ui).ok
-                                    } else {
-                                        theme::palette(ui).error
-                                    };
-                                    ui.colored_label(color, text);
-                                    ui.add_space(6.0);
-                                    close = ui.button("OK").clicked();
-                                }
-                                DataDialog::ConfirmImport {
-                                    path,
-                                    summary,
-                                    identity_warning,
-                                    replace_armed,
-                                    ..
-                                } => {
-                                    ui.label(format!("Importer {} ?", path.display()));
-                                    ui.label(summary);
-                                    ui.add_space(4.0);
-                                    ui.label(
-                            "Les données du serveur seront remplacées. Le serveur redémarre pour \
-                             appliquer l'import (une copie de secours de ses données est gardée \
-                             à côté) ; l'application se reconnecte toute seule.",
-                        );
-                                    ui.add_space(6.0);
-                                    match (identity_warning, *replace_armed) {
-                                        (None, _) => {
-                                            (confirmed, close) = mac_confirm(ui, "Importer");
-                                        }
-                                        (Some(warning), armed) => {
-                                            // Une seule étape : la case à cocher arme le bouton
-                                            // destructif (Bureau-Donnees).
-                                            ui.colored_label(theme::palette(ui).error, warning);
-                                            let mut checked = armed;
-                                            ui.checkbox(
-                                                &mut checked,
-                                                "Remplacer l'identité du serveur",
-                                            );
-                                            if checked != armed {
-                                                set_armed = Some(checked);
-                                            }
-                                            if !armed {
-                                                ui.label(
-                                                    RichText::new("Cochez la case pour continuer.")
-                                                        .small()
-                                                        .color(theme::palette(ui).text_secondary),
-                                                );
-                                            }
-                                            ui.add_space(6.0);
-                                            let (yes, no) = mac_confirm_if(
-                                                ui,
-                                                "Oui, remplacer l'identité et importer",
-                                                armed,
-                                            );
-                                            replace_confirmed = yes;
-                                            close = no;
-                                        }
-                                    }
-                                }
-                                DataDialog::ImportStarted => {
-                                    ui.label(
-                                    "Import accepté. Le serveur redémarre pour l'appliquer : la \
-                             connexion va se couper puis revenir d'elle-même.",
-                                );
-                                    ui.add_space(6.0);
-                                    close = ui.button("OK").clicked();
-                                }
-                            }
-                        });
-                    });
-            });
-        if let Some(armed) = set_armed {
-            if let Some(DataDialog::ConfirmImport { replace_armed, .. }) = &mut self.data_dialog {
-                *replace_armed = armed;
-            }
-        } else if confirmed {
-            self.confirm_import(false);
-        } else if replace_confirmed {
-            self.confirm_import(true);
-        } else if close {
-            self.data_dialog = None;
-        }
-    }
-
-    /// « Importer » : envoie la sauvegarde vérifiée, mais seulement au serveur qui l'a vérifiée.
+    /// « Reprendre » : envoie la sauvegarde vérifiée, mais seulement au serveur qui l'a vérifiée.
     ///
-    /// `replace_identity` : l'utilisateur a confirmé séparément le remplacement de l'identité
-    /// Matter. Sans lui, une sauvegarde d'une autre identité ne part pas du tout ; avec lui, le
-    /// paramètre `replace_identity=1` est ajouté.
+    /// `replace_identity` : l'utilisateur a coché « Remplacer ma maison actuelle ». Sans lui, la
+    /// sauvegarde d'une autre maison ne part pas du tout ; avec lui, le paramètre
+    /// `replace_identity=1` est ajouté.
     fn confirm_import(&mut self, replace_identity: bool) {
         let Some(DataDialog::ConfirmImport {
             bytes,
@@ -2417,18 +2278,18 @@ impl MatterApp {
         };
         if identity_warning.is_some() && !(replace_identity && replace_armed) {
             self.data_dialog = Some(DataDialog::Message {
-                ok: false,
-                text: "Import annulé : l'identité Matter diffère, elle doit être remplacée par \
-                       une confirmation séparée."
+                title: "Reprise annulée",
+                text: "Cette sauvegarde vient d'une autre maison : cochez « Remplacer ma maison \
+                       actuelle »."
                     .into(),
             });
             return;
         }
         if server.is_none() || server != self.server {
             self.data_dialog = Some(DataDialog::Message {
-                ok: false,
-                text: "Import annulé : le serveur n'est plus celui qui a vérifié cette \
-                       sauvegarde. Choisissez-la de nouveau."
+                title: "Reprise annulée",
+                text: "Le serveur a changé depuis la vérification : choisissez de nouveau la \
+                       sauvegarde."
                     .into(),
             });
             return;
@@ -2578,24 +2439,6 @@ impl MatterApp {
     }
 }
 
-/// Les boutons d'une confirmation sur Mac : `[Destructif] [Annuler]` à droite, Annuler plein et
-/// par défaut (kit §15). Rend (destructif cliqué, annulé).
-fn mac_confirm(ui: &mut egui::Ui, destructive: &str) -> (bool, bool) {
-    mac_confirm_if(ui, destructive, true)
-}
-
-/// Comme [`mac_confirm`], le bouton destructif étant grisé tant que `enabled` est faux.
-fn mac_confirm_if(ui: &mut egui::Ui, destructive: &str, enabled: bool) -> (bool, bool) {
-    let (mut yes, mut cancel) = (false, false);
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        cancel = theme::primary_button(ui, "Annuler").clicked();
-        ui.add_enabled_ui(enabled, |ui| {
-            yes = theme::destructive_button(ui, destructive).clicked();
-        });
-    });
-    (yes, cancel)
-}
-
 /// Chemin de l'import réel : `replace_identity=1` seulement quand l'utilisateur a confirmé
 /// séparément le remplacement de l'identité.
 fn import_path(replace_identity: bool) -> &'static str {
@@ -2606,33 +2449,23 @@ fn import_path(replace_identity: bool) -> &'static str {
     }
 }
 
-/// Avertissement quand la sauvegarde porte une autre identité Matter (fabric) que le serveur.
+/// Ce qu'on dit d'une sauvegarde d'une autre maison.
+const OTHER_HOUSE: &str = "Cette sauvegarde vient d'une autre maison. Les appareils actuels ne \
+                           seront plus reconnus : il faudra les réajouter un par un.";
+
 fn describe_identity_warning(identity: &ImportIdentity) -> Option<String> {
-    if !identity.differs {
-        return None;
-    }
-    let devices = |i: &IdentityInfo| {
-        format!(
-            "fabric {}, {} appareil{}",
-            i.fabric_id,
-            i.devices,
-            if i.devices > 1 { "s" } else { "" }
-        )
-    };
-    let current = match &identity.current {
-        Some(c) => format!("celle du serveur ({})", devices(c)),
-        None => "celle du serveur (illisible)".into(),
-    };
-    Some(format!(
-        "ATTENTION : cette sauvegarde porte une AUTRE identité Matter ({}) que {current}. \
-         Si vous continuez, les appareils appairés avec l'identité du serveur ne seront plus \
-         reconnus : il faudra les réappairer un par un.",
-        devices(&identity.incoming)
-    ))
+    identity.differs.then(|| OTHER_HOUSE.to_string())
 }
 
-/// « 12 appareils, 7 pièces, 4 règles, sauvegarde du … ».
-fn describe_backup(s: &ImportSummary) -> String {
+fn restore_failed(text: String) -> DataDialog {
+    DataDialog::Message {
+        title: "Reprise impossible",
+        text,
+    }
+}
+
+/// « Du … », « 12 appareils · 7 pièces · … », et ce qui sera désactivé.
+fn describe_backup(s: &ImportSummary) -> BackupSummary {
     let plural =
         |n: usize, one: &str, many: &str| format!("{n} {}", if n > 1 { many } else { one });
     let when = chrono::DateTime::parse_from_rfc3339(&s.created)
@@ -2642,32 +2475,46 @@ fn describe_backup(s: &ImportSummary) -> String {
                 .to_string()
         })
         .unwrap_or_else(|_| s.created.clone());
-    let mut text = format!(
-        "{}, {}, {}, sauvegarde du {when}.",
+    let mut counts = vec![
         plural(s.devices, "appareil", "appareils"),
         plural(s.rooms, "pièce", "pièces"),
         plural(s.rules, "automatisme", "automatismes"),
-    );
+    ];
     if s.cameras > 0 {
-        text.insert_str(
-            text.find(", sauvegarde du").unwrap_or(text.len()),
-            &format!(", {}", plural(s.cameras, "caméra", "caméras")),
-        );
+        counts.push(plural(s.cameras, "caméra", "caméras"));
     }
-    if !s.disabled_rules.is_empty() {
-        let names: Vec<String> = s
-            .disabled_rules
-            .iter()
-            .map(|n| format!("« {n} »"))
-            .collect();
-        text.push_str(&format!(
-            " {} désactivé(s) à l'import, adresse de webhook incomplète (contenu conservé, à \
-             corriger puis réactiver) : {}.",
-            plural(s.disabled_rules.len(), "automatisme", "automatismes"),
+    let names: Vec<String> = s
+        .disabled_rules
+        .iter()
+        .map(|n| format!("« {n} »"))
+        .collect();
+    let disabled = match names.len() {
+        0 => None,
+        1 => Some(format!(
+            "{} sera désactivé : son adresse web est incomplète.",
+            names[0]
+        )),
+        _ => Some(format!(
+            "{} seront désactivés : leur adresse web est incomplète.",
             names.join(", ")
-        ));
+        )),
+    };
+    BackupSummary {
+        date: format!("Du {when}"),
+        counts: counts.join(" · "),
+        disabled,
     }
-    text
+}
+
+/// « ~/Documents/maison.ostal ».
+fn home_relative(path: &std::path::Path) -> String {
+    std::env::var_os("HOME")
+        .and_then(|home| {
+            path.strip_prefix(home)
+                .ok()
+                .map(|p| p.display().to_string())
+        })
+        .map_or_else(|| path.display().to_string(), |p| format!("~/{p}"))
 }
 
 /// « il y a 12 s », « il y a 3 min », « il y a 2 h ».
@@ -2690,10 +2537,14 @@ impl eframe::App for MatterApp {
         self.run_window_requests();
         self.pump_native_menu(ctx);
         self.run_queued();
-        if ctx.input(|i| i.viewport().close_requested())
-            && matches!(self.on_close_requested(), CloseDecision::Ask(_))
-        {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        if ctx.input(|i| i.viewport().close_requested()) {
+            // Une seconde demande pendant la question passe : jamais de fenêtre bloquée.
+            if matches!(self.on_close_requested(), CloseDecision::Ask(_)) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                ctx.request_repaint();
+            }
+        } else {
+            self.run_close_question(ctx);
         }
         self.tick(ctx, Instant::now());
         if self.plan_or_rules_pending() {
@@ -2740,7 +2591,9 @@ impl eframe::App for MatterApp {
             self.close_window(Which::Rules);
             self.window_menu(ui);
             shell::title_strip(ui);
-            self.connect.show(ui, &self.link, &self.backend);
+            if let Some(request) = self.connect.show(ui, &self.link, &self.backend) {
+                self.ask_later(ui.ctx(), request);
+            }
             self.sync_menu(&ui.ctx().clone());
             return;
         }
@@ -2748,8 +2601,7 @@ impl eframe::App for MatterApp {
         self.secondary_windows(&ui.ctx().clone());
         self.chrome(ui);
         self.toasts_ui(&ui.ctx().clone());
-        self.data_dialog_window(&ui.ctx().clone());
-        self.close_prompt_window(&ui.ctx().clone());
+        self.data_sheets(&ui.ctx().clone());
 
         if !self.connected() {
             self.lost_panel(ui);

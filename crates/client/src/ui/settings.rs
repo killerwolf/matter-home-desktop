@@ -45,6 +45,10 @@ pub struct Settings {
 /// Ce que la fenêtre demande à l'application.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
+    /// « Changer de serveur… » depuis « Versions incompatibles » : l'accès est retiré.
+    LeaveIncompatible,
+    /// « Retirer son code de vérification… » (écran de connexion) : l'adresse.
+    ForgetCode(String),
     Logout,
     ChangeServer,
     /// Couper une connexion (pas encore confirmé).
@@ -296,6 +300,17 @@ impl MatterApp {
             match request {
                 Request::Logout => self.log_out(),
                 Request::ChangeServer => self.change_server(),
+                Request::LeaveIncompatible => {
+                    let question = confirm::Confirmation::ChangeServerForgetting;
+                    if (self.ask)(&question.dialog()) {
+                        self.backend.logout();
+                    }
+                }
+                Request::ForgetCode(url) => {
+                    if (self.ask)(&confirm::Confirmation::ForgetCode.dialog()) {
+                        self.backend.reset_pinned_certificate(Some(url));
+                    }
+                }
                 Request::Cut { id, name } => {
                     let what = confirm::Confirmation::CutConnection { name: name.clone() };
                     if (self.ask)(&what.dialog()) {

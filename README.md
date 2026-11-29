@@ -9,7 +9,7 @@
 [![Dernière version](https://img.shields.io/github/v/release/killerwolf/matter-home-desktop)](https://github.com/killerwolf/matter-home-desktop/releases/latest)
 
 Pilote et observe vos appareils **Matter** (Thread ou Wi-Fi) déjà installés dans Apple Maison :
-mesures en direct, plan de la maison, automatisations. Il s'ajoute comme un contrôleur de plus.
+mesures en direct, plan de la maison, automatismes. Il s'ajoute comme un contrôleur de plus.
 **Aucun cloud de l'éditeur : rien de la maison ne part sans une option que vous activez**
 ([la liste exacte](#ce-qui-sort-de-la-maison)).
 
@@ -30,7 +30,7 @@ installation, **« Essayer avec des appareils simulés »** (voir [Essayer sans 
 
 | | Rôle | Où |
 |---|---|---|
-| **Serveur** (`ostal-server`) | Tourne en continu, sans fenêtre, sur un Mac du réseau local (un ancien Mac convient). Il pilote les appareils, exécute les automatisations, garde les données et l'historique. | Service macOS qui démarre avec le Mac |
+| **Serveur** (`ostal-server`) | Tourne en continu, sans fenêtre, sur un Mac du réseau local (un ancien Mac convient). Il pilote les appareils, exécute les automatismes, garde les données et l'historique. | Service macOS qui démarre avec le Mac |
 | **Client** (« Ostal ») | L'application avec fenêtre : elle affiche et commande, sans stocker de données. On y saisit l'adresse du serveur, un identifiant et un mot de passe. | N'importe quel Mac du réseau |
 
 Liaison chiffrée (HTTPS, certificat du serveur épinglé par le client), un compte par personne du foyer, aucun cloud de l'éditeur.
@@ -54,11 +54,11 @@ Vous venez de la v0.2.1 ? [Reprenez vos données](docs/migration.md) sans réapp
     <td align="center"><b>Détecteur d'ouverture</b> — état, ouvertures, chronologie</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/automatisations.png" alt="Éditeur d'automatisations Quand / Si / Alors"></td>
+    <td width="50%"><img src="docs/screenshots/automatisations.png" alt="Éditeur d'automatismes Quand / Si / Alors"></td>
     <td width="50%"><img src="docs/screenshots/capteur-endormi.png" alt="Capteur sur pile, pile faible"></td>
   </tr>
   <tr>
-    <td align="center"><b>Automatisations</b> — « Quand… Si… Alors… »</td>
+    <td align="center"><b>Automatismes</b> — « Quand… Si… Alors… »</td>
     <td align="center"><b>Capteur sur pile</b> — niveau et alerte de pile faible</td>
   </tr>
 </table>
@@ -67,8 +67,9 @@ Vous venez de la v0.2.1 ? [Reprenez vos données](docs/migration.md) sans réapp
 
 ## Ce que fait l'application
 
-- **Appairage** avec le code de l'app Maison (11 chiffres ou QR `MT:…`), sans Bluetooth.
-- **Appareils** : état en ligne / injoignable, reconnexion automatique, nom et icône au choix.
+- **Ajout** avec le code de l'app Maison (11 chiffres ou QR `MT:…`), sans Bluetooth.
+- **Appareils** : rangés par pièce, « ne répond plus » signalé, reconnexion automatique, nom et
+  icône au choix.
 - **Thermomètres** : température et humidité en direct, graphique, min / max / moyenne, export CSV.
 - **Détecteurs d'ouverture** : ouvert / fermé, depuis quand, chronologie.
 - **Prises** : puissance en watts, énergie consommée, état allumée / éteinte.
@@ -77,7 +78,7 @@ Vous venez de la v0.2.1 ? [Reprenez vos données](docs/migration.md) sans réapp
   appareil à part entière.
 - **Piles** : niveau et alerte de pile faible.
 - **Plan de la maison** : étages, pièces, appareils placés avec leur état en direct.
-- **Automatisations** : « quand la porte s'ouvre la nuit, envoyer une notification », « éteindre
+- **Automatismes** : « quand la porte s'ouvre la nuit, envoyer une notification », « éteindre
   la prise à 23 h », « fermer les volets à 21 h 30 »… Notifications macOS, marche / arrêt des
   prises et lampes, commandes de volets, webhooks.
 
@@ -124,9 +125,9 @@ Pour reprendre vos appareils, plan, règles et historique de la v0.2.1 :
 
 `Ostal-<version>-universal.dmg`, pour **macOS 12 et plus**, Apple Silicon comme Intel
 (environ 13 Mo). Ouvrez-le et glissez **Ostal** dans **Applications**. Au
-lancement, saisissez l'adresse du serveur, l'identifiant et le mot de passe ; la première fois,
-le client affiche l'empreinte du certificat du serveur (à comparer avec `ostal-server
-fingerprint`) puis ne fait confiance qu'à lui. Au premier lancement, macOS demande l'accès au
+lancement, choisissez le serveur trouvé (ou saisissez son adresse), puis l'identifiant et le mot
+de passe ; la première fois, l'app affiche le code de vérification du serveur (à comparer avec
+celui du Mac serveur, ou `ostal-server fingerprint`) puis ne fait confiance qu'à lui. Au premier lancement, macOS demande l'accès au
 **réseau local** : acceptez (Réglages Système → Confidentialité et sécurité → Réseau local),
 sans quoi le client ne voit rien. Le même réglage concerne le serveur : voir le guide
 d'installation. Le client n'a besoin de voir que le serveur ;
@@ -153,7 +154,7 @@ propre dossier temporaire (jamais les données de la maison), ne parle pas au r�
 disparaît quand on la quitte : bouton « Quitter la démonstration » dans sa fenêtre, ou « Quitter »
 dans le menu de sa barre de menus.
 
-En ligne de commande, le **mode démo** du serveur simule thermomètres, porte, prise, volets et automatisations (dossier
+En ligne de commande, le **mode démo** du serveur simule thermomètres, porte, prise, volets et automatismes (dossier
 temporaire, écoute sur `127.0.0.1:8443`, compte « demo » dont le mot de passe est affiché) :
 
 ```bash
@@ -194,9 +195,8 @@ réseau local ; seul le client change d'adresse.
    **« Adresse à distance »** avec `mon-mac.tailnet-xxxx.ts.net:8443` (plusieurs adresses :
    séparez-les par un espace). À chaque connexion, le client essaie l'adresse de la maison, puis
    les autres, et prend la première qui répond : avec l'**empreinte du serveur** pour une adresse directe, ou avec un certificat public valable pour une adresse `https://…ts.net/` (port 443, voir « Certificat » plus bas) ; il bascule tout
-   seul en quittant le Wi-Fi de la maison. Hors de chez vous, la barre d'état indique « à
-   distance » et les caméras restent sur le flux réduit (« Fluide ») ; « Haute » reste possible
-   mais est lourde en 4G.
+   seul en quittant le Wi-Fi de la maison. Hors de chez vous (Réglages › Serveur le dit), les
+   caméras restent en vidéo allégée ; la qualité haute reste possible mais est lourde en 4G.
 4. **App web (iPhone, iPad)** : dans la fenêtre de l'app serveur, onglet Connexion,
    cliquez **« Activer l'accès à distance »**. Le serveur est alors publié sur votre tailnet seulement (jamais sur Internet)
    à l'adresse `https://mon-mac.tailnet-xxxx.ts.net/app/`, avec un certificat reconnu par
@@ -218,20 +218,22 @@ Mac et sur iPhone : [docs/acces-distant.md](docs/acces-distant.md).
 
 1. Dans l'app **Maison** : appui long sur l'appareil → **Réglages** → **Activer le mode
    jumelage**. Maison affiche un code à 11 chiffres.
-2. Dans Ostal : collez le code dans « Appairer un appareil », puis **Appairer**.
+2. Dans Ostal : **Fichier › Ajouter un appareil…** (⌘N), collez le code, puis **Ajouter**.
 
 L'appareil reste dans Apple Maison ; l'application devient un contrôleur de plus. Pour un
 capteur sur pile, appuyez sur son bouton juste avant pour le réveiller.
 
 ## Utilisation
 
-Trois onglets en haut de la fenêtre :
+Une petite fenêtre, trois vues dans sa barre ([Guide d'utilisation](docs/utilisation.md)) :
 
-- **Appareils** : la liste à gauche, la fiche de l'appareil sélectionné à droite.
-- **Plan de la maison** : « ✏ Modifier le plan » pour dessiner les pièces et y glisser vos
-  appareils, puis « ✔ Terminer » pour suivre leur état en direct.
-- **Automatisations** : « + Nouvelle règle », puis choisissez Quand, Si et Alors. Le bouton
-  « ▶ Tester » exécute la règle tout de suite.
+- **Appareils** : rangés par pièce ; un clic commande une lampe ou un volet, ouvre la fiche d'un
+  capteur.
+- **Plan** : l'état de la maison sur son plan ; **Modifier le plan** (⌘E) pour le dessiner.
+- **Caméras** : la mosaïque, une caméra en grand, les événements (⌥⌘E).
+
+Les **Automatismes** (⌥⌘A) et les **Réglages** (⌘,) ont leur fenêtre ; les températures s'ouvrent
+par ⌘4.
 
 Les règles sont exécutées par **le serveur**, en continu, même quand aucun client n'est ouvert :
 les notifications sont envoyées aux clients connectés (un client fermé n'en reçoit pas).
@@ -241,8 +243,7 @@ les notifications sont envoyées aux clients connectés (un client fermé n'en r
 Tout reste sur le Mac du **serveur**, dans
 `~/Library/Application Support/dev.ostal.OstalServer/` : identité du
 contrôleur, appareils, plan, règles, 7 jours d'historique des mesures, compte et certificat du
-serveur. Le client ne garde que l'adresse du serveur, l'empreinte du certificat et un jeton de
-session. Rien n'est envoyé ailleurs que dans les cas de la liste ci-dessous. Détails :
+serveur. L'app Mac ne garde que l'adresse du serveur, son code de vérification et votre accès. Rien n'est envoyé ailleurs que dans les cas de la liste ci-dessous. Détails :
 [docs/donnees.md](docs/donnees.md).
 
 ### Ce qui sort de la maison
@@ -270,7 +271,7 @@ des mesures y est gardé **7 jours**.
   de comptes multiples (hors version 1). L'accès à distance passe par Tailscale (voir plus haut).
 - Le serveur n'est pas signé avec un certificat Apple payant (signature « ad hoc ») : le pare-feu
   macOS demande une autorisation manuelle, voir le guide d'installation.
-- Certains capteurs sur pile s'appairent difficilement : voir
+- Certains capteurs sur pile s'ajoutent difficilement : voir
   [docs/depannage.md](docs/depannage.md).
 
 ## Documentation
@@ -282,7 +283,7 @@ des mesures y est gardé **7 jours**.
 | [Guide d'utilisation](docs/utilisation.md) | fiches des appareils, nom et icône, export CSV, options de lancement |
 | [Plan de la maison](docs/plan.md) | dessin, couleurs, sauvegarde |
 | [Modes de la maison](docs/modes.md) | Présent, Absent, Nuit, Vacances ; caméras selon le mode ; changer de mode avec Raccourcis sur iPhone |
-| [Automatisations](docs/automatisations.md) | déclencheurs, conditions, actions, variables |
+| [Automatismes](docs/automatisations.md) | déclencheurs, conditions, actions, variables |
 | [Détection](docs/detection.md) | personnes, animaux, véhicules sur les caméras en Surveillance ; événements, clips, rétention, vie privée |
 | [Notifications](docs/notifications.md) | alertes sur l'iPhone ou l'iPad même app fermée (web push) : activer, ce qui sort du serveur, révoquer, limites |
 | [Descriptions des événements](docs/descriptions.md) | une phrase et un niveau de menace par événement, avec l'API Anthropic (clé de l'utilisateur, désactivé par défaut) ; ce qui est envoyé, coûts, limite de dépense |

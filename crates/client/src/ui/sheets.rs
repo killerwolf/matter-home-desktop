@@ -1,4 +1,5 @@
-//! Les feuilles de l'app : « Ajouter un appareil », « Renommer » et « Informations techniques ».
+//! Les feuilles de l'app : « Ajouter un appareil », « Renommer », « Informations techniques » et
+//! celles de la sauvegarde.
 //! Même grammaire que celles d'Ostal Server (`crates/server-app/src/ui/sheet.rs`) : titre, corps,
 //! boutons en bas à droite [Annuler] [Action] ; Entrée déclenche l'action, Échap annule, un clic
 //! à côté ne ferme rien.
@@ -27,6 +28,17 @@ enum Answer {
 }
 
 fn sheet(ctx: &egui::Context, sheet: Sheet<'_>, body: impl FnOnce(&mut egui::Ui)) -> Answer {
+    sheet_with(ctx, sheet, false, body)
+}
+
+/// `danger` : l'action détruit quelque chose. Elle est en rouge, « Annuler » est le bouton plein
+/// et Entrée annule.
+fn sheet_with(
+    ctx: &egui::Context,
+    sheet: Sheet<'_>,
+    danger: bool,
+    body: impl FnOnce(&mut egui::Ui),
+) -> Answer {
     let t = theme::tokens();
     let p = *t.palette(ctx.global_style().visuals.dark_mode);
     let screen = ctx.content_rect();
@@ -44,8 +56,10 @@ fn sheet(ctx: &egui::Context, sheet: Sheet<'_>, body: impl FnOnce(&mut egui::Ui)
         )
         .show(ctx, |ui| {
             ui.set_width(WIDTH.min(screen.width() - 40.0) - 36.0);
-            ui.label(RichText::new(sheet.title).size(t.font.size.title).strong());
-            ui.add_space(t.space.sm);
+            if !sheet.title.is_empty() {
+                ui.label(RichText::new(sheet.title).size(t.font.size.title).strong());
+                ui.add_space(t.space.sm);
+            }
             egui::ScrollArea::vertical()
                 .max_height((screen.height() - 150.0).max(120.0))
                 .auto_shrink([false, true])
@@ -56,12 +70,26 @@ fn sheet(ctx: &egui::Context, sheet: Sheet<'_>, body: impl FnOnce(&mut egui::Ui)
                 Layout::right_to_left(Align::Center),
                 |ui| {
                     if let Some(primary) = sheet.primary {
-                        if theme::primary_button_wide(ui, primary, sheet.enabled, 0.0).clicked() {
+                        let clicked = if danger {
+                            ui.add_enabled_ui(sheet.enabled, |ui| {
+                                theme::destructive_button(ui, primary)
+                            })
+                            .inner
+                            .clicked()
+                        } else {
+                            theme::primary_button_wide(ui, primary, sheet.enabled, 0.0).clicked()
+                        };
+                        if clicked {
                             answer = Answer::Primary;
                         }
                     }
                     if let Some(cancel) = sheet.cancel {
-                        if theme::secondary_button(ui, cancel).clicked() {
+                        let button = if danger {
+                            theme::primary_button(ui, cancel)
+                        } else {
+                            theme::secondary_button(ui, cancel)
+                        };
+                        if button.clicked() {
                             answer = Answer::Cancel;
                         }
                     }
@@ -77,7 +105,9 @@ fn sheet(ctx: &egui::Context, sheet: Sheet<'_>, body: impl FnOnce(&mut egui::Ui)
             i.consume_key(egui::Modifiers::NONE, egui::Key::Escape),
         )
     });
-    if enter && sheet.primary.is_some() && sheet.enabled {
+    if enter && danger {
+        Answer::Cancel
+    } else if enter && sheet.primary.is_some() && sheet.enabled {
         Answer::Primary
     } else if escape {
         // « Annuler », « Fermer » ou le seul « OK ».
@@ -85,6 +115,19 @@ fn sheet(ctx: &egui::Context, sheet: Sheet<'_>, body: impl FnOnce(&mut egui::Ui)
     } else {
         Answer::Open
     }
+}
+
+/// Un avertissement sur fond orangé.
+fn warning_box(ui: &mut egui::Ui, text: &str) {
+    let p = *theme::palette(ui);
+    egui::Frame::new()
+        .fill(p.banner_warn)
+        .corner_radius(egui::CornerRadius::same(theme::tokens().radius.md))
+        .inner_margin(Margin::symmetric(10, 8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.add(egui::Label::new(RichText::new(text).color(p.text)).wrap());
+        });
 }
 
 /// Raison affichée pour un appareil qui ne répond plus.
@@ -323,6 +366,106 @@ impl MatterApp {
             }
             Answer::Cancel => self.add_open = false,
             Answer::Open => {}
+        }
+    }
+
+    /// Les feuilles de « Enregistrer / Reprendre une sauvegarde… ».
+    pub(super) fn data_sheets(&mut self, ctx: &egui::Context) {
+        let Some(dialog) = &mut self.data_dialog else {
+            return;
+        };
+        let ok = |title| Sheet {
+            title,
+            cancel: None,
+            primary: Some("OK"),
+            enabled: true,
+        };
+        let answer = match dialog {
+            DataDialog::Busy(text) => {
+                let busy = Sheet {
+                    title: "",
+                    cancel: Some("Fermer"),
+                    primary: None,
+                    enabled: true,
+                };
+                // Fermer n'annule pas la demande : sa réponse rouvre la feuille.
+                sheet(ctx, busy, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(text.as_str());
+                    });
+                })
+            }
+            DataDialog::Message { title, text } => sheet(ctx, ok(title), |ui| {
+                ui.label(text.as_str());
+            }),
+            DataDialog::Saved(path) => sheet(ctx, ok("Sauvegarde enregistrée"), |ui| {
+                ui.add(egui::Label::new(RichText::new(path.as_str()).monospace()).wrap());
+                ui.add_space(6.0);
+                warning_box(
+                    ui,
+                    "Elle contient les clés de la maison, les mots de passe des caméras et les \
+                     heures d'ouverture des portes. Ne la partagez pas et supprimez-la après usage.",
+                );
+            }),
+            DataDialog::ImportStarted => sheet(ctx, ok("Reprise acceptée"), |ui| {
+                ui.label(
+                    "Le serveur redémarre : la connexion va se couper puis revenir d'elle-même.",
+                );
+            }),
+            DataDialog::ConfirmImport {
+                path,
+                summary,
+                identity_warning,
+                replace_armed,
+                ..
+            } => {
+                let other = identity_warning.is_some();
+                let confirm = Sheet {
+                    title: "Reprendre cette sauvegarde ?",
+                    cancel: Some("Annuler"),
+                    primary: Some(if other {
+                        "Remplacer et reprendre"
+                    } else {
+                        "Reprendre"
+                    }),
+                    enabled: !other || *replace_armed,
+                };
+                sheet_with(ctx, confirm, true, |ui| {
+                    let p = *theme::palette(ui);
+                    ui.label(&summary.date)
+                        .on_hover_text(path.display().to_string());
+                    ui.label(
+                        RichText::new(&summary.counts)
+                            .small()
+                            .color(p.text_secondary),
+                    );
+                    if let Some(disabled) = &summary.disabled {
+                        ui.add_space(6.0);
+                        ui.colored_label(p.warn, disabled);
+                    }
+                    if let Some(warning) = identity_warning {
+                        ui.add_space(6.0);
+                        warning_box(ui, warning);
+                    }
+                    ui.add_space(6.0);
+                    ui.label("Les données du serveur seront remplacées et il redémarrera.");
+                    if other {
+                        ui.checkbox(replace_armed, "Remplacer ma maison actuelle");
+                    }
+                })
+            }
+        };
+        let confirming = match &self.data_dialog {
+            Some(DataDialog::ConfirmImport {
+                identity_warning, ..
+            }) => Some(identity_warning.is_some()),
+            _ => None,
+        };
+        match (answer, confirming) {
+            (Answer::Open, _) => {}
+            (Answer::Primary, Some(replace)) => self.confirm_import(replace),
+            _ => self.data_dialog = None,
         }
     }
 

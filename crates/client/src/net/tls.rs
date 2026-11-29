@@ -248,7 +248,9 @@ impl ServerCertVerifier for Verifier {
             Verify::Probe => Ok(ServerCertVerified::assertion()),
             // Le nom n'est volontairement pas regardé : seule l'empreinte compte.
             Verify::Pinned(expected) if *expected == found => Ok(ServerCertVerified::assertion()),
-            Verify::Pinned(_) => Err(rustls::Error::General("empreinte différente".into())),
+            Verify::Pinned(_) => Err(rustls::Error::General(
+                "code de vérification différent".into(),
+            )),
             Verify::Public(inner) => inner
                 .verify_server_cert(end_entity, intermediates, server_name, ocsp, now)
                 .inspect_err(|e| {
@@ -418,7 +420,7 @@ fn connect_with(
         // Chaîne publique : le certificat doit porter ce nom, pas de nom de remplacement.
         Err(_) if public => {
             return Err(NetError::BadAddress(
-                "le nom du serveur est illisible, le certificat ne peut pas être vérifié".into(),
+                "le nom du serveur est illisible, il ne peut pas être vérifié".into(),
             ))
         }
         Err(_) => ServerName::try_from("ostal.invalid".to_string())
@@ -449,7 +451,9 @@ fn connect_with(
                 .and_then(|c| c.first())
                 .map(|c| fingerprint_of(c))
         })
-        .ok_or_else(|| NetError::Protocol("le serveur n'a présenté aucun certificat".into()))?;
+        .ok_or_else(|| {
+            NetError::Protocol("le serveur n'a présenté aucun code de vérification".into())
+        })?;
     Ok(Connected {
         stream: StreamOwned::new(conn, sock),
         fingerprint,

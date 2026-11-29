@@ -5,7 +5,7 @@
 Ticket n° 8. Un **mode global**, tenu par le serveur et le même pour tous les clients :
 **Présent**, **Absent**, **Nuit** ou **Vacances** (Présent au premier lancement). Il se choisit :
 
-- dans le **client de bureau** : « Mode : … » dans la barre du haut, visible depuis tous les onglets ;
+- dans l'**app Mac** : la pastille du mode à droite de la barre, ou le menu **Maison** ;
 - dans l'**app web** : la pastille « Mode : … » en haut de l'écran, un tap ouvre les quatre choix ;
 - dans la **barre de menus du serveur** : sous-menu « Mode » (coche sur le mode actuel) ;
 - **automatiquement**, depuis l'iPhone, avec Raccourcis (voir plus bas).

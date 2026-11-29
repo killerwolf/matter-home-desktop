@@ -183,9 +183,7 @@ impl<T: Clone + PartialEq> SyncState<T> {
     /// refuser d'attendre un enregistrement qui n'aura pas lieu.
     pub fn blocked(&self, local: &T) -> Option<String> {
         if self.remote.is_some() {
-            return Some(
-                "un autre client a modifié ce document : choisissez quelle version garder".into(),
-            );
+            return Some("modifié ailleurs : choisissez quelle version garder".into());
         }
         if let Some(why) = &self.refused {
             return Some(why.clone());

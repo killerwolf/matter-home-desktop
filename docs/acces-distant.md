@@ -31,8 +31,8 @@ Tailscale. Les exemples utilisent `mon-mac.tailnet-xxxx.ts.net`.
 ## Caméras à distance
 
 Le flux **réduit** (`sub`) est le flux par défaut partout : mosaïque et ouverture en grand
-(« Fluide »). À distance, choisir « Haute » (flux principal) reste possible, avec un rappel que
-le débit est lourd. L'app web fait de même (vignettes en `sub`, principal seulement en plein
+(app Mac : vidéo allégée). À distance, la **qualité haute** reste possible, avec un rappel qu'elle
+est lourde. L'app web fait de même (vignettes en `sub`, principal seulement en plein
 écran).
 
 ## Certificats

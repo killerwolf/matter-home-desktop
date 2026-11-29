@@ -108,7 +108,7 @@ pub(super) fn run(shared: Arc<Shared>, generation: u64, mut creds: Creds) {
         }))
         .unwrap_or_else(|_| {
             log::error!("erreur interne dans la liaison avec le serveur");
-            Ended::Lost("erreur interne du client".into())
+            Ended::Lost("erreur interne de l'app".into())
         });
         if shared.generation() != generation {
             return;
@@ -120,7 +120,7 @@ pub(super) fn run(shared: Arc<Shared>, generation: u64, mut creds: Creds) {
                 return;
             }
             Ended::CertificateChanged { expected, found } => {
-                log::warn!("le certificat du serveur a changé : connexion refusée");
+                log::warn!("le code de vérification du serveur a changé : connexion refusée");
                 shared.link(Link::CertificateChanged {
                     url: creds.primary.url(),
                     expected,
@@ -230,12 +230,17 @@ fn connect_and_stream(shared: &Arc<Shared>, generation: u64, creds: &Creds) -> E
     .and_then(|r| r.json::<VersionInfo>());
     match version {
         Ok(v) if v.protocol_version != shared.protocol() => {
-            return Ended::Incompatible(format!(
-                "Ce client parle la version {} du protocole, le serveur la version {} : mettez à jour {}.",
+            // Les numéros vont au journal technique ; l'écran dit quoi mettre à jour.
+            log::warn!(
+                "versions du protocole : app {}, serveur {}",
                 shared.protocol(),
-                v.protocol_version,
-                if v.protocol_version > shared.protocol() { "l'application" } else { "le serveur" },
-            ));
+                v.protocol_version
+            );
+            return Ended::Incompatible(if v.protocol_version > shared.protocol() {
+                "Mettez à jour l'app Ostal sur ce Mac.".into()
+            } else {
+                "Mettez à jour Ostal Server sur le Mac serveur.".into()
+            });
         }
         Ok(_) => {}
         Err(e) => return classify(e),
@@ -327,7 +332,7 @@ fn connect_and_stream(shared: &Arc<Shared>, generation: u64, creds: &Creds) -> E
             if tls::connect_until(&creds.primary, &trust, Instant::now() + HOME_CHECK_TIMEOUT)
                 .is_ok()
             {
-                log::info!("le serveur est de nouveau joignable sur le réseau de la maison");
+                log::info!("le serveur répond de nouveau sur le réseau de la maison");
                 return Ended::Resync;
             }
         }
@@ -359,7 +364,7 @@ fn connect_and_stream(shared: &Arc<Shared>, generation: u64, creds: &Creds) -> E
             Err(WsError::Io(e)) => {
                 return Ended::Lost(format!("connexion coupée ({})", tls::io_reason(&e)))
             }
-            Err(_) => return Ended::Lost("flux WebSocket invalide".into()),
+            Err(_) => return Ended::Lost("échange invalide avec le serveur".into()),
         };
         last_heard = Instant::now();
         match message {

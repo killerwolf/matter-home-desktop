@@ -252,7 +252,7 @@ impl Shared {
         let creds = self.creds();
         self.set_creds(None);
         let url = creds.as_ref().map(|c| c.primary.url());
-        let mut reason = "Votre session a expiré ou a été révoquée : reconnectez-vous.".to_string();
+        let mut reason = "Votre accès a expiré ou a été retiré : reconnectez-vous.".to_string();
         if let Some(c) = creds {
             let kept = Saved {
                 url: c.primary.url(),
@@ -263,10 +263,10 @@ impl Shared {
             if let Err(e) = self.store.save(&kept) {
                 reason.push(' ');
                 reason.push_str(&e.message());
-                reason.push_str(" L'ancien jeton, déjà refusé, y est peut-être resté.");
+                reason.push_str(" L'ancien accès, déjà refusé, y est peut-être resté.");
             }
         }
-        log::info!("jeton refusé par le serveur : retour à l'écran de connexion");
+        log::info!("accès refusé par le serveur : retour à l'écran de connexion");
         self.link(Link::LoggedOut {
             url,
             pinned: true,
@@ -279,7 +279,7 @@ impl Shared {
 fn join_problems(problems: Vec<String>) -> Option<String> {
     (!problems.is_empty()).then(|| {
         format!(
-            "{} Le jeton de la session précédente est peut-être resté dans ce fichier.",
+            "{} L'accès précédent est peut-être resté dans ce fichier.",
             problems.join(" ")
         )
     })
@@ -561,7 +561,7 @@ impl Backend {
         self.shared.link(Link::LoggedOut {
             pinned: url.is_some(),
             reason: url.as_ref().map(|_| {
-                "Votre session sur l'ancien serveur n'est pas fermée : l'application la reprend au prochain démarrage, sauf si vous vous connectez à un autre serveur.".to_string()
+                "Votre accès à l'ancien serveur est gardé : l'app le reprend au prochain démarrage, sauf si vous vous connectez à un autre serveur.".to_string()
             }),
             url,
         });
@@ -646,7 +646,7 @@ fn guarded(shared: &Arc<Shared>, job: Job, work: impl FnOnce(&Arc<Shared>, Job))
 impl Job {
     /// Ce que l'interface reçoit si la tâche plante.
     fn failure(&self) -> Event {
-        let internal = || NetError::Local("Erreur interne du client (voir le journal).".into());
+        let internal = || NetError::Local("Erreur interne de l'app (voir le journal).".into());
         match self {
             Job::Probe { .. } => Event::ProbeFailed(internal()),
             Job::Login { .. } | Job::LoginSaved { .. } => Event::LoginFailed(internal()),
@@ -659,7 +659,7 @@ impl Job {
                 result: Err(internal()),
             },
             Job::Revoke { .. } => Event::Notice(
-                "Session fermée. Le serveur n'a pas pu être prévenu (erreur interne) : le jeton a \
+                "Déconnecté. Le serveur n'a pas pu être prévenu (erreur interne) : l'accès a \
                  été supprimé de ce Mac."
                     .into(),
             ),
@@ -694,7 +694,7 @@ fn run(shared: &Arc<Shared>, job: Job) {
             if shared.generation() != generation {
                 shared.emit(Event::Reply {
                     id,
-                    result: Err(NetError::Unreachable("session fermée".into())),
+                    result: Err(NetError::Unreachable("déconnecté".into())),
                 });
                 return;
             }
@@ -721,7 +721,7 @@ fn run(shared: &Arc<Shared>, job: Job) {
             if shared.generation() != generation {
                 shared.emit(Event::Reply {
                     id,
-                    result: Err(NetError::Unreachable("session fermée".into())),
+                    result: Err(NetError::Unreachable("déconnecté".into())),
                 });
                 return;
             }
@@ -765,11 +765,11 @@ fn run(shared: &Arc<Shared>, job: Job) {
             )
             .and_then(http::Response::into_result);
             shared.emit(Event::Notice(match revoked {
-                Ok(_) => "Session fermée : le jeton a été révoqué sur le serveur.".into(),
+                Ok(_) => "Déconnecté : l'accès a été retiré sur le serveur.".into(),
                 Err(e) if e.is_unauthorized() => {
-                    "Session fermée (le jeton n'était plus valable).".into()
+                    "Déconnecté (l'accès n'était plus valable).".into()
                 }
-                Err(_) => "Session fermée. Le serveur n'a pas pu être prévenu : le jeton a été \
+                Err(_) => "Déconnecté. Le serveur n'a pas pu être prévenu : l'accès a été \
                            supprimé de ce Mac et expirera de lui-même sur le serveur."
                     .into(),
             }));
@@ -801,7 +801,7 @@ fn login(shared: &Arc<Shared>, url: &str, fingerprint: &str, username: &str, pas
             };
             if let Err(e) = shared.store.save(&saved) {
                 shared.emit(Event::Notice(format!(
-                    "{} La session reste ouverte, mais il faudra se reconnecter au prochain lancement.",
+                    "{} Vous restez connecté, mais il faudra se reconnecter au prochain lancement.",
                     e.message()
                 )));
             }
@@ -822,7 +822,7 @@ fn try_login(
 ) -> Result<Creds, NetError> {
     let primary = ServerAddr::parse(url)?;
     let fingerprint = normalize_fingerprint(fingerprint)
-        .ok_or_else(|| NetError::Protocol("empreinte du certificat invalide".into()))?;
+        .ok_or_else(|| NetError::Protocol("code de vérification invalide".into()))?;
     let mut creds = Creds::new(primary, &shared.alts(), fingerprint.clone(), String::new());
     // Plusieurs adresses : la première qui répond avec le bon certificat (maison, sinon à
     // distance). À défaut, la principale, dont l'erreur sera celle que l'utilisateur lit.
@@ -1086,7 +1086,7 @@ mod tests {
         restore().unwrap();
         let reason = reason.expect("la raison doit dire ce qui a échoué");
         assert!(
-            reason.contains("Impossible") && reason.contains("jeton"),
+            reason.contains("Impossible") && reason.contains("accès"),
             "{reason}"
         );
         assert_eq!(notices, 0, "pas de Notice juste avant LoggedOut");
@@ -1183,7 +1183,7 @@ mod tests {
             } => {
                 assert_eq!(url.as_deref(), Some("https://127.0.0.1:1"));
                 assert!(pinned);
-                assert!(reason.unwrap().contains("n'est pas fermée"));
+                assert!(reason.unwrap().contains("est gardé"));
             }
             other => panic!("{other:?}"),
         }

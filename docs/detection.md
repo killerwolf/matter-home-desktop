@@ -170,9 +170,9 @@ Ces réglages sont relus à chaud (sans redémarrer la surveillance).
 
 - **App web** : onglet Caméras → « Événements » : vignette, classe, caméra, heure ; un tap ouvre la
   capture et lit le clip.
-- **Client de bureau** : onglet Caméras, colonne « Événements » avec la capture ; le clip est
-  téléchargé dans un dossier temporaire privé et s'ouvre dans le lecteur du Mac (les clips de plus
-  d'un jour sont effacés au lancement du client).
+- **App Mac** : vue Caméras, **Événements** (⌥⌘E) ; un clic sur la capture lit le clip sur place,
+  « Ouvrir dans QuickTime » (clic droit) le télécharge dans un dossier temporaire privé (les clips
+  de plus d'un jour sont effacés au lancement de l'app).
 - **API** : `GET /api/events?since=&camera=&limit=`, `GET /api/events/{id}`,
   `GET /api/events/{id}/snapshot`, `GET /api/events/{id}/clip` (avec `Range`),
   `DELETE /api/events/{id}`, et l'événement `detection` du WebSocket (voir [Protocole](protocole.md)).

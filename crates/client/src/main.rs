@@ -19,7 +19,7 @@ use ostal_client::net::{Backend, Store};
 use ostal_client::series::TimeWindow;
 
 const HELP: &str = "\
-ostal — client Ostal (interface)
+ostal — l'app Ostal (interface)
 
 Usage :
   ostal             lance l'interface et se connecte au serveur
@@ -32,8 +32,8 @@ Usage :
   ostal --camera X  ouvre en grand la première caméra dont le nom contient X
   ostal --add      ouvre directement la fenêtre « Ajouter un appareil »
   ostal --device X  ouvre la fiche du premier appareil dont le nom contient X
-  ostal --import F  ouvre la boîte « Importer des données » avec la sauvegarde F (essais)
-  ostal --import-preview  ouvre la confirmation d'import avec une sauvegarde fictive (essais)
+  ostal --import F  ouvre « Reprendre une sauvegarde » avec le fichier F (essais)
+  ostal --import-preview  ouvre la confirmation de reprise d'une sauvegarde fictive (essais)
   ostal --error-preview  envoie une commande vouée à l'échec : bandeau d'erreur (essais)
   ostal --version   affiche la version
   ostal --help      affiche cette aide

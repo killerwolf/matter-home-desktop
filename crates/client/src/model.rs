@@ -305,7 +305,7 @@ impl Model {
                             .unwrap_or_default()
                     )),
                     WireStatus::Online if was_unreachable => {
-                        Some(format!("{} de nouveau joignable", d.info.name))
+                        Some(format!("{} répond de nouveau", d.info.name))
                     }
                     _ => None,
                 };
@@ -609,7 +609,7 @@ mod tests {
                     status: WireStatus::Online
                 }
             ),
-            Change::Journal("Salon de nouveau joignable".into())
+            Change::Journal("Salon répond de nouveau".into())
         );
     }
 

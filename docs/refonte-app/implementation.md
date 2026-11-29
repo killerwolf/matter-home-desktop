@@ -194,3 +194,79 @@ en bas de ce fichier).
 - **Levés** : « ‹ Plan » est dans la barre ; « Qualité haute » est au clic droit d'une caméra du
   plan ; la page Caméras et le lecteur disent « ne répond plus » et « vidéo ». `player()` (choix de
   la vidéo) reste, pour les essais du contrat de lecture.
+
+### Lot 6 : essais dans l'app (29/11/2026, 600 × 520 et 440 × 400)
+
+- Connexion (serveur approuvé, sans accès : aucune recherche sur le réseau), approbation du code
+  (adresse saisie, démonstration), code changé, versions incompatibles (faux serveur sur
+  127.0.0.1:18445), reprise fictive (`--import-preview`), liaison perdue. Captures dans
+  `captures/apres/`.
+- Pas essayé dans l'app : la recherche sur le réseau et la carte du serveur trouvé (la recherche
+  trouverait le vrai serveur de ce Mac), les alertes natives (fermeture, changer de serveur,
+  retirer le code), « Aide d'Ostal » (aucun navigateur ouvert), une vraie sauvegarde et sa reprise.
+
+### Lot 6 : écarts
+
+- **« Changer de serveur… » dans les Réglages** garde l'accès, comme sur « Plus de connexion à la
+  maison » (la maquette App-Alertes dit « retiré ») : le code fait foi et l'alerte dit ce qu'il
+  fait. Depuis « Versions incompatibles », l'accès est retiré.
+- **« Reprise acceptée » et « Sauvegarde non enregistrée »** sont des feuilles (la maquette : des
+  alertes), qui ne bloquent pas l'app pendant que le serveur redémarre.
+- **Connexion** : l'adresse à distance n'est que dans la saisie à la main, comme avant ; la note
+  « La connexion est chiffrée… Détails » est retirée. « Chercher sur le réseau » cherche même
+  quand un serveur est approuvé.
+- **Question à la fermeture** : alerte native (« Rester » par défaut). Elle ne se retire plus
+  toute seule pendant qu'elle est affichée ; quitter par le Dock passe toujours sans question.
+- **« Annuler mes changements »** agit toujours sans alerte (la maquette en montre une).
+- **Liaison perdue** : plus de barre ; le délai du prochain essai est au survol de « Réessayer » ;
+  la ligne d'alerte des brouillons reste.
+- **Versions** : les numéros de version ne sont plus qu'au journal technique.
+- **Aide d'Ostal** (⌘?) ouvre `docs/utilisation.md` sur la branche `main` du dépôt GitHub, comme
+  Ostal Server ouvre `docs/modes.md`. Le dépôt est public (`gh repo view`) et la page est
+  publiée ; son nouveau texte n'y sera qu'après le push.
+- **Mots venus du serveur** : « appairage » est réécrit « ajout » dans les messages d'ajout ; le
+  nom par défaut « Nouvelle règle » et les autres textes de `protocol` et du serveur restent (par
+  exemple « automatisation « Nuit à 23 h » » dans le journal d'un changement de mode). Dans le code
+  de l'app, la recherche des mots du lexique ne trouve plus de texte affiché à corriger.
+- `docs/screenshots/` et les images du README montrent encore l'ancienne app.
+- **Levés depuis les lots 1 à 5** : « Aide d'Ostal », le code de vérification en groupes sur
+  l'écran de connexion, la sauvegarde sans « identité Matter », la liaison perdue refaite.
+
+## « Oublis à éviter » (`audit.md` § 9), cochés contre le code (fin du lot 6)
+
+Chemins relatifs à `crates/client/src/ui/`. « Dans le code » : vérifié par lecture, pas forcément
+essayé à l'écran.
+
+- [x] Copier l'adresse : Réglages › Serveur, « Copier » (`connections.rs::route_rows`).
+- [x] Changer de serveur, en gardant ou non la session : liaison perdue et Réglages › Serveur
+  (gardée, `mod.rs::change_server`) ; versions incompatibles (retirée,
+  `settings.rs`, `Request::LeaveIncompatible`) ; « Se déconnecter… » (`mod.rs::log_out`) ;
+  « Revenir à ce serveur » (`connect.rs::form`).
+- [x] Adresse à distance : champ de la saisie à la main (`connect.rs::form`) ; adresses
+  Tailscale dans Réglages › Serveur.
+- [x] Approbation et changement de certificat : `connect.rs::confirm` et `certificate_changed` ;
+  « Retirer son code de vérification… » sur l'écran de connexion.
+- [x] Versions incompatibles : `connect.rs::incompatible`.
+- [x] Export CSV : « Exporter en CSV… » (menu Appareil, clic droit ; `mod.rs::export_csv`).
+- [x] Effacer l'historique : « Supprimer l'historique… » (`mod.rs::run_device_command`).
+- [x] Oublier un appareil : « Supprimer d'Ostal… », pont compris (`confirm.rs::Forget`,
+  `ForgetBridge`).
+- [x] Nom et icône : feuille « Renommer » (`sheets.rs::rename_sheet`).
+- [x] Appareils d'un pont : fiche du pont (`fiche.rs`), Présentation › Ponts.
+- [x] Type Porte / Fenêtre et volet rattaché sur le plan : `plan/editor.rs` (« Type »),
+  `plan.rs::shutter_picker`.
+- [x] Champ des caméras (orientation, ouverture, portée, forme) : `plan/editor.rs`.
+- [x] Décors du plan : colonne « Décor » (`plan/editor.rs`).
+- [x] Étages : « + Étage », renommer et supprimer (menu Maison, clic droit ; `plan/editor.rs`).
+- [x] 7 déclencheurs (`rules.rs::TRIGGER_KINDS`), 5 conditions (menu « + Condition »), 6 actions
+  (menu « + Action »), jours (`rules.rs::DAYS`), délai (« Au plus une fois toutes les » et
+  « Attendre »).
+- [x] Test d'une règle : « Essayer » (`rules.rs`, `mod.rs::test_rule`).
+- [x] Brouillon refusé, conflit, coupure : `windows.rs::draft_banner` et `conflict_banner`,
+  ligne d'alerte (`mod.rs::sync_alerts`).
+- [x] Question à la fermeture : `mod.rs::run_close_question` (testée).
+- [x] Clips (lire, boucle, ouvrir dans QuickTime) : `events.rs::row` et `clip_menu`.
+- [x] Descriptions par IA : `events.rs::description`.
+- [x] Sauvegarde et reprise avec remplacement d'identité : `sheets.rs::data_sheets`,
+  `mod.rs::confirm_import` (testés).
+- [x] Couper une connexion : Réglages › Connexions, après alerte (`settings.rs`, `Request::Cut`).

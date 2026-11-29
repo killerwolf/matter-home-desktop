@@ -118,15 +118,16 @@ sont gardées qu'en mémoire, le temps de l'affichage.
 
 ## Changer de Mac
 
-1. Dans le client : menu **Fichier → Exporter mes données…**, puis choisissez où enregistrer le
+1. Dans l'app Mac : **Fichier → Enregistrer une sauvegarde…**, puis choisissez où enregistrer le
    fichier `.ostal` (le serveur le produit : appareils, plan, règles, historique). Il est
    créé en 0600.
 2. Transférez-le par AirDrop ou clé USB. Il contient les clés privées de votre maison : ne le
    partagez pas et supprimez-le après l'import.
-3. Pour importer sur un serveur : **Fichier → Importer des données…**, choisissez le fichier. Le
-   serveur le vérifie et le client affiche le résumé (« 12 appareils, 7 pièces, 4 règles,
-   sauvegarde du … ») ; après confirmation, le serveur redémarre pour appliquer l'import et le client
-   se reconnecte seul.
+3. Pour la reprendre sur un serveur : **Fichier → Reprendre une sauvegarde…**, choisissez le
+   fichier. Le serveur le vérifie et l'app affiche sa date et son contenu (« 12 appareils · 7
+   pièces · 4 automatismes ») ; après confirmation, le serveur redémarre pour l'appliquer et l'app
+   se reconnecte seule. Une sauvegarde d'une autre maison demande en plus de cocher « Remplacer ma
+   maison actuelle ».
 
 Pour reprendre les données de la **v0.2.1** (l'application de bureau d'avant le serveur), voir
 [migration.md](migration.md).
@@ -137,7 +138,7 @@ sans connexion au serveur.
 
 ## Sauvegarder et repartir de zéro
 
-- **Sauvegarde** : le menu d'export ci-dessus, ou copiez le dossier. Le fichier le plus précieux est
+- **Sauvegarde** : le menu ci-dessus, ou copiez le dossier. Le fichier le plus précieux est
   `controller.json` : sans lui, il faut réappairer tous les appareils.
 - **Repartir de zéro** : arrêtez le service, déplacez (ou supprimez) le dossier de données, puis
   lancez `ostal-server init` et recréez le compte (`create-account`). Le serveur ne crée

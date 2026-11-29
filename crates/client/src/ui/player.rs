@@ -321,7 +321,7 @@ fn notice(state: &StreamState, status: &CameraStatus) -> Option<Notice> {
         StreamState::CameraGone => say("Cette caméra n'existe plus sur le serveur.", false),
         StreamState::NoSuchStream => say("Cette caméra n'a pas cette vidéo.", false),
         StreamState::BadRequest => say("Le serveur a refusé cette vidéo.", false),
-        StreamState::SessionEnded => say("Votre session a expiré : reconnectez-vous.", false),
+        StreamState::SessionEnded => say("Votre accès a expiré : reconnectez-vous.", false),
         StreamState::NoConnection => say("Pas de connexion avec le serveur.", false),
         StreamState::DecoderUnavailable(why) => Some(Notice {
             text: format!("La vidéo ne peut pas être lue sur ce Mac ({why})."),
@@ -479,7 +479,7 @@ mod tests {
         assert!(h265.contains("H.265") && h265.contains("H.264"));
         assert!(text(StreamState::ServerTooOld, &online).contains("trop ancien"));
         assert!(text(StreamState::CameraGone, &online).contains("n'existe plus"));
-        assert!(text(StreamState::SessionEnded, &online).contains("session"));
+        assert!(text(StreamState::SessionEnded, &online).contains("accès"));
         assert!(text(StreamState::NoConnection, &online).contains("Pas de connexion"));
         assert!(text(StreamState::DecoderUnavailable("x".into()), &online).contains("ne peut pas"));
         // Seuls les chargements ont une roue.

@@ -234,7 +234,7 @@ impl StreamHandle {
                 if result.is_err() {
                     log::error!("erreur interne dans la lecture vidéo");
                     thread_live.set_conn(Conn::Interrupted {
-                        reason: "erreur interne du client".into(),
+                        reason: "erreur interne de l'app".into(),
                         retry_in_s: 0,
                     });
                 }
@@ -355,7 +355,7 @@ fn run(live: &Arc<Live>, camera_id: u64, kind: StreamKind) {
             session(live, &mut decoder, generation, &creds, camera_id, kind)
         }))
         .unwrap_or_else(|_| Ended::Retry {
-            reason: "erreur interne du client".into(),
+            reason: "erreur interne de l'app".into(),
             quick: false,
         });
         match ended {

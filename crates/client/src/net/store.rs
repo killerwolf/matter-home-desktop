@@ -90,7 +90,7 @@ impl Store {
         }
         let local = |what: &str, e: std::io::Error| {
             NetError::Local(format!(
-                "Impossible de reprendre la connexion de Matter Home ({what} : {}).",
+                "Impossible de reprendre la connexion de l'ancienne app « Matter Home » ({what} : {}).",
                 e.kind()
             ))
         };

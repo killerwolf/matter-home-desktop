@@ -2,136 +2,125 @@
 
 [← Retour au README](../README.md)
 
-## Se connecter au serveur
+L'app **Ostal** pour Mac. Le même guide s'ouvre par **Aide › Aide d'Ostal** (⌘?).
 
-Au premier lancement, l'application demande l'adresse du serveur (par exemple
-`192.168.1.20:8443` ou `mac-mini.local`), l'identifiant et le mot de passe du compte créé sur le
-serveur (`ostal-server create-account`).
+## Se connecter
 
-1. L'application lit le certificat du serveur et affiche son **empreinte SHA-256**. Comparez-la à
-   celle affichée par le serveur à son lancement (ou par `ostal-server fingerprint`), puis
-   cliquez **Approuver et se connecter**. Seul ce certificat sera accepté ensuite.
-2. Les fois suivantes, la connexion est automatique (jeton conservé, pas le mot de passe).
-   Si la session expire ou est révoquée, l'écran de connexion revient avec l'adresse remplie.
-3. Si l'empreinte change (serveur réinstallé, ou autre appareil qui se fait passer pour lui), la
-   connexion est **refusée** avec les deux empreintes affichées ; un geste explicite est nécessaire
-   pour approuver le nouveau certificat.
+L'app cherche Ostal Server sur le réseau de la maison : choisissez-le, puis saisissez
+l'identifiant et le mot de passe du compte créé sur le serveur. Sans réponse, ou pour une autre
+adresse, **Saisir une adresse à la main** (par exemple `192.168.1.20:8443` ou `mac-mini.local` ;
+sur le Mac serveur : **Connecter ▸ Un ordinateur…**) et, si vous voulez, une **adresse à
+distance** ([Accès à distance](acces-distant.md)).
 
-Sans serveur, la phrase d'état devient « Plus de connexion à la maison », l'adresse de la barre
-du haut passe en orange avec « injoignable », et une carte explique : « Liaison perdue : le
-serveur ne répond plus. » (le Mac serveur est peut-être en veille ou éteint), avec **Changer de
-serveur** et **Réessayer maintenant**. L'application se reconnecte seule (attente de 1 s jusqu'à
-30 s). Rien n'est affiché ni commandé tant que le serveur n'est pas joint.
+1. La première fois, l'app montre le **code de vérification** du serveur. Approuvez seulement
+   s'il est celui affiché sur le Mac serveur (**Approuver et se connecter**). Seul ce code sera
+   accepté ensuite. Un nom de domaine vérifié par une autorité publique n'a pas de code à
+   comparer.
+2. Les fois suivantes, la connexion est automatique : l'app garde l'adresse, le code et votre
+   accès, jamais le mot de passe. Si l'accès a expiré ou a été retiré, l'écran de connexion
+   revient avec l'adresse remplie.
+3. Si le code change (serveur réinstallé, ou autre appareil qui se fait passer pour lui), la
+   connexion est **refusée** et les deux codes sont affichés. Pour approuver le nouveau : cochez
+   la case, puis **Retirer l'ancien code**.
 
-## L'écran, de haut en bas
+**Plus de connexion à la maison** : vérifiez que le Mac serveur est allumé. L'app réessaie seule ;
+**Réessayer** force un essai, **Changer de serveur…** revient à l'écran de connexion en gardant
+votre accès à celui-ci (**Revenir à ce serveur**). Rien n'est affiché ni commandé tant que le
+serveur ne répond pas.
 
-La fenêtre fait 1280 × 800 (c'est aussi son minimum). De haut en bas : la barre du haut (logotype,
-pastille **Mode**, adresse du serveur, **+ Ajouter**), la phrase d'état (« La maison va bien. » ou
-« Une chose à regarder : … » avec **Voir l'appareil**), les onglets **Appareils**, **Plan**,
-**Températures**, **Caméras**, **Automatisations**, le contenu, puis le journal replié sur sa
-dernière ligne (un clic le déplie). Une erreur de commande reste affichée sous les onglets
-jusqu'au ✕ et propose **Réessayer** ; les notifications d'information disparaissent seules.
-**Fichier → Se déconnecter** révoque le jeton et efface les informations de connexion.
+## La fenêtre
 
-## Appairer un appareil
+600 × 520 par défaut (440 × 400 au minimum), taille et place gardées. Une barre unique :
+**Appareils · Plan · Caméras**, le **mode** de la maison à droite et, sur Caméras,
+**Événements**. Une ligne orange n'apparaît que s'il y a un point à regarder (**Voir**). Tout le
+reste est dans la barre de menus, et ce qu'on trouve au clic droit y est aussi.
 
-1. App **Maison** (iPhone, iPad ou Mac) → appui long sur l'appareil → **Réglages** (roue
-   dentée en bas).
-2. Faites défiler, puis touchez **Activer le mode jumelage** (« mode d'appairage » selon la
-   version d'iOS). Maison affiche un **code à 11 chiffres** (ex. `1234-567-8901`), valable
-   quelques minutes.
-3. Dans Ostal, collez le code dans « Appairer un appareil » puis cliquez
-   **Appairer**. Tirets et espaces sont acceptés ; un code QR `MT:…` fonctionne aussi.
+| | |
+|---|---|
+| ⌘1 à ⌘4 | Appareils, Plan, Caméras, Températures |
+| ⌘N · ⇧⌘N | Ajouter un appareil · Nouvel automatisme |
+| ⌘E · ⌥⌘A | Modifier le plan · Automatismes |
+| ⌘I · ⌥⌘E | Afficher la fiche · Événements |
+| ⌘0 · ⌘R | Ajuster le plan · Actualiser |
+| ⌘, · ⌘W | Réglages · Fermer la fenêtre |
 
-L'appareil reste dans Apple Maison : l'application devient un administrateur de plus, sur sa
-propre « fabric » Matter. Pas de Bluetooth : l'appareil est déjà sur le réseau.
+Sur un clavier français, ⌘1 à ⌘4 se tapent sans Maj.
 
-Chaque code ne sert qu'une fois, et un seul appairage peut être en cours à la fois.
+**Réglages** (⌘,) : **Serveur** (compte, version, code de vérification, comment ce Mac joint la
+maison, copier l'adresse, Changer de serveur…, Se déconnecter…), **Connexions** (les téléphones
+et ordinateurs où votre compte est ouvert, **Couper…**) et **Journal**.
 
-**Capteurs sur pile** : réveillez-les (appui sur leur bouton) juste avant d'activer le mode
-jumelage. Maison affiche le code tout de suite, mais le capteur n'ouvre sa fenêtre qu'à son
-réveil, puis la republie via le HomePod. L'application cherche pendant 40 s, puis tente
-directement les appareils qui se déclarent appairables. Voir aussi
+## Ajouter un appareil
+
+1. App **Maison** (iPhone, iPad ou Mac) → appui long sur l'appareil → **Réglages** (roue dentée
+   en bas).
+2. Faites défiler, puis touchez **Activer le mode jumelage**. Maison affiche un code à
+   11 chiffres (par exemple `1234-567-8901`), valable quelques minutes.
+3. Dans Ostal : **Fichier › Ajouter un appareil…** (⌘N), collez le code, **Ajouter**. Un code QR
+   `MT:…` convient aussi.
+
+L'appareil reste dans l'app Maison : Ostal devient un contrôleur de plus, sur sa propre
+« fabric » Matter. Pas de Bluetooth : l'appareil est déjà sur le réseau. Chaque code ne sert
+qu'une fois, un seul ajout à la fois.
+
+**Capteurs sur pile** : réveillez-les (appui sur leur bouton) juste avant. Voir
 [Dépannage](depannage.md).
 
-Les appareils **Matter over Wi-Fi** s'appairent de la même façon.
+## Ponts : volets derrière une TaHoma
 
-## Ponts : volets Somfy derrière une TaHoma
+Un **pont Matter** (Somfy TaHoma Switch, par exemple) expose plusieurs appareils : ajoutez-le
+comme les autres. **Chaque volet devient un appareil**, avec son nom, sa place sur le plan et ses
+automatismes. Le pont n'est pas dans la grille : **Présentation › Ponts**, ou « Par … » dans les
+informations techniques d'un volet. Seul le pont se supprime d'Ostal, avec tous ses appareils.
+Un moteur **RTS** ne connaît pas sa position : la fiche le dit.
 
-Un **pont Matter** (Somfy TaHoma Switch, par exemple) est un seul nœud qui expose plusieurs
-appareils. Appairez le pont comme n'importe quel appareil : si la TaHoma est dans Apple
-Maison via Matter, ses réglages proposent « Activer le mode jumelage » ; sinon, l'app TaHoma
-génère un code d'appairage Matter dans ses réglages.
+## Appareils
 
-Après la lecture de sa description, le pont apparaît comme « Passerelle » et **chaque volet
-devient un appareil à part entière** : sa propre fiche, son nom (celui donné dans l'app
-TaHoma, modifiable ici), sa place sur le plan, ses automatisations. La fiche du pont liste
-ses appareils ; la fiche d'un volet indique son pont. « Oublier » n'existe que sur le pont :
-il retire tous ses appareils.
+Les appareils sont rangés par pièce. Un clic sur une rangée bascule une lampe, ouvre, ferme ou
+arrête un volet, et ouvre la fiche d'un capteur ou d'une porte. **Une prise ne se commande que
+par son interrupteur.** Le clic droit (ou « ⋯ ») : Renommer…, Réessayer, Informations
+techniques…, Exporter en CSV…, Supprimer l'historique…, Supprimer d'Ostal… (l'appareil reste
+dans l'app Maison).
 
-Un moteur **io-homecontrol** remonte sa position ; un moteur **RTS** (radio à sens unique)
-ne la connaît pas : la fiche le signale, seules les commandes sont possibles.
+La **fiche** montre l'état, la commande, une courbe (15 min, 1 h, 24 h, 7 j) et les derniers
+changements. **Renommer…** change le nom (vide : celui de l'appareil) et l'icône, partout.
 
-## Fiche d'un appareil
+## Plan, températures, caméras
 
-Cliquez sur une tuile de la grille (une lumière ou un volet se commande d'un clic ; une prise,
-un capteur ou une porte ouvrent leur fiche ; le ⋯ de chaque tuile ouvre la fiche). La fiche, un panneau de 360 px à droite (la grille passe de 6 à 4 colonnes), montre son état (joignable,
-connexion, injoignable avec la prochaine tentative), le niveau de sa pile, puis une section
-par type de mesure :
+- **Plan** : mêmes gestes qu'aux appareils ; **Modifier le plan** (⌘E) ouvre sa fenêtre
+  ([Plan](plan.md)).
+- **Températures** (⌘4, ou un clic sur la température d'une pièce) : une courbe par thermomètre,
+  sur 1 h, 24 h ou 7 j. Un clic sur une puce masque sa courbe ; au survol, minimum et maximum.
+- **Caméras** : la mosaïque ; un clic ouvre une caméra en grand (« ‹ Caméras » ou Échap pour
+  revenir). **Qualité haute** : au clic droit ou dans Présentation.
+- **Événements** (⌥⌘E) : à la place de la mosaïque, ou à droite sur une grande fenêtre. Un clic
+  sur une capture lit le clip ; au clic droit, **Ouvrir dans QuickTime** et **Lire en boucle**.
 
-- **Thermomètre** : grande valeur, humidité, mode de réception (souscription ou interrogation
-  périodique), choix de la période (15 min, 1 h, 24 h, 7 jours), min / max / moyenne,
-  graphique, **Exporter en CSV** (fichier produit par le serveur, enregistré à l'endroit que vous
-  choisissez, colonnes `timestamp_unix`, `datetime_local`, `temperature_c`, `humidity_pct`).
-- **Détecteur d'ouverture** : « Ouvert » ou « Fermé », depuis quand, nombre d'ouvertures sur
-  la fenêtre, derniers changements.
-- **Prise** : puissance instantanée, état allumée / éteinte, compteur d'énergie de la prise,
-  énergie estimée sur la fenêtre, graphique en escalier.
-- **Volet** : ouverture (« Fermé », « Ouvert à 35 % », « Ouvert ») et mouvement en cours,
-  boutons **▲ Ouvrir**, **■ Stop**, **▼ Fermer**, curseur « Ouverture » puis **Aller à cette
-  position** (0 % = fermé, 100 % = tout ouvert), nombre d'ouvertures et graphique de
-  l'ouverture sur la fenêtre. Le résultat d'une commande s'affiche dans le journal.
+## Automatismes
 
-Boutons de la fiche :
+**Maison › Automatismes** (⌥⌘A) : voir [Automatisations](automatisations.md).
 
-| Bouton | Effet |
-|---|---|
-| ✏ Personnaliser le nom et l'icône | voir ci-dessous |
-| Effacer l'historique | supprime les mesures enregistrées de cet appareil (avec confirmation) |
-| Reconnecter | retente la connexion tout de suite |
-| Oublier | retire l'appareil de l'application ; il reste dans Apple Maison |
+## Sauvegarde
 
-« Oublier » ne retire pas l'application de l'appareil. Pour cela : Maison → appareil →
-Réglages, section des services / applications connectés (libellé variable selon iOS).
-
-## Nom et icône
-
-« ✏ Personnaliser le nom et l'icône », sur la fiche ou dans le plan en mode modification :
-
-- **Nom** : « Porte d'entrée », « Fenêtre de la cuisine »… Laissé vide, l'application
-  reprend le nom annoncé par l'appareil, rappelé sous le titre de la fiche.
-- **Icône** : porte, fenêtre, volet, lumière, prise, thermomètre, bouton, ou « Automatique »
-  (déduite de ce que mesure l'appareil). Pour une prise qui alimente une lampe, choisissez
-  « Lumière » : le plan affiche une lumière.
-
-Le nom et l'icône s'appliquent partout (liste, fiche, plan, automatisations).
+**Fichier › Enregistrer une sauvegarde…** et **Reprendre une sauvegarde…** : voir
+[Données](donnees.md). Le fichier contient les clés de la maison, les mots de passe des caméras
+et les heures d'ouverture des portes : ne le partagez pas.
 
 ## Options de lancement
 
 | Commande | Effet |
 |---|---|
-| `ostal` | lance l'application et se connecte au serveur |
-| `ostal --plan` | ouvre directement le plan de la maison |
-| `ostal --rules` | ouvre directement les automatisations |
-| `ostal --device X` | ouvre la fiche du premier appareil dont le nom contient X |
-| `ostal --import F`, `--import-preview`, `--error-preview` | essais et captures : ouvre la lecture d'une sauvegarde sans sélecteur, la confirmation d'import fictive, ou un bandeau d'erreur réel (commande refusée par le serveur) |
+| `ostal` | lance l'app et se connecte au serveur |
+| `ostal --plan`, `--edit-plan` | ouvre le plan ; avec la fenêtre « Modifier le plan » |
+| `ostal --rules` | ouvre la fenêtre « Automatismes » |
+| `ostal --temperatures [--period 1h\|24h\|1w]` | ouvre les températures |
+| `ostal --cameras`, `--camera X` | ouvre la mosaïque, ou la caméra dont le nom contient X |
+| `ostal --device X`, `--add` | ouvre la fiche d'un appareil, ou la feuille d'ajout |
+| `ostal --import F`, `--import-preview`, `--error-preview` | essais et captures |
 | `RUST_LOG=debug ostal` | journaux détaillés |
 
-Les appareils simulés et le diagnostic mDNS sont des options du serveur :
-`ostal-server --demo` (compte `demo`, mot de passe affiché une fois, adresse
-`127.0.0.1:8443`) et `ostal-server --discover`.
-
-Avec l'application installée depuis le DMG, le programme se trouve dans le paquet :
+Les appareils simulés et le diagnostic mDNS sont des options du serveur : `ostal-server --demo`
+et `ostal-server --discover`. Avec l'app installée depuis le DMG :
 
 ```bash
 "/Applications/Ostal.app/Contents/MacOS/ostal" --plan

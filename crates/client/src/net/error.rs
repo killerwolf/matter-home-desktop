@@ -49,15 +49,14 @@ impl NetError {
         match self {
             NetError::BadAddress(why) => format!("Adresse du serveur invalide : {why}."),
             NetError::CertificateChanged { .. } => {
-                "Le certificat du serveur n'est pas celui que vous aviez approuvé.".into()
+                "Le code de vérification du serveur n'est pas celui que vous aviez approuvé.".into()
             }
-            NetError::PublicCertificateRejected(_) => "Le certificat HTTPS de cette adresse \
-                n'est pas reconnu : il doit être délivré par une autorité publique, pour ce nom \
-                exact, et être encore valable. Vérifiez le nom saisi et que le relais \
-                (« tailscale serve », reverse proxy…) fonctionne, ou utilisez l'adresse directe du \
-                serveur (IP ou nom .local, port 8443)."
+            NetError::PublicCertificateRejected(_) => "Cette adresse HTTPS n'est pas vérifiée : \
+                son nom doit être validé par une autorité publique et rester valable. Vérifiez le \
+                nom saisi et le relais, ou utilisez l'adresse directe du serveur (IP ou nom \
+                .local, port 8443)."
                 .into(),
-            NetError::Unreachable(why) => format!("Serveur injoignable : {why}"),
+            NetError::Unreachable(why) => format!("Le serveur ne répond pas : {why}"),
             NetError::Timeout => "Le serveur n'a pas répondu à temps.".into(),
             NetError::Api {
                 status,
@@ -82,6 +81,13 @@ impl std::fmt::Display for NetError {
 
 impl std::error::Error for NetError {}
 
+/// Les phrases d'avancement et d'échec d'un ajout viennent du serveur, qui dit « appairage » :
+/// l'app dit « ajout ».
+pub fn reword(text: &str) -> String {
+    text.replace("Appairage", "Ajout")
+        .replace("appairage", "ajout")
+}
+
 /// Phrase française d'un code d'erreur du protocole. La correspondance est exhaustive : un
 /// nouveau code oblige à écrire sa phrase.
 pub fn api_message(
@@ -95,16 +101,14 @@ pub fn api_message(
         None => base.to_string(),
     };
     match code {
-        ErrorCode::Unauthorized => "Votre session n'est plus valable : reconnectez-vous.".into(),
+        ErrorCode::Unauthorized => "Votre accès n'est plus valable : reconnectez-vous.".into(),
         ErrorCode::InvalidCredentials => "Identifiant ou mot de passe incorrect.".into(),
         ErrorCode::TooManyAttempts => match retry_after_s {
             Some(s) => format!("Trop de tentatives de connexion. Réessayez dans {s} s."),
             None => "Trop de tentatives de connexion. Patientez un instant.".into(),
         },
         ErrorCode::VersionIncompatible => {
-            "Ce client et le serveur ne parlent pas la même version du protocole : mettez à jour \
-             l'application ou le serveur."
-                .into()
+            "L'app et le serveur n'ont pas la même version : mettez à jour l'un des deux.".into()
         }
         ErrorCode::BadRequest => with_detail("Le serveur a refusé la demande"),
         ErrorCode::PlanWithoutFloor => {
@@ -122,20 +126,18 @@ pub fn api_message(
             "Le serveur n'a pas reçu la demande à temps. Réessayez.".into()
         }
         ErrorCode::ImportPending => {
-            "Un import est déjà en attente : le serveur va redémarrer pour l'appliquer.".into()
+            "Une reprise est déjà en attente : le serveur va redémarrer.".into()
         }
         ErrorCode::PairingBusy => "Un ajout est déjà en cours.".into(),
         ErrorCode::Busy => "Une préparation est déjà en cours : réessayez dans un instant.".into(),
-        ErrorCode::PairingFailed => with_detail("L'ajout a échoué"),
+        ErrorCode::PairingFailed => reword(&with_detail("L'ajout a échoué")),
         ErrorCode::InvalidImport => {
             with_detail("Ce fichier n'est pas une sauvegarde Ostal valable")
         }
         ErrorCode::IdentityMismatch => {
-            "Cette sauvegarde porte une autre identité Matter que le serveur : l'importer ferait \
-             oublier les appareils appairés. Rien n'a été modifié."
-                .into()
+            "Cette sauvegarde vient d'une autre maison : rien n'a été modifié.".into()
         }
-        ErrorCode::NoData => "Rien à exporter pour l'instant : aucun appareil n'est ajouté.".into(),
+        ErrorCode::NoData => "Rien à sauvegarder : aucun appareil n'est ajouté.".into(),
         ErrorCode::DeviceUnreachable => with_detail("L'appareil ne répond plus"),
         ErrorCode::Unavailable => with_detail(
             "Le serveur ne peut pas traiter la demande pour l'instant (arrêt en cours ?)",
@@ -184,6 +186,14 @@ mod tests {
         assert_eq!(
             api_message(ErrorCode::PairingFailed, Some("code invalide."), None, 502),
             "L'ajout a échoué (code invalide)"
+        );
+    }
+
+    #[test]
+    fn the_server_words_about_adding_a_device_are_reworded() {
+        assert_eq!(
+            reword("Échec de l'appairage : réessayez avec un nouveau code d'appairage."),
+            "Échec de l'ajout : réessayez avec un nouveau code d'ajout."
         );
     }
 

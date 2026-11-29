@@ -34,6 +34,16 @@ pub enum Confirmation {
     DeleteAutomation {
         name: String,
     },
+    /// « Changer de serveur » en gardant l'accès (liaison perdue, Réglages).
+    ChangeServerKeeping,
+    /// « Changer de serveur » en le retirant (versions incompatibles).
+    ChangeServerForgetting,
+    /// Retirer le code de vérification approuvé.
+    ForgetCode,
+    /// Quitter alors que des modifications seraient perdues ; `lost` dit lesquelles.
+    CloseUnsaved {
+        lost: String,
+    },
 }
 
 /// Ce que l'alerte affiche.
@@ -43,10 +53,20 @@ pub struct Dialog {
     pub body: String,
     /// Le verbe du bouton qui agit.
     pub action: &'static str,
+    /// Le bouton par défaut, qui ne fait rien.
+    pub cancel: &'static str,
 }
 
 impl Confirmation {
     pub fn dialog(&self) -> Dialog {
+        if let Confirmation::CloseUnsaved { lost } = self {
+            return Dialog {
+                title: "Modifications non enregistrées".into(),
+                body: format!("Ces modifications seraient perdues : {lost}."),
+                action: "Quitter sans enregistrer",
+                cancel: "Rester",
+            };
+        }
         let (title, body, action) = match self {
             Confirmation::Logout => (
                 "Se déconnecter ?".to_string(),
@@ -73,6 +93,7 @@ impl Confirmation {
                     title: format!("Supprimer le pont « {name} » d'Ostal ?"),
                     body: leaving_with(devices),
                     action: "Supprimer",
+                    cancel: CANCEL,
                 }
             }
             Confirmation::DeleteFloor { name } => (
@@ -85,11 +106,28 @@ impl Confirmation {
                 "Cet automatisme ne s'exécutera plus.",
                 "Supprimer",
             ),
+            Confirmation::ChangeServerKeeping => (
+                "Changer de serveur ?".to_string(),
+                "Votre accès à ce serveur est gardé : vous pourrez y revenir.",
+                "Changer",
+            ),
+            Confirmation::ChangeServerForgetting => (
+                "Changer de serveur ?".to_string(),
+                "Votre accès à ce serveur est retiré : il faudra le mot de passe pour y revenir.",
+                "Changer",
+            ),
+            Confirmation::ForgetCode => (
+                "Retirer le code de vérification de ce serveur ?".to_string(),
+                "Votre accès est retiré aussi : il faudra approuver le code et se reconnecter.",
+                "Retirer",
+            ),
+            Confirmation::CloseUnsaved { .. } => unreachable!("traité plus haut"),
         };
         Dialog {
             title,
             body: body.to_string(),
             action,
+            cancel: CANCEL,
         }
     }
 }
@@ -119,7 +157,7 @@ pub fn ask_native(dialog: &Dialog) -> bool {
         .set_title(&dialog.title)
         .set_description(&dialog.body)
         .set_buttons(MessageButtons::OkCancelCustom(
-            CANCEL.into(),
+            dialog.cancel.into(),
             dialog.action.into(),
         ))
         .show();
@@ -162,6 +200,23 @@ mod tests {
             .dialog()
             .body,
             "Il reste dans l'app Maison."
+        );
+    }
+
+    #[test]
+    fn changing_server_says_what_happens_to_the_access() {
+        let keeping = Confirmation::ChangeServerKeeping.dialog();
+        let forgetting = Confirmation::ChangeServerForgetting.dialog();
+        assert_eq!(keeping.title, forgetting.title);
+        assert!(keeping.body.contains("gardé"));
+        assert!(forgetting.body.contains("retiré"));
+        let close = Confirmation::CloseUnsaved {
+            lost: "le plan".into(),
+        }
+        .dialog();
+        assert_eq!(
+            (close.cancel, close.action),
+            ("Rester", "Quitter sans enregistrer")
         );
     }
 

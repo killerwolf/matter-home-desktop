@@ -15,8 +15,8 @@ couleur ou une taille ailleurs.
 3. **Rangé par pièce**, avec le même découpage sur tous les écrans (règle unique :
    `HomePlan::room_of`, la première pose d'un appareil qui tombe dans une pièce).
 4. **Signaler seulement l'anormal.** On n'écrit pas « En ligne » : seulement « pile faible » ou
-   « injoignable » (le même mot sur la liste, le plan et le détail). Un appareil injoignable montre
-   « — » à la place de sa dernière mesure.
+   « ne répond plus » (les mêmes mots sur la liste, le plan et la fiche). Un appareil qui ne répond
+   plus montre « — » à la place de sa dernière mesure.
 5. **Une seule navigation.** Dans l'app de bureau, les segments « Appareils · Plan · Caméras »
    de la barre ; Températures et Automatismes s'ouvrent par les menus (les températures aussi par
    une température de pièce) et se quittent par « ‹ vue d'origine ». L'ajout, rare, est dans le
@@ -110,12 +110,19 @@ composants.
   130 px s'il y en a une, les quatre derniers changements d'une porte, les appareils d'un pont.
   Aucun geste rare à l'écran. Un appareil qui ne répond plus a un bandeau avec « Réessayer ».
 - **Feuilles** (`ui/sheets.rs`) : « Ajouter un appareil », « Renommer » (nom et icône),
-  « Informations techniques » ; 380 px au plus, [Annuler] [Action] en bas à droite, Entrée et
-  Échap. Les gestes qui détruisent sont des alertes natives (`ui/confirm.rs`).
+  « Informations techniques » et la sauvegarde ; 380 px au plus, [Annuler] [Action] en bas à
+  droite, Entrée et Échap. Quand l'action détruit (reprendre une sauvegarde), elle est en rouge,
+  « Annuler » est plein et Entrée annule. Les gestes qui détruisent ou ferment sans enregistrer
+  sont des alertes natives (`ui/confirm.rs`).
 - **Pastille d'état anormal** : un point de `size.dot` et un mot en `caption`, couleur `warn`
-  (pile faible) ou `error` (injoignable). Jamais de pastille verte « en ligne ».
-- **Vignette** (`thumbnail`) : une image 16/9 de rayon `radius.md`, le nom dessous, la pièce en
-  légende (`caption`, `text_secondary`). Seul l'« injoignable » est signalé.
+  (pile faible) ou `error` (ne répond plus). Jamais de pastille verte « en ligne ».
+- **Tuile de caméra** (`ui/cameras.rs`) : l'image 16/9 de rayon `radius.md`, le nom posé dessus
+  sur un fond sombre. Une caméra qui ne répond plus est cernée de `warn` (celui du thème sombre,
+  le fond vidéo étant sombre) et dit depuis quand. En grand, la vidéo seule : le nom et le retour
+  sont dans la barre. (`thumbnail` du thème n'est plus employé par l'app de bureau.)
+- **Connexion, certificat, liaison perdue** : sans barre ni carte, une colonne au milieu
+  (`ui/connect.rs::centered_page`) de 320 px (380 pour les codes de vérification, 400 pour la
+  liaison perdue) ; le code de vérification est en groupes de quatre, huit par ligne.
 - **Bouton principal** (`primary_button`) : fond `accent`, texte `on_accent`, rayon `radius.md`. Un
   seul par écran.
 - **Barre de l'app de bureau** (`ui/shell.rs`) : 44 px sur `surface`, fondue dans la barre de titre
@@ -141,7 +148,7 @@ Composants de la refonte (fonctions ajoutées au thème, sans changer l'existant
   `error_banner` (bandeau d'erreur : `surface`, trait `line`, **bordure gauche de 4 px en `error`**).
 - **Mot d'état** (`state_word(ui, StateWord, texte)`) : une icône de 14 px et le mot, la couleur ne
   portant jamais seule l'information. `Ok` (coche, `ok`), `Lit` (point `lueur`, texte `lueur_text`),
-  `Neutral` (anneau, `text_secondary`), `Watch` (cercle barré, `warn` : « injoignable »), `Error` (croix,
+  `Neutral` (anneau, `text_secondary`), `Watch` (cercle barré, `warn`), `Error` (croix,
   `error`). `status_pill` reste tel quel.
 - **Pastille de mode** (`mode_pill(ui, libellé, présent)`) : Présent en `lueur` (texte `on_lueur`) ; les
   autres modes en `accent_soft`, bordure `accent`, texte `accent_text`.

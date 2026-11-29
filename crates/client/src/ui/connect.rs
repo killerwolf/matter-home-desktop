@@ -1,5 +1,6 @@
-//! Écran de connexion : adresse du serveur, identifiant, mot de passe ; confirmation de
-//! l'empreinte du certificat à la première connexion ; refus clair si le certificat a changé.
+//! Écran de connexion : le serveur trouvé (ou son adresse), identifiant, mot de passe ; le code
+//! de vérification à approuver à la première connexion ; refus clair s'il a changé. Ce qui ouvre
+//! une alerte est rendu à l'application ([`Request`]).
 //!
 //! Le mot de passe n'est gardé en mémoire que le temps de la saisie, puis effacé dès qu'il est
 //! envoyé ; il n'est jamais écrit sur disque ni dans le journal.
@@ -7,6 +8,7 @@
 use eframe::egui::{self, RichText};
 use protocol::wire::ErrorCode;
 
+use super::settings::{verification_code, Request};
 use super::theme;
 use ostal_client::net::discovery::{Finder, Found};
 use ostal_client::net::tls::normalize_fingerprint;
@@ -23,6 +25,10 @@ enum Stage {
     },
     LoggingIn,
 }
+
+/// Largeur du formulaire, et des écrans de code de vérification (maquettes App-Connexion*).
+const FORM_W: f32 = 320.0;
+const WIDE_W: f32 = 380.0;
 
 pub struct ConnectScreen {
     url: String,
@@ -47,8 +53,8 @@ pub struct ConnectScreen {
     message_field: Field,
     /// Case à cocher avant de réinitialiser l'empreinte épinglée.
     confirm_reset: bool,
-    /// La note de sécurité est dépliée (« Détails »).
-    show_security: bool,
+    /// « Chercher sur le réseau » : chercher même si un serveur est déjà approuvé.
+    search: bool,
     /// La recherche d'Ostal Server sur le réseau de la maison (Bonjour), lancée à la première
     /// ouverture, quand aucun serveur n'est encore connu.
     finder: Option<Finder>,
@@ -113,18 +119,16 @@ fn public_chain_note(text: &str) -> Option<String> {
         return None;
     }
     Some(format!(
-        "Vérifiée par un certificat public, sans empreinte : l'app se connectera à {} et refusera \
-         tout autre nom. Vérifiez qu'il s'agit bien de votre serveur.",
+        "Nom vérifié par une autorité publique : l'app se connectera à {} et refusera tout autre \
+         nom.",
         names.join(", ")
     ))
 }
 
-/// Texte de l'écran d'approbation quand le certificat est public et valable pour le nom.
+/// Texte de l'écran d'approbation quand le nom est vérifié par une autorité publique.
 fn public_confirm_text() -> &'static str {
-    "Le certificat de ce nom a été vérifié : il est délivré par une autorité publique pour \
-     exactement ce nom, et encore valable. Il n'y a aucune empreinte à comparer. Approuvez \
-     seulement si ce nom est bien celui de votre serveur : l'app refusera ensuite tout autre \
-     nom ou tout certificat qui ne serait pas valable pour lui."
+    "Ce nom est vérifié par une autorité publique, sans code à comparer. Approuvez seulement si \
+     c'est bien celui de votre serveur."
 }
 
 /// Le champ concerné par une erreur, d'après sa nature (jamais d'après son texte).
@@ -160,7 +164,7 @@ impl ConnectScreen {
             message: None,
             message_field: Field::General,
             confirm_reset: false,
-            show_security: false,
+            search: false,
             finder: None,
             manual: false,
             found_choice: 0,
@@ -192,6 +196,8 @@ impl ConnectScreen {
         self.message = reason.map(|r| (false, r));
         self.message_field = Field::General;
         self.confirm_reset = false;
+        self.search = false;
+        self.finder = None;
         self.resume = std::mem::take(&mut self.resume_armed) && self.pinned_url.is_some();
     }
 
@@ -208,24 +214,28 @@ impl ConnectScreen {
         self.message.as_ref().map(|(_, t)| t.as_str())
     }
 
+    /// Le message général : accès expiré, modifications abandonnées…
     fn show_message(&self, ui: &mut egui::Ui) {
-        if let Some((ok, text)) = &self.message {
-            ui.colored_label(
-                if *ok {
-                    theme::palette(ui).ok
-                } else {
-                    theme::palette(ui).error
-                },
-                text,
-            );
-            ui.add_space(8.0);
-        }
+        let Some((ok, text)) = &self.message else {
+            return;
+        };
+        let p = *theme::palette(ui);
+        egui::Frame::new()
+            .fill(if *ok { p.banner_info } else { p.banner_warn })
+            .corner_radius(egui::CornerRadius::same(theme::tokens().radius.md))
+            .inner_margin(egui::Margin::symmetric(10, 8))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.add(egui::Label::new(RichText::new(text).color(p.text)).wrap());
+            });
+        ui.add_space(8.0);
     }
 
     /// Connexion réussie : plus rien à garder.
     pub fn connected(&mut self) {
         self.finder = None;
         self.manual = false;
+        self.search = false;
         self.password.clear();
         self.expected.clear();
         self.stage = Stage::Form;
@@ -262,82 +272,44 @@ impl ConnectScreen {
             .is_some_and(|pinned| ServerAddr::parse(&self.url).is_ok_and(|a| a.url() == pinned))
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui, link: &Link, backend: &Backend) {
+    pub fn show(&mut self, ui: &mut egui::Ui, link: &Link, backend: &Backend) -> Option<Request> {
         let p = *theme::palette(ui);
+        let mut request = None;
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(p.bg))
             .show(ui, |ui| {
-                // Petite fenêtre : la carte se resserre et la page défile.
-                let room = ui.available_size();
-                let page = egui::ScrollArea::vertical().auto_shrink(false);
-                page.show(ui, |ui| {
-                    ui.vertical_centered(|ui| {
-                        ui.add_space((room.y * 0.15 - 40.0).clamp(8.0, 122.0));
-                        // La carte : 420 px pour le formulaire, 480 px pour les écrans de
-                        // certificat et de versions (maquettes Bureau-*.dc.html).
-                        let wide = matches!(
-                            link,
-                            Link::CertificateChanged { .. } | Link::Incompatible { .. }
-                        ) || matches!(self.stage, Stage::Confirm { .. });
-                        let width: f32 = if wide { 480.0 } else { 420.0 };
-                        let width = width.min(room.x - 28.0);
-                        let pad = if wide { (24, 22) } else { (28, 24) };
-                        ui.allocate_ui_with_layout(
-                            egui::vec2(width, 0.0),
-                            egui::Layout::top_down(egui::Align::Min),
-                            |ui| {
-                                theme::card_frame(ui)
-                                    .inner_margin(egui::Margin::symmetric(pad.0, pad.1))
-                                    .show(ui, |ui| {
-                                        ui.set_width(width - 2.0 * pad.0 as f32);
-                                        ui.spacing_mut().item_spacing.y = 6.0;
-                                        // Les champs sur fond blanc gardent un trait fin visible.
-                                        let line = egui::Stroke::new(1.0, p.line);
-                                        let w = &mut ui.visuals_mut().widgets;
-                                        w.inactive.bg_stroke = line;
-                                        w.hovered.bg_stroke = line;
-                                        match link {
-                                            Link::CertificateChanged {
-                                                url,
-                                                expected,
-                                                found,
-                                            } => {
-                                                self.show_message(ui);
-                                                self.certificate_changed(
-                                                    ui, backend, url, expected, found,
-                                                );
-                                            }
-                                            Link::Incompatible { message } => {
-                                                self.show_message(ui);
-                                                Self::incompatible(ui, backend, message);
-                                            }
-                                            _ => self.form(ui, backend),
-                                        }
-                                    });
-                            },
-                        );
-                    })
+                // Les écrans de code de vérification sont un peu plus larges que le formulaire.
+                let wide = matches!(link, Link::CertificateChanged { .. })
+                    || matches!(self.stage, Stage::Confirm { .. });
+                let width = if wide { WIDE_W } else { FORM_W };
+                centered_page(ui, width, |ui| {
+                    // Les champs gardent un contour lisible (3:1).
+                    let line = egui::Stroke::new(1.0, p.control_line);
+                    let w = &mut ui.visuals_mut().widgets;
+                    w.inactive.bg_stroke = line;
+                    w.hovered.bg_stroke = line;
+                    ui.spacing_mut().item_spacing.y = 6.0;
+                    match link {
+                        Link::CertificateChanged {
+                            url,
+                            expected,
+                            found,
+                        } => {
+                            self.show_message(ui);
+                            self.certificate_changed(ui, backend, url, expected, found);
+                        }
+                        Link::Incompatible { message } => {
+                            self.show_message(ui);
+                            request = Self::incompatible(ui, backend, message);
+                        }
+                        _ => request = self.form(ui, backend),
+                    }
                 });
             });
+        request
     }
 
-    /// Le logo, « Maison » et la ligne d'accroche, centrés au-dessus du formulaire.
-    fn header(ui: &mut egui::Ui) {
-        ui.vertical_centered(|ui| {
-            theme::logo(ui, 32.0);
-            ui.label(
-                RichText::new("Maison")
-                    .size(theme::tokens().font.size.heading)
-                    .strong(),
-            );
-            ui.label(
-                RichText::new("Connexion à votre serveur Ostal")
-                    .color(theme::palette(ui).text_secondary),
-            );
-        });
-    }
-
-    fn form(&mut self, ui: &mut egui::Ui, backend: &Backend) {
+    fn form(&mut self, ui: &mut egui::Ui, backend: &Backend) -> Option<Request> {
         if !self.remote_loaded {
             self.remote_loaded = true;
             self.remote = backend.alt_urls().join(" ");
@@ -347,28 +319,19 @@ impl ConnectScreen {
         // Un message qui ne vise aucun champ reste en tête ; les autres sont sous leur champ.
         let message = self.message.clone();
         let at = message.as_ref().map(|_| self.message_field);
-        if let Some((ok, text)) = message.as_ref().filter(|_| at == Some(Field::General)) {
-            ui.colored_label(
-                if *ok {
-                    theme::palette(ui).ok
-                } else {
-                    theme::palette(ui).error
-                },
-                text,
-            );
-            ui.add_space(8.0);
+        if at == Some(Field::General) {
+            self.show_message(ui);
         }
         if let Stage::Confirm { url, fingerprint } = &self.stage {
             let (url, fingerprint) = (url.clone(), fingerprint.clone());
             self.confirm(ui, backend, &url, &fingerprint);
-            return;
+            return None;
         }
-        Self::header(ui);
+        let p = *theme::palette(ui);
         let busy = matches!(self.stage, Stage::Probing | Stage::LoggingIn);
-        let p = theme::palette(ui);
-        // Aucun serveur connu : on le cherche sur le réseau de la maison (Bonjour). Un serveur
-        // déjà approuvé (adresse gardée) n'a rien à chercher.
-        let discover = self.pinned_url.is_none() && !self.manual;
+        // Aucun serveur connu (ou « Chercher sur le réseau ») : on le cherche sur le réseau de la
+        // maison (Bonjour). Un serveur déjà approuvé n'a rien à chercher.
+        let discover = !self.manual && (self.search || self.pinned_url.is_none());
         if discover && self.finder.is_none() {
             let ctx = ui.ctx().clone();
             self.finder = Some(Finder::start(std::sync::Arc::new(move || {
@@ -385,266 +348,219 @@ impl ConnectScreen {
             self.found_choice = self.found_choice.min(found.len() - 1);
             self.url = found[self.found_choice].url();
         }
-        // Une erreur sous son champ : l'icône, le texte en gras (kit §12), role=alert.
-        let error = |ui: &mut egui::Ui, which: Field| {
-            if let Some((false, text)) = message.as_ref().filter(|_| at == Some(which)) {
-                ui.horizontal_wrapped(|ui| {
-                    let (icon, _) =
-                        ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
-                    let c = icon.center();
-                    let stroke = egui::Stroke::new(1.5, p.error);
-                    ui.painter().circle_stroke(c, 5.5, stroke);
-                    ui.painter().line_segment(
-                        [c + egui::vec2(-2.5, -2.5), c + egui::vec2(2.5, 2.5)],
-                        stroke,
-                    );
-                    ui.painter().line_segment(
-                        [c + egui::vec2(2.5, -2.5), c + egui::vec2(-2.5, 2.5)],
-                        stroke,
-                    );
-                    ui.label(RichText::new(text).size(12.0).strong().color(p.error));
+        let error_of = |which: Field| {
+            message
+                .as_ref()
+                .filter(|(ok, _)| !ok && at == Some(which))
+                .map(|(_, text)| text.as_str())
+        };
+
+        if found.is_empty() && searching {
+            ui.vertical_centered(|ui| {
+                title(ui);
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    ui.add_space((ui.available_width() - 190.0).max(0.0) / 2.0);
+                    ui.spinner();
+                    ui.label("Recherche de la maison…");
                 });
-            }
-        };
-        let label = |ui: &mut egui::Ui, text: &str| {
-            ui.label(RichText::new(text).size(12.0).strong().color(p.text));
-        };
-        // Le champ en erreur garde sa valeur, avec une bordure de 1,5 px en `error`.
-        let invalid = |ui: &mut egui::Ui, which: Field| {
-            if message.as_ref().is_some_and(|(ok, _)| !ok) && at == Some(which) {
-                let w = &mut ui.visuals_mut().widgets;
-                for s in [&mut w.inactive, &mut w.hovered, &mut w.active] {
-                    s.bg_stroke = egui::Stroke::new(1.5, p.error);
+                ui.add_space(6.0);
+                if text_link(ui, "Saisir une adresse à la main", !busy) {
+                    self.type_address();
                 }
-            }
-        };
-        let full = ui.available_width();
+            });
+            return None;
+        }
 
         if found.is_empty() {
-            if searching {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(
-                        RichText::new("Recherche d'Ostal Server sur le réseau de la maison…")
-                            .size(12.0)
-                            .color(p.text_secondary),
-                    );
-                });
-                ui.add_space(4.0);
-            }
+            ui.vertical_centered(title);
+            ui.add_space(10.0);
+            let server = error_of(Field::Server);
             label(ui, "Adresse du serveur");
-            ui.scope(|ui| {
-                invalid(ui, Field::Server);
-                ui.add_enabled(
-                    !busy,
-                    egui::TextEdit::singleline(&mut self.url)
-                        .hint_text("192.168.1.20:8443, mac-mini.local ou https://maison.exemple.fr")
-                        .desired_width(full),
-                );
-            });
-            error(ui, Field::Server);
-            ui.label(
-                RichText::new(
-                    "Elle s'affiche sur le Mac serveur : menu › Connecter un Mac ou un iPhone… Un nom \
-                     de domaine (https://nom) est vérifié par son certificat public, sans empreinte.",
-                )
-                .size(12.0)
-                .color(p.text_secondary),
+            field(
+                ui,
+                &mut self.url,
+                "192.168.1.20:8443 ou mac-mini.local",
+                !busy,
+                server,
             );
-            ui.add_space(theme::tokens().space.sm);
-
-            label(ui, "Adresse à distance (facultatif)");
-            ui.scope(|ui| {
-                invalid(ui, Field::Remote);
-                ui.add_enabled(
-                    !busy,
-                    egui::TextEdit::singleline(&mut self.remote)
-                        .hint_text(
-                            "https://maison.exemple.fr, mac-mini.exemple.ts.net ou 100.x.y.z",
-                        )
-                        .desired_width(full),
-                );
-            });
-            error(ui, Field::Remote);
             ui.label(
-                RichText::new(
-                    "Le même serveur, joint par Tailscale quand vous n'êtes pas chez vous. \
-                     L'app essaie l'adresse ci-dessus, puis celle-ci. Plusieurs : séparez par un espace.",
-                )
-                .size(12.0)
-                .color(p.text_secondary),
+                RichText::new("Sur le Mac serveur : Connecter ▸ Un ordinateur…")
+                    .size(12.0)
+                    .color(p.text_secondary),
+            );
+            ui.add_space(4.0);
+            label(ui, "Adresse à distance (facultatif)");
+            let remote = error_of(Field::Remote);
+            field(
+                ui,
+                &mut self.remote,
+                "maison.exemple.fr ou 100.x.y.z",
+                !busy,
+                remote,
+            )
+            .on_hover_text(
+                "Le même serveur, joint par Tailscale hors de la maison. Plusieurs : \
+                     séparez par un espace.",
             );
             if let Some(note) = public_chain_note(&self.remote) {
                 ui.label(RichText::new(note).small().color(p.text_secondary));
             }
-            ui.add_space(theme::tokens().space.md);
+            ui.add_space(4.0);
         } else {
-            self.found_card(ui, &found, busy);
+            ui.vertical_centered(|ui| {
+                theme::logo(ui, 32.0);
+                title(ui);
+            });
+            ui.add_space(10.0);
+            // Les erreurs d'adresse n'ont pas de champ ici : elles se lisent sous le serveur.
+            let server = error_of(Field::Server).or_else(|| error_of(Field::Remote));
+            self.found_cards(ui, &found, busy, server.is_some());
+            if let Some(text) = server {
+                error_line(ui, text);
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                if text_link(ui, "Saisir une adresse à la main", !busy) {
+                    self.type_address();
+                }
+            });
         }
 
         label(ui, "Identifiant");
-        ui.add_enabled(
-            !busy,
-            egui::TextEdit::singleline(&mut self.username).desired_width(full),
-        );
-        ui.add_space(theme::tokens().space.sm);
-
+        field(ui, &mut self.username, "", !busy, None);
+        ui.add_space(4.0);
         label(ui, "Mot de passe");
         let password = ui
             .scope(|ui| {
-                invalid(ui, Field::Password);
+                let wrong = error_of(Field::Password).is_some();
+                mark_invalid(ui, wrong);
                 ui.add_enabled(
                     !busy,
                     egui::TextEdit::singleline(&mut self.password)
                         .password(true)
-                        .desired_width(full),
+                        .margin(FIELD_MARGIN)
+                        .desired_width(f32::INFINITY),
                 )
             })
             .inner;
-        error(ui, Field::Password);
-        ui.add_space(theme::tokens().space.md);
+        if let Some(text) = error_of(Field::Password) {
+            error_line(ui, text);
+        }
+        ui.add_space(8.0);
 
         let enter = password.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         let ready = !self.url.trim().is_empty()
             && !self.username.trim().is_empty()
             && !self.password.is_empty();
-        let go = theme::primary_button_wide(ui, "Se connecter", !busy && ready, full).clicked()
-            || (enter && !busy && ready);
+        let full = ui.available_width();
+        let button = theme::primary_button_wide(ui, "Se connecter", !busy && ready, full);
         if busy {
-            ui.vertical_centered(|ui| ui.spinner());
+            let rect = egui::Rect::from_center_size(
+                egui::pos2(button.rect.left() + 18.0, button.rect.center().y),
+                egui::vec2(14.0, 14.0),
+            );
+            egui::Spinner::new()
+                .color(p.text_secondary)
+                .paint_at(ui, rect);
         }
-        if go {
+        if button.clicked() || (enter && !busy && ready) {
             self.submit(backend);
         }
-        if self.resume && !busy && theme::secondary_button(ui, "Revenir à ce serveur").clicked() {
-            self.resume = false;
-            backend.reconnect();
+        if self.resume && !busy {
+            let back = egui::Button::new("Revenir à ce serveur").min_size(egui::vec2(full, 28.0));
+            if ui.add(back).clicked() {
+                self.resume = false;
+                backend.reconnect();
+            }
         }
-        ui.add_space(theme::tokens().space.md);
         if self.pinned_url.is_some() && !self.url_is_pinned() {
-            ui.small("Autre adresse : son certificat devra être approuvé.");
-        } else if self.pinned_url.is_some() {
-            ui.small("Le certificat de ce serveur est déjà approuvé.");
-            ui.add_space(6.0);
-            // Pas pendant la connexion : l'oubli arrêterait la session qui est en train de s'ouvrir.
-            if ui
-                .add_enabled(
-                    self.reset_allowed(),
-                    egui::Button::new("Ce serveur a été réinstallé : oublier son certificat")
-                        .small(),
-                )
-                .clicked()
-            {
-                backend.reset_pinned_certificate(self.pinned_url.clone());
-            }
+            ui.small("Autre adresse : son code de vérification sera à approuver.");
         }
-        // Note de sécurité : une phrase, « Détails ▸ » replié.
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
-            ui.label(
-                RichText::new("La connexion est chiffrée ; le mot de passe n'est jamais conservé.")
-                    .size(12.0)
-                    .color(p.text_secondary),
-            );
-            let text = if self.show_security {
-                "Détails ▾"
-            } else {
-                "Détails ▸"
-            };
-            if ui
-                .add(
-                    egui::Button::new(RichText::new(text).size(12.0).color(p.accent_text))
-                        .frame(false),
-                )
-                .clicked()
-            {
-                self.show_security = !self.show_security;
-            }
-        });
-        if self.show_security {
-            ui.label(
-                RichText::new(
-                    "Seuls l'adresse, l'empreinte du certificat et un jeton de session sont \
-                     gardés sur ce Mac. Le mot de passe n'est lu que le temps de la connexion, \
-                     puis effacé de la mémoire ; il n'est jamais écrit sur le disque ni dans le \
-                     journal.",
-                )
-                .small()
-                .color(p.text_secondary),
-            );
+        let mut request = None;
+        if found.is_empty() {
+            ui.horizontal(|ui| {
+                if text_link(ui, "Chercher sur le réseau", !busy) {
+                    self.manual = false;
+                    self.search = true;
+                    self.finder = None;
+                }
+                let pinned = self.pinned_url.clone().filter(|_| self.url_is_pinned());
+                if let Some(url) = pinned {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        // Pas pendant la connexion : cela arrêterait la session qui s'ouvre.
+                        if text_link(
+                            ui,
+                            "Retirer son code de vérification…",
+                            self.reset_allowed(),
+                        ) {
+                            request = Some(Request::ForgetCode(url));
+                        }
+                    });
+                }
+            });
         }
+        request
     }
 
-    /// « Ostal Server trouvé » (maquette Bureau-Serveur-Trouve) : le serveur annoncé sur le réseau,
-    /// choisi d'un clic s'il y en a plusieurs, et « Saisir une adresse à la main » en secours. Pas
+    /// « Saisir une adresse à la main ».
+    fn type_address(&mut self) {
+        self.manual = true;
+        self.search = false;
+        self.finder = None;
+    }
+
+    /// Les serveurs annoncés sur le réseau : le nom du Mac, coché quand il est choisi. Pas
     /// d'adresse affichée : le nom suffit.
-    fn found_card(&mut self, ui: &mut egui::Ui, found: &[Found], busy: bool) {
+    fn found_cards(&mut self, ui: &mut egui::Ui, found: &[Found], busy: bool, failed: bool) {
         let p = *theme::palette(ui);
-        ui.label(
-            RichText::new("Ostal Server trouvé")
-                .size(theme::tokens().font.size.heading)
-                .strong(),
-        );
-        ui.label(
-            RichText::new("Ce Mac pilote la maison. Ostal l'a trouvé tout seul.")
-                .color(p.text_secondary),
-        );
-        ui.add_space(6.0);
         for (i, f) in found.iter().enumerate() {
             let selected = i == self.found_choice;
-            let frame = egui::Frame::new()
-                .fill(if selected { p.accent_soft } else { p.surface })
-                .stroke(egui::Stroke::new(
-                    if selected { 1.5 } else { 1.0 },
-                    if selected { p.accent } else { p.line },
-                ))
-                .corner_radius(8)
-                .inner_margin(egui::Margin::same(10));
-            let response = frame
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        ui.vertical(|ui| {
-                            ui.label(RichText::new(&f.name).strong());
-                            ui.label(
-                                RichText::new("Trouvé sur ce réseau")
-                                    .small()
-                                    .color(p.text_secondary),
-                            );
-                        });
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            theme::state_word(ui, theme::StateWord::Ok, "joignable");
-                        });
-                    });
-                })
-                .response
-                .interact(egui::Sense::click());
+            let (rect, response) = ui
+                .allocate_exact_size(egui::vec2(ui.available_width(), 42.0), egui::Sense::click());
+            response.widget_info(|| {
+                egui::WidgetInfo::selected(egui::Role::RadioButton, !busy, selected, &f.name)
+            });
+            let stroke = match (selected, failed) {
+                (true, true) => egui::Stroke::new(1.5, p.error),
+                (true, false) => egui::Stroke::new(1.5, p.accent_text),
+                (false, _) => egui::Stroke::new(1.0, p.line),
+            };
+            let fill = if selected { p.accent_soft } else { p.surface };
+            ui.painter()
+                .rect(rect, 8.0, fill, stroke, egui::StrokeKind::Inside);
+            // Un écran de Mac.
+            let ink = egui::Stroke::new(1.4, p.text);
+            let c = egui::pos2(rect.left() + 22.0, rect.center().y);
+            ui.painter().rect_stroke(
+                egui::Rect::from_center_size(c - egui::vec2(0.0, 2.0), egui::vec2(16.0, 11.0)),
+                2.0,
+                ink,
+                egui::StrokeKind::Middle,
+            );
+            ui.painter()
+                .line_segment([c + egui::vec2(-4.0, 8.0), c + egui::vec2(4.0, 8.0)], ink);
+            ui.painter().text(
+                egui::pos2(rect.left() + 42.0, rect.center().y),
+                egui::Align2::LEFT_CENTER,
+                &f.name,
+                egui::FontId::proportional(theme::tokens().font.size.body),
+                p.text,
+            );
+            if selected {
+                let at = egui::pos2(rect.right() - 20.0, rect.center().y);
+                ui.painter().add(egui::Shape::line(
+                    vec![
+                        at + egui::vec2(-5.0, 0.0),
+                        at + egui::vec2(-1.5, 3.5),
+                        at + egui::vec2(5.0, -4.0),
+                    ],
+                    egui::Stroke::new(1.6, p.accent_text),
+                ));
+            }
             if response.clicked() && !busy {
                 self.found_choice = i;
             }
         }
-        ui.horizontal(|ui| {
-            ui.colored_label(p.ok, "✓ Serveur trouvé");
-            if ui
-                .add_enabled(
-                    !busy,
-                    egui::Button::new(
-                        RichText::new("Saisir une adresse à la main").color(p.accent_text),
-                    )
-                    .frame(false),
-                )
-                .clicked()
-            {
-                self.manual = true;
-                self.finder = None;
-            }
-        });
-        ui.label(
-            RichText::new("Puis connectez-vous avec votre compte.")
-                .size(12.0)
-                .color(p.text_secondary),
-        );
-        ui.add_space(theme::tokens().space.sm);
     }
 
     fn submit(&mut self, backend: &Backend) {
@@ -680,79 +596,93 @@ impl ConnectScreen {
             self.password.clear();
             self.stage = Stage::LoggingIn;
         } else {
-            // Première connexion à cette adresse : on lit d'abord l'empreinte, sans rien envoyer.
+            // Première connexion à cette adresse : on lit d'abord son code, sans rien envoyer.
             backend.probe(&url);
             self.stage = Stage::Probing;
         }
     }
 
     fn confirm(&mut self, ui: &mut egui::Ui, backend: &Backend, url: &str, fingerprint: &str) {
-        let h = theme::tokens().font.size.heading;
-        let public = ServerAddr::parse(url).is_ok_and(|a| a.is_public_chain());
-        ui.label(RichText::new("Approuver ce serveur ?").size(h).strong());
-        ui.label(
-            RichText::new(format!(
-                "Première connexion à {}",
-                url.trim_start_matches("https://")
-            ))
-            .color(theme::palette(ui).text_secondary),
-        );
+        let p = *theme::palette(ui);
+        let address = ServerAddr::parse(url).ok();
+        let public = address.as_ref().is_some_and(ServerAddr::is_public_chain);
+        heading(ui, "Approuver ce serveur ?", p.text);
+        ui.add_space(4.0);
         if public {
-            // Certificat public valide pour ce nom : rien à comparer, mais le nom est bien visible.
-            if let Some(host) = ServerAddr::parse(url).ok().map(|a| a.host) {
-                ui.label(RichText::new(host).strong().size(h));
+            // Nom vérifié par une autorité publique : rien à comparer, mais le nom bien visible.
+            if let Some(a) = &address {
+                ui.label(
+                    RichText::new(&a.host)
+                        .strong()
+                        .size(theme::tokens().font.size.heading),
+                );
             }
             ui.label(public_confirm_text());
         } else {
-            ui.label(
-                "Le serveur présente un certificat qu'il a fabriqué lui-même. Comparez son \
-                 empreinte avec celle affichée au lancement du serveur (ou par la commande \
-                 « ostal-server fingerprint »). Si elles sont identiques, approuvez : seul ce \
-                 certificat sera accepté ensuite.",
+            ui.label("Approuvez seulement si ce code est celui affiché sur le Mac serveur.");
+            ui.add_space(4.0);
+            label(
+                ui,
+                &format!(
+                    "Code de vérification de {}",
+                    url.trim_start_matches("https://")
+                ),
             );
-            ui.add_space(8.0);
-            ui.label(RichText::new("Empreinte SHA-256 reçue :").strong());
-            ui.add(
-                egui::Label::new(RichText::new(fingerprint).monospace())
-                    .wrap_mode(egui::TextWrapMode::Wrap),
-            );
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                ui.label("Empreinte attendue (facultatif) :");
-                ui.add(egui::TextEdit::singleline(&mut self.expected).desired_width(240.0));
+            code_box(ui, fingerprint, p.line);
+            ui.add_space(4.0);
+            label(ui, "Code attendu (facultatif)");
+        }
+        let typed: String = self.expected.split_whitespace().collect();
+        let given = !public && !typed.is_empty();
+        let same = normalize_fingerprint(&typed).as_deref() == Some(fingerprint);
+        let mismatch = given && !same;
+        if !public {
+            ui.scope(|ui| {
+                if given {
+                    let color = if same { p.ok } else { p.error };
+                    let w = &mut ui.visuals_mut().widgets;
+                    for s in [&mut w.inactive, &mut w.hovered] {
+                        s.bg_stroke = egui::Stroke::new(1.5, color);
+                    }
+                }
+                ui.add(
+                    egui::TextEdit::multiline(&mut self.expected)
+                        .font(egui::TextStyle::Monospace)
+                        .desired_rows(2)
+                        .margin(FIELD_MARGIN)
+                        .desired_width(f32::INFINITY),
+                );
             });
         }
-        let mismatch = !public
-            && !self.expected.trim().is_empty()
-            && normalize_fingerprint(&self.expected).as_deref() != Some(fingerprint);
         if mismatch {
-            ui.colored_label(
-                theme::palette(ui).error,
-                "Cette empreinte est différente de celle que vous avez saisie : n'approuvez pas.",
-            );
-        } else if !public && !self.expected.trim().is_empty() {
-            ui.colored_label(theme::palette(ui).ok, "Identique à l'empreinte saisie.");
+            ui.colored_label(p.error, "Différent du code saisi : n'approuvez pas.");
+        } else if given {
+            ui.colored_label(p.ok, "Identique au code saisi.");
         }
-        ui.add_space(10.0);
-        ui.horizontal(|ui| {
-            if theme::secondary_button(ui, "Annuler").clicked() {
-                self.password.clear();
-                self.expected.clear();
-                self.stage = Stage::Form;
-            }
-            if ui
-                .add_enabled_ui(!mismatch, |ui| {
-                    theme::primary_button(ui, "Approuver et se connecter")
-                })
-                .inner
-                .clicked()
-            {
-                backend.login(url, fingerprint, self.username.trim(), &self.password);
-                self.password.clear();
-                self.expected.clear();
-                self.stage = Stage::LoggingIn;
-            }
-        });
+        ui.add_space(8.0);
+        ui.allocate_ui_with_layout(
+            egui::vec2(ui.available_width(), 28.0),
+            egui::Layout::right_to_left(egui::Align::Center),
+            |ui| {
+                if ui
+                    .add_enabled_ui(!mismatch, |ui| {
+                        theme::primary_button(ui, "Approuver et se connecter")
+                    })
+                    .inner
+                    .clicked()
+                {
+                    backend.login(url, fingerprint, self.username.trim(), &self.password);
+                    self.password.clear();
+                    self.expected.clear();
+                    self.stage = Stage::LoggingIn;
+                }
+                if theme::secondary_button(ui, "Annuler").clicked() {
+                    self.password.clear();
+                    self.expected.clear();
+                    self.stage = Stage::Form;
+                }
+            },
+        );
     }
 
     fn certificate_changed(
@@ -763,64 +693,219 @@ impl ConnectScreen {
         expected: &str,
         found: &str,
     ) {
-        ui.colored_label(
-            theme::palette(ui).error,
-            RichText::new("Le certificat du serveur a changé")
-                .size(theme::tokens().font.size.heading)
-                .strong(),
-        );
-        ui.label(format!(
-            "Le serveur {url} ne présente plus le certificat que vous aviez approuvé. Rien n'a \
-             été envoyé et la connexion est refusée."
-        ));
+        let p = *theme::palette(ui);
+        heading(ui, "Le code de vérification a changé", p.error);
+        ui.add_space(4.0);
         ui.label(
-            "Cela arrive si le serveur a été réinstallé ou si son dossier de données a été \
-             remplacé. Cela peut aussi signaler un autre appareil qui se fait passer pour lui.",
-        );
-        ui.add_space(8.0);
-        ui.label(RichText::new("Empreinte approuvée :").strong());
-        ui.label(RichText::new(expected).monospace());
-        ui.label(RichText::new("Empreinte présentée :").strong());
-        ui.label(RichText::new(found).monospace());
-        ui.add_space(10.0);
+            "Rien n'a été envoyé. Le serveur a pu être réinstallé, ou un autre appareil se fait \
+             passer pour lui.",
+        )
+        .on_hover_text(url);
+        ui.add_space(4.0);
+        label(ui, "Code approuvé");
+        code_box(ui, expected, p.line);
+        label(ui, "Code présenté");
+        code_box(ui, found, p.error);
+        ui.add_space(4.0);
         ui.checkbox(
             &mut self.confirm_reset,
-            "Je sais pourquoi le certificat a changé et je veux approuver le nouveau",
+            "Je sais pourquoi et je veux approuver le nouveau",
         );
-        ui.horizontal(|ui| {
-            if ui
-                .add_enabled(
-                    self.confirm_reset,
-                    egui::Button::new("Oublier l'ancien certificat…"),
-                )
-                .clicked()
-            {
-                self.confirm_reset = false;
-                backend.reset_pinned_certificate(Some(url.to_string()));
-            }
-            if theme::primary_button(ui, "Réessayer").clicked() {
-                backend.reconnect();
-            }
-        });
+        ui.add_space(4.0);
+        ui.allocate_ui_with_layout(
+            egui::vec2(ui.available_width(), 28.0),
+            egui::Layout::right_to_left(egui::Align::Center),
+            |ui| {
+                if theme::primary_button(ui, "Réessayer").clicked() {
+                    backend.reconnect();
+                }
+                let remove = ui
+                    .add_enabled_ui(self.confirm_reset, |ui| {
+                        theme::destructive_button(ui, "Retirer l'ancien code")
+                    })
+                    .inner;
+                if remove.clicked() {
+                    self.confirm_reset = false;
+                    backend.reset_pinned_certificate(Some(url.to_string()));
+                }
+            },
+        );
     }
 
-    fn incompatible(ui: &mut egui::Ui, backend: &Backend, message: &str) {
-        ui.colored_label(
-            theme::palette(ui).error,
-            RichText::new("Versions incompatibles")
-                .size(theme::tokens().font.size.heading)
-                .strong(),
-        );
-        ui.label(RichText::new(message).color(theme::palette(ui).text_secondary));
-        ui.horizontal(|ui| {
-            if theme::secondary_button(ui, "Changer de serveur").clicked() {
-                backend.logout();
+    fn incompatible(ui: &mut egui::Ui, backend: &Backend, message: &str) -> Option<Request> {
+        let p = *theme::palette(ui);
+        let mut request = None;
+        ui.vertical_centered(|ui| {
+            heading(ui, "Versions incompatibles", p.text);
+            ui.add_space(4.0);
+            ui.label(message);
+        });
+        ui.add_space(8.0);
+        centered_row(ui, "versions-buttons", |ui| {
+            if theme::secondary_button(ui, "Changer de serveur…").clicked() {
+                request = Some(Request::LeaveIncompatible);
             }
             if theme::primary_button(ui, "Réessayer").clicked() {
                 backend.reconnect();
             }
         });
+        request
     }
+}
+
+const FIELD_MARGIN: egui::Margin = egui::Margin {
+    left: 8,
+    right: 8,
+    top: 5,
+    bottom: 5,
+};
+
+fn title(ui: &mut egui::Ui) {
+    ui.label(
+        RichText::new("Ostal")
+            .size(theme::tokens().font.size.heading)
+            .strong(),
+    );
+}
+
+fn heading(ui: &mut egui::Ui, text: &str, color: egui::Color32) {
+    ui.label(
+        RichText::new(text)
+            .size(theme::tokens().font.size.title)
+            .strong()
+            .color(color),
+    );
+}
+
+fn label(ui: &mut egui::Ui, text: &str) {
+    let color = theme::palette(ui).text_secondary;
+    ui.label(RichText::new(text).size(12.0).color(color));
+}
+
+/// Le champ en erreur garde sa valeur, avec une bordure de 1,5 px en `error`.
+fn mark_invalid(ui: &mut egui::Ui, wrong: bool) {
+    if !wrong {
+        return;
+    }
+    let error = theme::palette(ui).error;
+    let w = &mut ui.visuals_mut().widgets;
+    for s in [&mut w.inactive, &mut w.hovered, &mut w.active] {
+        s.bg_stroke = egui::Stroke::new(1.5, error);
+    }
+}
+
+/// Un champ sur toute la largeur, avec son erreur dessous.
+fn field(
+    ui: &mut egui::Ui,
+    value: &mut String,
+    hint: &str,
+    enabled: bool,
+    error: Option<&str>,
+) -> egui::Response {
+    let response = ui
+        .scope(|ui| {
+            mark_invalid(ui, error.is_some());
+            ui.add_enabled(
+                enabled,
+                egui::TextEdit::singleline(value)
+                    .hint_text(hint)
+                    .margin(FIELD_MARGIN)
+                    .desired_width(f32::INFINITY),
+            )
+        })
+        .inner;
+    if let Some(text) = error {
+        error_line(ui, text);
+    }
+    response
+}
+
+fn error_line(ui: &mut egui::Ui, text: &str) {
+    let color = theme::palette(ui).error;
+    ui.add(egui::Label::new(RichText::new(text).size(12.0).color(color)).wrap());
+}
+
+fn text_link(ui: &mut egui::Ui, text: &str, enabled: bool) -> bool {
+    let color = theme::palette(ui).accent_text;
+    let button = egui::Button::new(RichText::new(text).size(12.0).color(color)).frame(false);
+    ui.add_enabled(enabled, button)
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
+}
+
+/// Les groupes de quatre du code, huit par ligne, pour le comparer à l'œil.
+fn code_lines(fingerprint: &str) -> String {
+    let code = verification_code(&format!("#{fingerprint}")).unwrap_or_default();
+    code.split(' ')
+        .collect::<Vec<_>>()
+        .chunks(8)
+        .map(|line| line.join(" "))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn code_box(ui: &mut egui::Ui, fingerprint: &str, line: egui::Color32) {
+    let p = *theme::palette(ui);
+    egui::Frame::new()
+        .fill(p.surface)
+        .stroke(egui::Stroke::new(1.0, line))
+        .corner_radius(egui::CornerRadius::same(theme::tokens().radius.md))
+        .inner_margin(egui::Margin::symmetric(10, 8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.add(egui::Label::new(
+                RichText::new(code_lines(fingerprint)).monospace(),
+            ));
+        });
+}
+
+/// Une colonne de `width` au plus, au milieu de la fenêtre ; plus haute que la fenêtre, elle
+/// défile.
+pub(super) fn centered_page(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui)) {
+    let room = ui.available_size();
+    egui::ScrollArea::vertical()
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            // La hauteur du dessin précédent sert à centrer celui-ci.
+            let id = ui.scope_id().with("centered-height");
+            let known: f32 = ui.data(|d| d.get_temp(id)).unwrap_or(0.0);
+            ui.add_space(((room.y - known) / 2.0).max(8.0));
+            let width = width.min(room.x - 28.0);
+            let height = ui
+                .vertical_centered(|ui| {
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(width, 0.0),
+                        egui::Layout::top_down(egui::Align::Min),
+                        |ui| {
+                            ui.set_width(width);
+                            add(ui);
+                        },
+                    )
+                    .response
+                    .rect
+                    .height()
+                })
+                .inner;
+            if (height - known).abs() > 0.5 {
+                ui.data_mut(|d| d.insert_temp(id, height));
+                ui.ctx().request_repaint();
+            }
+            ui.add_space(8.0);
+        });
+}
+
+/// Des boutons côte à côte, au milieu.
+pub(super) fn centered_row(ui: &mut egui::Ui, salt: &str, add: impl FnOnce(&mut egui::Ui)) {
+    let id = ui.scope_id().with(salt);
+    let known: f32 = ui.data(|d| d.get_temp(id)).unwrap_or(0.0);
+    ui.horizontal(|ui| {
+        ui.add_space(((ui.available_width() - known) / 2.0).max(0.0));
+        let width = ui.horizontal(add).response.rect.width();
+        if (width - known).abs() > 0.5 {
+            ui.data_mut(|d| d.insert_temp(id, width));
+            ui.ctx().request_repaint();
+        }
+    });
 }
 
 #[cfg(test)]
@@ -845,7 +930,11 @@ mod tests {
             assert_eq!(public_chain_note(none), None, "{none:?}");
         }
         // L'écran d'approbation d'un nom public ne demande aucune empreinte.
-        assert!(public_confirm_text().contains("aucune empreinte"));
+        assert!(public_confirm_text().contains("sans code à comparer"));
+        // Le code se compare en groupes de quatre, huit par ligne.
+        let code = code_lines(&["AB"; 32].join(":"));
+        assert_eq!(code.lines().count(), 2);
+        assert!(code.starts_with("ABAB ABAB ABAB"), "{code}");
     }
 
     #[test]

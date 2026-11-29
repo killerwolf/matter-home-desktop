@@ -231,11 +231,15 @@ impl MatterApp {
         }
     }
 
-    /// Le cadre complet, au-dessus du contenu : menus (hors macOS), barre, ligne d'alerte ; puis
-    /// le message d'erreur, par-dessus.
+    /// Le cadre complet, au-dessus du contenu : menus (hors macOS), barre (liaison perdue : la
+    /// seule bande de titre), ligne d'alerte ; puis le message d'erreur, par-dessus.
     pub(super) fn chrome(&mut self, ui: &mut egui::Ui) {
         self.window_menu(ui);
-        self.bar(ui);
+        if self.connected() {
+            self.bar(ui);
+        } else {
+            title_strip(ui);
+        }
         self.alert_bar(ui);
         self.error_overlay(&ui.ctx().clone());
     }
@@ -245,7 +249,6 @@ impl MatterApp {
     fn bar(&mut self, ui: &mut egui::Ui) {
         let p = *theme::palette(ui);
         let ctx = ui.ctx().clone();
-        let connected = self.connected();
         // La fiche à la place de la page : « ‹ vue d'origine », son nom et « ⋯ ».
         let sheet = self.fiche_in_bar(&ctx);
         // De même la caméra en grand et, sur une fenêtre étroite, les événements.
@@ -289,7 +292,7 @@ impl MatterApp {
                         chosen_command = Some((command, *id));
                     }
                 }
-                if connected && self.view == View::Cameras && camera.is_none() {
+                if self.view == View::Cameras && camera.is_none() {
                     // Sans la place du mot (petite fenêtre) : un signe, le mot au survol.
                     let free = right.available_width() - (left - rect.left() - SIDE);
                     let word = text_width(&right, "Événements", 13.0) + 22.0;
@@ -301,7 +304,7 @@ impl MatterApp {
                 }
                 let busy =
                     matches!(self.pairing, Pairing::InProgress(_)) || self.model.pairing_busy;
-                if connected && busy && !self.add_open {
+                if busy && !self.add_open {
                     right.spinner().on_hover_text("Ajout en cours…");
                 }
                 let right_edge = right.min_rect().left();
@@ -314,26 +317,22 @@ impl MatterApp {
                         egui::pos2(x, rect.center().y - (SEGMENT_H + 4.0) / 2.0),
                         Vec2::new(segments_w, SEGMENT_H + 4.0),
                     );
-                    chosen_view = segments(ui, area, &widths, self.view, connected);
+                    chosen_view = segments(ui, area, &widths, self.view);
                 } else {
                     let mut back = ui.new_child(
                         egui::UiBuilder::new()
                             .max_rect(Rect::from_min_max(egui::pos2(left, rect.top()), rect.max))
                             .layout(Layout::left_to_right(Align::Center)),
                     );
-                    let color = if connected {
-                        p.accent_text
-                    } else {
-                        p.text_faint
-                    };
                     let origin = match (&sheet, &camera) {
                         (Some(_), _) => self.view,
                         (None, Some((origin, _))) => *origin,
                         (None, None) => self.back,
                     };
                     let label = format!("‹ {}", origin.title());
-                    let button = egui::Button::new(RichText::new(label).color(color)).frame(false);
-                    if back.add_enabled(connected, button).clicked() {
+                    let button =
+                        egui::Button::new(RichText::new(label).color(p.accent_text)).frame(false);
+                    if back.add(button).clicked() {
                         if sheet.is_some() {
                             close_sheet = true;
                         } else if camera.is_some() {
@@ -430,21 +429,10 @@ impl MatterApp {
     }
 
     /// La pastille du mode : un clic ouvre les quatre choix avec leur effet, puis qui est à la
-    /// maison. Grisée quand la liaison est perdue ; absente d'un serveur sans modes.
+    /// maison. Absente d'un serveur sans modes.
     fn mode_button(&mut self, ui: &mut egui::Ui, chosen_mode: &mut Option<HomeMode>) {
-        let p = *theme::palette(ui);
         let label = format!("{} ▾", self.model.mode.label());
-        if self.connected() && !self.model.has_mode {
-            return;
-        }
-        if !self.connected() {
-            ui.add_enabled(
-                false,
-                egui::Button::new(RichText::new(label).strong().color(p.text_faint))
-                    .fill(p.surface_alt)
-                    .corner_radius(CornerRadius::same(255)),
-            )
-            .on_disabled_hover_text("Mode de la maison : indisponible sans connexion");
+        if !self.model.has_mode {
             return;
         }
         let pill = theme::mode_pill(ui, &label, self.model.mode == HomeMode::Present)
@@ -616,8 +604,7 @@ impl MatterApp {
         }
     }
 
-    /// La carte du milieu quand la liaison est perdue ou en cours d'ouverture : 480 px au plus,
-    /// centrée.
+    /// Liaison perdue (ou en cours d'ouverture) : un titre, une phrase, deux boutons, au milieu.
     pub(super) fn lost_panel(&mut self, ui: &mut egui::Ui) {
         let p = *theme::palette(ui);
         let connecting = !matches!(self.link, Link::Reconnecting { .. });
@@ -633,87 +620,46 @@ impl MatterApp {
             .unwrap_or_default();
         let never_reached = !self.ever_connected;
         let (mut change, mut again) = (false, false);
-        egui::CentralPanel::default().show(ui, |ui| {
-            let width = (ui.available_width() - 12.0).min(480.0);
-            egui::ScrollArea::vertical()
-                .auto_shrink(false)
-                .show(ui, |ui| {
-                    ui.add_space(theme::tokens().space.xl);
+        let frame = egui::Frame::new().fill(p.bg);
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+            connect::centered_page(ui, 400.0, |ui| {
+                ui.spacing_mut().item_spacing.y = 10.0;
+                if connecting {
                     ui.vertical_centered(|ui| {
-                        ui.allocate_ui_with_layout(
-                            Vec2::new(width, 0.0),
-                            Layout::top_down(Align::Min),
-                            |ui| {
-                                theme::card_frame(ui)
-                                    .inner_margin(Margin::symmetric(24, 22))
-                                    .show(ui, |ui| {
-                                        ui.set_width(width - 50.0);
-                                        ui.spacing_mut().item_spacing.y = 10.0;
-                                        if connecting {
-                                            ui.horizontal(|ui| {
-                                                ui.spinner();
-                                                ui.label(
-                                                    RichText::new("Connexion au serveur…")
-                                                        .size(theme::tokens().font.size.heading)
-                                                        .strong(),
-                                                );
-                                            });
-                                            if !address.is_empty() {
-                                                ui.label(
-                                                    RichText::new(format!(
-                                                        "Ostal essaie de joindre {address}."
-                                                    ))
-                                                    .color(p.text_secondary),
-                                                );
-                                            }
-                                            return;
-                                        }
-                                        ui.label(
-                                            RichText::new("Plus de connexion à la maison")
-                                                .size(theme::tokens().font.size.heading)
-                                                .strong(),
-                                        );
-                                        ui.label(lost_reason_text(never_reached, &address));
-                                        ui.label(
-                                            RichText::new(
-                                                "Le Mac serveur est peut-être en veille ou \
-                                                 éteint : vérifiez qu'il est allumé et qu'Ostal \
-                                                 Server est ouvert.",
-                                            )
-                                            .color(p.text_secondary),
-                                        );
-                                        if let Some(s) = retry_in {
-                                            ui.label(
-                                                RichText::new(format!(
-                                                    "Nouvel essai automatique dans {s} s au plus."
-                                                ))
-                                                .color(p.text_secondary),
-                                            );
-                                        }
-                                        ui.horizontal_wrapped(|ui| {
-                                            change =
-                                                theme::secondary_button(ui, "Changer de serveur")
-                                                    .clicked();
-                                            again =
-                                                theme::primary_button(ui, "Réessayer maintenant")
-                                                    .clicked();
-                                        });
-                                        ui.label(
-                                            RichText::new(
-                                                "Aucune donnée n'est affichée ni modifiable tant \
-                                                 que le serveur n'est pas joint.",
-                                            )
-                                            .size(theme::tokens().font.size.body - 1.0)
-                                            .color(p.text_secondary),
-                                        );
-                                    });
-                            },
-                        );
+                        ui.spinner();
+                        let title = ui.label(RichText::new("Connexion au serveur…").strong());
+                        if !address.is_empty() {
+                            title.on_hover_text(&address);
+                        }
                     });
+                    return;
+                }
+                ui.vertical_centered(|ui| {
+                    let (icon, _) = ui.allocate_exact_size(Vec2::splat(32.0), Sense::hover());
+                    paint_no_network(ui.painter(), icon, p.warn);
+                    ui.label(
+                        RichText::new("Plus de connexion à la maison")
+                            .size(theme::tokens().font.size.title)
+                            .strong(),
+                    );
+                    ui.label(
+                        RichText::new(lost_reason_text(never_reached, &address))
+                            .color(p.text_secondary),
+                    );
                 });
+                connect::centered_row(ui, "lost-buttons", |ui| {
+                    change = theme::secondary_button(ui, "Changer de serveur…").clicked();
+                    let retry = theme::primary_button(ui, "Réessayer");
+                    again = retry.clicked();
+                    if let Some(s) = retry_in {
+                        retry.on_hover_text(format!("Nouvel essai automatique dans {s} s au plus"));
+                    }
+                });
+            });
         });
         if change {
-            self.change_server();
+            let ctx = ui.ctx().clone();
+            self.ask_later(&ctx, settings::Request::ChangeServer);
         }
         if again {
             self.backend.reconnect();
@@ -721,18 +667,38 @@ impl MatterApp {
     }
 }
 
-/// La première ligne de la carte « Plus de connexion à la maison » : la liaison perdue, ou une
-/// adresse où aucun serveur n'a encore répondu.
+/// La phrase sous « Plus de connexion à la maison » ; une adresse où aucun serveur n'a encore
+/// répondu est nommée.
 pub(super) fn lost_reason_text(never_reached: bool, address: &str) -> String {
-    if never_reached {
-        if address.is_empty() {
-            "Aucun serveur n'a répondu.".into()
-        } else {
-            format!("Aucun serveur n'a répondu à {address}.")
-        }
+    const CHECK: &str = "Vérifiez que le Mac serveur est allumé.";
+    if never_reached && !address.is_empty() {
+        format!("Aucun serveur n'a répondu à {address}. {CHECK}")
     } else {
-        "Liaison perdue : le serveur ne répond plus.".into()
+        CHECK.into()
     }
+}
+
+/// Le signe « pas de réseau » : trois arcs barrés.
+fn paint_no_network(painter: &egui::Painter, rect: Rect, color: Color32) {
+    let stroke = Stroke::new(2.0, color);
+    let base = egui::pos2(rect.center().x, rect.bottom() - 6.0);
+    for radius in [7.0, 13.0, 19.0] {
+        let points = (0..=8)
+            .map(|i| {
+                let a = std::f32::consts::PI * (1.25 + 0.5 * i as f32 / 8.0);
+                base + Vec2::new(a.cos(), a.sin()) * radius
+            })
+            .collect();
+        painter.add(egui::Shape::line(points, stroke));
+    }
+    painter.circle_filled(base, 2.0, color);
+    painter.line_segment(
+        [
+            rect.left_top() + Vec2::new(5.0, 5.0),
+            rect.right_bottom() - Vec2::new(5.0, 3.0),
+        ],
+        stroke,
+    );
 }
 
 /// La bande de titre des écrans sans barre : vide sous les feux, elle déplace la fenêtre.
@@ -776,15 +742,8 @@ fn text_width(ui: &egui::Ui, text: &str, size: f32) -> f32 {
         .x
 }
 
-/// Les segments « Appareils · Plan · Caméras » ; grisés quand la liaison est perdue. Rend la vue
-/// cliquée.
-fn segments(
-    ui: &mut egui::Ui,
-    area: Rect,
-    widths: &[f32; 3],
-    current: View,
-    enabled: bool,
-) -> Option<View> {
+/// Les segments « Appareils · Plan · Caméras ». Rend la vue cliquée.
+fn segments(ui: &mut egui::Ui, area: Rect, widths: &[f32; 3], current: View) -> Option<View> {
     let p = *theme::palette(ui);
     ui.painter().rect_stroke(
         area,
@@ -800,19 +759,18 @@ fn segments(
             Vec2::new(*width, SEGMENT_H),
         );
         x += width + 1.0;
-        let sense = if enabled {
-            Sense::click()
-        } else {
-            Sense::hover()
-        };
-        let response = ui.interact(rect, ui.scope_id().with(("segment", view.title())), sense);
+        let response = ui.interact(
+            rect,
+            ui.scope_id().with(("segment", view.title())),
+            Sense::click(),
+        );
         let selected = current == view;
         response.widget_info(|| {
-            egui::WidgetInfo::selected(egui::Role::Tab, enabled, selected, view.title())
+            egui::WidgetInfo::selected(egui::Role::Tab, true, selected, view.title())
         });
         if selected {
             ui.painter().rect_filled(rect, 5.0, p.surface_alt);
-        } else if enabled && (response.hovered() || response.has_focus()) {
+        } else if response.hovered() || response.has_focus() {
             ui.painter()
                 .rect_filled(rect, 5.0, theme::tokens().hover(&p));
         }
@@ -824,11 +782,7 @@ fn segments(
                 StrokeKind::Inside,
             );
         }
-        let color = match (enabled, selected) {
-            (false, _) => p.text_faint,
-            (true, true) => p.text,
-            (true, false) => p.text_secondary,
-        };
+        let color = if selected { p.text } else { p.text_secondary };
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
@@ -836,7 +790,7 @@ fn segments(
             FontId::proportional(13.0),
             color,
         );
-        if enabled && response.clicked() {
+        if response.clicked() {
             chosen = Some(view);
         }
     }
