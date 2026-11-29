@@ -270,3 +270,20 @@ essayé à l'écran.
 - [x] Sauvegarde et reprise avec remplacement d'identité : `sheets.rs::data_sheets`,
   `mod.rs::confirm_import` (testés).
 - [x] Couper une connexion : Réglages › Connexions, après alerte (`settings.rs`, `Request::Cut`).
+
+## Relecture finale (29/11/2026)
+
+Corrigé après relecture du code (`a1ae5e3`) :
+- « Se déconnecter… » et « Changer de serveur… » nomment les brouillons qui seraient perdus (essai) ;
+  ceux qui peuvent partir sont envoyés avant.
+- Sous une feuille de « Modifier le plan », ⌫ et ⌘Z ne touchent plus au plan.
+- Les Réglages au premier plan ne visent plus aucun appareil (⌘↩, ⌘↑, ⌘↓).
+- « Renommer… » n'écrase plus une saisie ouverte dans l'autre fenêtre.
+
+Les trois derniers ne sont ni couverts par un essai ni rejoués dans l'app.
+
+À essayer à l'écran : le clic qui ferme un menu contextuel atteint-il la tuile dessous ?
+
+Mesuré sur les captures (600 × 520) : fenêtre − 71 % ; cadre permanent 44 px (74 avec la ligne
+d'alerte) ; premier appareil à environ 111 px avec la ligne d'alerte (environ 81 sans, calculé) ;
+tuile d'environ 184 × 52 px.
