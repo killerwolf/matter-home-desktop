@@ -6,7 +6,8 @@
 use eframe::egui::{self, Align, Color32, Layout, RichText};
 use ostal_theme as theme;
 
-const WIDTH: f32 = 520.0;
+/// 600 px : les 520 px des maquettes, agrandis avec le texte (voir `text.rs`).
+const WIDTH: f32 = 600.0;
 
 pub struct Sheet<'a> {
     pub title: &'a str,
@@ -62,7 +63,7 @@ pub fn show(ctx: &egui::Context, sheet: Sheet<'_>, body: impl FnOnce(&mut egui::
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(sheet.title)
-                        .size(theme::tokens().font.size.title)
+                        .size(super::text::title())
                         .strong(),
                 );
                 if let Some((n, m)) = sheet.step {

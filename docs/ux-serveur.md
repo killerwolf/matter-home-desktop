@@ -20,7 +20,8 @@ bougé : seule l'application `crates/server-app` est concernée.
    « ne répond plus », « À l'intérieur / À l'extérieur », « Retirer l'accès »).
 6. **Aucun secret affiché**, sauf le code secret à sa création, dans une feuille qui ne se ferme
    que par ses boutons. Le mot de passe de la démonstration se copie sans s'afficher.
-7. **Mêmes tokens que le client**, autre navigation : une barre latérale au lieu de `theme::tab`.
+7. **Mêmes tokens que le client**, textes 2 px plus grands (`ui/text.rs` : légende 13, corps 15,
+   titres 17 et 20), autre navigation : une barre latérale au lieu de `theme::tab`.
    Aplats à trait fin, contour de contrôle à 3:1 (`control_line`), ni ombre ni animation.
 8. **Rien ne jette une saisie** : une feuille commencée ne se ferme que par ses boutons, une fiche
    de caméra modifiée demande « Enregistrer les changements ? », le menu grise ce qui changerait de
@@ -89,8 +90,8 @@ l'adresse et l'empreinte en une phrase dense, sans dire ce qu'on fait ensuite.
 
 ### La fenêtre
 
-780 × 640 (barre de titre comprise), largeur fixe, hauteur de 560 à 900 px. Barre latérale de
-184 px : l'état en tête, puis 13 entrées en 4 groupes. ⌘1 à ⌘9 ouvrent les premières, ⌘W cache la
+900 × 720 (barre de titre comprise), largeur fixe, hauteur de 680 à 900 px. Barre latérale de
+212 px : l'état en tête, puis 13 entrées en 4 groupes. ⌘1 à ⌘9 ouvrent les premières, ⌘W cache la
 fenêtre.
 
 | Groupe | Pages |

@@ -19,6 +19,7 @@ mod install;
 mod pages;
 pub(crate) mod sheet;
 mod shell;
+pub(crate) mod text;
 pub(crate) mod widgets;
 
 use std::path::PathBuf;
@@ -62,23 +63,28 @@ const VISIBLE_TICK: Duration = Duration::from_millis(500);
 
 const SLEEP_NOTE: &str = "Tant que Ostal Server est ouvert, ce Mac ne se met pas en veille tout seul (l'écran peut s'éteindre). Si vous fermez le capot d'un portable, il s'endort quand même : laissez le capot ouvert, ou branchez-le sur secteur avec un écran externe.";
 
-/// La hauteur de la barre de titre de macOS, comprise dans les 640 px de la fenêtre.
+/// La hauteur de la barre de titre de macOS, comprise dans la hauteur de la fenêtre.
 const TITLE_BAR: f32 = 28.0;
 
-/// La hauteur se règle de 560 à 900 px, barre de titre comprise.
-const MIN_HEIGHT: f32 = 560.0;
+/// La largeur du contenu, à droite de la barre latérale : les 596 px des maquettes agrandis
+/// comme le texte (+2 px sur 13, soit 15/13), arrondis.
+const CONTENT_WIDTH: f32 = 688.0;
+/// La hauteur à l'ouverture, barre de titre comprise : les 640 px des maquettes, agrandis.
+const HEIGHT: f32 = 720.0;
+/// La hauteur se règle de 680 à 900 px, barre de titre comprise (la barre latérale tient sans défiler,
+/// bande de démonstration comprise).
+const MIN_HEIGHT: f32 = 680.0;
 const MAX_HEIGHT: f32 = 900.0;
 
 /// `open` : la destination sur laquelle ouvrir la fenêtre dès le lancement (`--open`, pour les essais).
 pub fn run(handle: Handle, demo: bool, open: Option<Dest>) -> eframe::Result {
-    let size = &theme::tokens().size;
-    let (width, height) = (size.window_server_w, size.window_server_h - TITLE_BAR);
+    // 900 × 720 : la barre latérale (212 px) et le contenu (688 px), agrandis avec le texte.
+    let (width, height) = (shell::SIDEBAR + CONTENT_WIDTH, HEIGHT - TITLE_BAR);
     let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Ostal Server")
-            // 780 × 640 comme dans les maquettes : la barre de titre de macOS (28 px) en fait
-            // partie. La largeur est fixe (barre latérale de 184 px, contenu de 596 px) ; la
-            // hauteur se règle.
+            // La barre de titre de macOS (28 px) fait partie de la hauteur. La largeur est fixe
+            // (barre latérale de 212 px, contenu de 688 px) ; la hauteur se règle.
             .with_inner_size([width, height])
             .with_min_inner_size([width, MIN_HEIGHT - TITLE_BAR])
             .with_max_inner_size([width, MAX_HEIGHT - TITLE_BAR])
@@ -104,6 +110,8 @@ pub fn run(handle: Handle, demo: bool, open: Option<Dest>) -> eframe::Result {
             let ctx = cc.egui_ctx.clone();
             // Le design system partagé avec le client (crate `ostal-theme`).
             ostal_theme::apply(&ctx);
+            // Les textes du serveur : +2 px sur les tailles du design system (voir `ui/text.rs`).
+            text::apply(&ctx);
             control_outlines(&ctx);
             MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
                 if let Some(action) = Action::from_id(&event.id.0) {
@@ -1272,7 +1280,10 @@ impl eframe::App for App {
             egui::Panel::left("nav")
                 .exact_size(shell::SIDEBAR)
                 .resizable(false)
-                .frame(bar(p.surface).inner_margin(egui::Margin::symmetric(8, 10)))
+                .frame(
+                    bar(p.surface)
+                        .inner_margin(egui::Margin::symmetric(shell::SIDEBAR_MARGIN as i8, 10)),
+                )
                 .show(ui, |ui| self.sidebar(ui, &st));
             // Le pied de notice : visible sans défiler.
             if self.local_notice.is_some() {

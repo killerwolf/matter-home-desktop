@@ -236,8 +236,10 @@ impl AgentsUi {
                     .iter()
                     .find(|(i, _)| i == id)
                     .map_or_else(|| format!("appareil retiré ({id})"), |(_, n)| n.clone());
-                ui.horizontal(|ui| {
-                    ui.add_sized([180.0, 22.0], egui::Label::new(name).truncate());
+                // Le nom au-dessus, le choix sur toute la largeur : les trois mots tiennent à la
+                // taille de texte d'Ostal Server, quel que soit le nom de l'appareil.
+                ui.vertical(|ui| {
+                    ui.add(egui::Label::new(RichText::new(name).strong()).truncate());
                     let selected = if edit.never.contains(id) {
                         2
                     } else if edit.sensitive.contains(id) {
@@ -262,6 +264,7 @@ impl AgentsUi {
                             _ => {}
                         }
                     }
+                    ui.add_space(4.0);
                 });
             }
             if ui.link("Cocher les propositions").clicked() {
