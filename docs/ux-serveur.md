@@ -100,6 +100,18 @@ fenêtre.
 | FOYER | Comptes (fiche, connexions), Présence et box, Agents IA, Extensions |
 | CE MAC | Démarrage et veille, sauvegarde, dépannage |
 
+**Extensions** (Météo extérieure, Volets Somfy, Bbox) : elles s'activent et se règlent **seulement
+ici**, sur le Mac ; l'app web ne fait que les montrer. Une carte par extension : l'interrupteur
+Actif / Inactif (une alerte dit ce qui sort de la maison avant d'activer), l'état en une phrase (un
+échec de la météo ou un compte Somfy refusé restent visibles, en orange ou en rouge), ce qui sort,
+puis « Régler… ». La feuille **Météo extérieure** cherche un lieu chez Open-Meteo (ville ou code
+postal) et le choisit ; la feuille **Volets Somfy** prend le compte TaHoma (identifiant et mot de
+passe, jamais réaffiché ; changer l'identifiant demande de redonner le mot de passe), le choix des
+volets montrés et « Actualiser » ; « Délier le compte… » (alerte native) efface le compte et la
+liste des appareils. La Bbox réemploie « Relier la box » et « Délier la box » de Présence et box.
+Le code : `extensions.rs` (phrases, testées) et `extensions_ui.rs` (page et feuilles) ; le travail
+est dans `ostal_server::hub` (`extension_update`, `weather_search`, `somfy_*`, `wifi_link`).
+
 Serveur à l'arrêt : seules Vue d'ensemble, Historique et Ce Mac restent ouvertes ; la Vue
 d'ensemble a un seul titre, « Le serveur est à l'arrêt », la cause, les étapes et « Réessayer
 maintenant ». La démonstration a une bande de 24 px (« Accès… », « Quitter la démonstration »).
@@ -151,7 +163,7 @@ installation, `--demo-blocked` montre l'arrêt. `--open` prend une page (`vue`, 
 `cameras`, `historique`, `ordinateurs`, `acces`, `notifications`, `raccourcis`, `comptes`,
 `presence`, `agents`, `extensions`, `ce-mac`) ou une feuille (`ajouter-appareil`, `ajouter-camera`,
 `cle-api`, `activer-acces`, `relais`, `ajouter-compte`, `relier-box`, `listes-agents`,
-`acces-demo`). `OSTAL_THEME=light` ou `dark` force le thème ; `OSTAL_DEMO_HEALTHY=1` rend la caméra
+`acces-demo`, `meteo`, `volets-somfy`). `OSTAL_THEME=light` ou `dark` force le thème ; `OSTAL_DEMO_HEALTHY=1` rend la caméra
 Garage joignable.
 
 **Captures** : en démonstration, `OSTAL_CAPTURE=fichier.bmp` écrit l'image de la fenêtre (ce que
