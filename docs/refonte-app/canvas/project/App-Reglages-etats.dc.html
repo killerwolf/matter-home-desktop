@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Reglages etats</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 1620px; height: 420px; box-sizing: border-box; position: relative; display: flex; gap: 30px; overflow: hidden; background: #070f13; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <section aria-label="Connexions, vide" style="width: 520px; height: 420px; flex: none; display: flex; flex-direction: column; border-radius: 10px; background: #0b151b; overflow: hidden;">
+    <header style="flex: none; height: 28px; position: relative; display: flex; align-items: center; justify-content: center; background: #192a35;">
+      <div style="position: absolute; left: 12px; display: flex; gap: 8px;"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span></div>
+      <h1 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Réglages</h1>
+    </header>
+    <div style="flex: none; display: flex; justify-content: center; padding: 10px 0; background: #12202a; border-bottom: 1px solid #2a3c47;">
+      <nav aria-label="Volets" style="display: flex; gap: 2px; padding: 2px; border: 1px solid #6a8190; border-radius: 7px; background: #0b151b;">
+        <a href="App-Reglages-serveur.dc.html" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; color: #9aacb5; text-decoration: none;">Serveur</a>
+        <a href="App-Reglages-connexions.dc.html" aria-current="page" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; background: #192a35; color: #e8eef1; font-weight: 600; text-decoration: none;">Connexions</a>
+        <a href="App-Reglages-journal.dc.html" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; color: #9aacb5; text-decoration: none;">Journal</a>
+      </nav>
+    </div>
+    <main style="flex: 1; display: flex; align-items: center; justify-content: center; color: #9aacb5;">Aucune connexion ouverte</main>
+  </section>
+
+  <section aria-label="Connexions, chargement" style="width: 520px; height: 420px; flex: none; display: flex; flex-direction: column; border-radius: 10px; background: #0b151b; overflow: hidden;">
+    <header style="flex: none; height: 28px; position: relative; display: flex; align-items: center; justify-content: center; background: #192a35;">
+      <div style="position: absolute; left: 12px; display: flex; gap: 8px;"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span></div>
+      <h1 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Réglages</h1>
+    </header>
+    <div style="flex: none; display: flex; justify-content: center; padding: 10px 0; background: #12202a; border-bottom: 1px solid #2a3c47;">
+      <nav aria-label="Volets" style="display: flex; gap: 2px; padding: 2px; border: 1px solid #6a8190; border-radius: 7px; background: #0b151b;">
+        <a href="App-Reglages-serveur.dc.html" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; color: #9aacb5; text-decoration: none;">Serveur</a>
+        <a href="App-Reglages-connexions.dc.html" aria-current="page" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; background: #192a35; color: #e8eef1; font-weight: 600; text-decoration: none;">Connexions</a>
+        <a href="App-Reglages-journal.dc.html" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; color: #9aacb5; text-decoration: none;">Journal</a>
+      </nav>
+    </div>
+    <main role="status" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px;">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5fb6de" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"></path></svg>Chargement…
+    </main>
+  </section>
+
+  <section aria-label="Connexions, erreur" style="width: 520px; height: 420px; flex: none; display: flex; flex-direction: column; border-radius: 10px; background: #0b151b; overflow: hidden;">
+    <header style="flex: none; height: 28px; position: relative; display: flex; align-items: center; justify-content: center; background: #192a35;">
+      <div style="position: absolute; left: 12px; display: flex; gap: 8px;"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span></div>
+      <h1 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Réglages</h1>
+    </header>
+    <div style="flex: none; display: flex; justify-content: center; padding: 10px 0; background: #12202a; border-bottom: 1px solid #2a3c47;">
+      <nav aria-label="Volets" style="display: flex; gap: 2px; padding: 2px; border: 1px solid #6a8190; border-radius: 7px; background: #0b151b;">
+        <a href="App-Reglages-serveur.dc.html" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; color: #9aacb5; text-decoration: none;">Serveur</a>
+        <a href="App-Reglages-connexions.dc.html" aria-current="page" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; background: #192a35; color: #e8eef1; font-weight: 600; text-decoration: none;">Connexions</a>
+        <a href="App-Reglages-journal.dc.html" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; color: #9aacb5; text-decoration: none;">Journal</a>
+      </nav>
+    </div>
+    <main role="alert" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;">
+      <span style="color: #f27066;">La liste n'a pas pu être lue.</span>
+      <button type="button" style="height: 28px; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Réessayer</button>
+    </main>
+  </section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1620,"height":420}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

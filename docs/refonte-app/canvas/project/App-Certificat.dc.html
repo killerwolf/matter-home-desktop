@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Certificat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 1860px; height: 1070px; box-sizing: border-box; position: relative; display: grid; grid-template-columns: repeat(3, 600px); grid-template-rows: repeat(2, 520px); gap: 30px; overflow: hidden; background: #070f13; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <section aria-label="Approuver" style="display: flex; flex-direction: column; border-radius: 10px; background: #0b151b; overflow: hidden;">
+    <header style="flex: none; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 12px;"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span></header>
+    <main style="flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 28px;">
+      <div style="width: 380px; display: flex; flex-direction: column; gap: 12px;">
+        <h1 style="margin: 0; font-size: 15px; font-weight: 600;">Approuver ce serveur ?</h1>
+        <p style="margin: 0;">Approuvez seulement si ce code est celui affiché sur le Mac serveur.</p>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <span style="font-size: 12px; color: #9aacb5;">Code de vérification de 192.168.1.20:8443</span>
+          <div style="display: flex; flex-direction: column; padding: 8px 10px; border-radius: 6px; background: #12202a; border: 1px solid #2a3c47; font-family: ui-monospace, Menlo, monospace; font-size: 12px;"><span>0000 1111 2222 3333 4444 5555 6666 7777</span><span>8888 9999 AAAA BBBB CCCC DDDD EEEE FFFF</span></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <label for="attendu" style="font-size: 12px; color: #9aacb5;">Code attendu (facultatif)</label>
+          <textarea id="attendu" rows="2" style="height: 48px; box-sizing: border-box; padding: 6px 10px; resize: none; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font-family: ui-monospace, Menlo, monospace; font-size: 12px;"></textarea>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <a href="App-Connexion.dc.html" style="display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; text-decoration: none;">Annuler</a>
+          <a href="App-Appareils.dc.html" style="display: inline-flex; align-items: center; height: 28px; padding: 0 14px; border-radius: 6px; background: #0b5f86; color: #ffffff; text-decoration: none;">Approuver et se connecter</a>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <section aria-label="Approuver, code identique" style="display: flex; flex-direction: column; border-radius: 10px; background: #0b151b; overflow: hidden;">
+    <header style="flex: none; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 12px;"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span></header>
+    <main style="flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 28px;">
+      <div style="width: 380px; display: flex; flex-direction: column; gap: 12px;">
+        <h1 style="margin: 0; font-size: 15px; font-weight: 600;">Approuver ce serveur ?</h1>
+        <p style="margin: 0;">Approuvez seulement si ce code est celui affiché sur le Mac serveur.</p>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <span style="font-size: 12px; color: #9aacb5;">Code de vérification de 192.168.1.20:8443</span>
+          <div style="display: flex; flex-direction: column; padding: 8px 10px; border-radius: 6px; background: #12202a; border: 1px solid #2a3c47; font-family: ui-monospace, Menlo, monospace; font-size: 12px;"><span>0000 1111 2222 3333 4444 5555 6666 7777</span><span>8888 9999 AAAA BBBB CCCC DDDD EEEE FFFF</span></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <label for="identique" style="font-size: 12px; color: #9aacb5;">Code attendu (facultatif)</label>
+          <textarea id="identique" rows="2" style="height: 48px; box-sizing: border-box; padding: 6px 10px; resize: none; background: #0b151b; border: 1px solid #4cc07e; border-radius: 6px; color: #e8eef1; font-family: ui-monospace, Menlo, monospace; font-size: 12px;">0000 1111 2222 3333 4444 5555 6666 7777 8888 9999 AAAA BBBB CCCC DDDD EEEE FFFF</textarea>
+          <span role="status" style="font-size: 12px; color: #4cc07e;">Identique au code saisi.</span>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <a href="App-Connexion.dc.html" style="display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; text-decoration: none;">Annuler</a>
+          <a href="App-Appareils.dc.html" style="display: inline-flex; align-items: center; height: 28px; padding: 0 14px; border-radius: 6px; background: #0b5f86; color: #ffffff; text-decoration: none;">Approuver et se connecter</a>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <section aria-label="Approuver, code différent" style="display: flex; flex-direction: column; border-radius: 10px; background: #0b151b; overflow: hidden;">
+    <header style="flex: none; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 12px;"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span></header>
+    <main style="flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 28px;">
+      <div style="width: 380px; display: flex; flex-direction: column; gap: 12px;">
+        <h1 style="margin: 0; font-size: 15px; font-weight: 600;">Approuver ce serveur ?</h1>
+        <p style="margin: 0;">Approuvez seulement si ce code est celui affiché sur le Mac serveur.</p>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <span style="font-size: 12px; color: #9aacb5;">Code de vérification de 192.168.1.20:8443</span>
+          <div style="display: flex; flex-direction: column; padding: 8px 10px; border-radius: 6px; background: #12202a; border: 1px solid #2a3c47; font-family: ui-monospace, Menlo, monospace; font-size: 12px;"><span>0000 1111 2222 3333 4444 5555 6666 7777</span><span>8888 9999 AAAA BBBB CCCC DDDD EEEE FFFF</span></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <label for="different" style="font-size: 12px; color: #9aacb5;">Code attendu (facultatif)</label>
+          <textarea id="different" rows="2" aria-invalid="true" style="height: 48px; box-sizing: border-box; padding: 6px 10px; resize: none; background: #0b151b; border: 1px solid #f27066; border-radius: 6px; color: #e8eef1; font-family: ui-monospace, Menlo, monospace; font-size: 12px;">1234 1111 2222 3333 4444 5555 6666 7777 8888 9999 AAAA BBBB CCCC DDDD EEEE FFFF</textarea>
+          <span role="alert" style="font-size: 12px; color: #f27066;">Différent du code saisi : n'approuvez pas.</span>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <a href="App-Connexion.dc.html" style="display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; text-decoration: none;">Annuler</a>
+          <button type="button" disabled style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit; opacity: 0.5;">Approuver et se connecter</button>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <section aria-label="Approuver un nom de domaine public" style="display: flex; flex-direction: column; border-radius: 10px; background: #0b151b; overflow: hidden;">
+    <header style="flex: none; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 12px;"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span></header>
+    <main style="flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 28px;">
+      <div style="width: 380px; display: flex; flex-direction: column; gap: 12px;">
+        <h1 style="margin: 0; font-size: 15px; font-weight: 600;">Approuver ce serveur ?</h1>
+        <span style="font-size: 15px; font-weight: 600;">maison.exemple.fr</span>
+        <p style="margin: 0;">Ce nom est vérifié par une autorité publique, sans code à comparer. Approuvez seulement si c'est bien celui de votre serveur.</p>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <a href="App-Connexion.dc.html" style="display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; text-decoration: none;">Annuler</a>
+          <a href="App-Appareils.dc.html" style="display: inline-flex; align-items: center; height: 28px; padding: 0 14px; border-radius: 6px; background: #0b5f86; color: #ffffff; text-decoration: none;">Approuver et se connecter</a>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <section aria-label="Code de vérification changé" style="display: flex; flex-direction: column; border-radius: 10px; background: #0b151b; overflow: hidden;">
+    <header style="flex: none; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 12px;"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span></header>
+    <main style="flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 28px;">
+      <div style="width: 380px; display: flex; flex-direction: column; gap: 12px;">
+        <h1 style="margin: 0; font-size: 15px; font-weight: 600; color: #f27066;">Le code de vérification a changé</h1>
+        <p style="margin: 0;">Rien n'a été envoyé. Le serveur a pu être réinstallé, ou un autre appareil se fait passer pour lui.</p>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <span style="font-size: 12px; color: #9aacb5;">Code approuvé</span>
+          <div style="display: flex; flex-direction: column; padding: 8px 10px; border-radius: 6px; background: #12202a; border: 1px solid #2a3c47; font-family: ui-monospace, Menlo, monospace; font-size: 12px;"><span>0000 1111 2222 3333 4444 5555 6666 7777</span><span>8888 9999 AAAA BBBB CCCC DDDD EEEE FFFF</span></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <span style="font-size: 12px; color: #9aacb5;">Code présenté</span>
+          <div style="display: flex; flex-direction: column; padding: 8px 10px; border-radius: 6px; background: #12202a; border: 1px solid #f27066; font-family: ui-monospace, Menlo, monospace; font-size: 12px;"><span>FFFF EEEE DDDD CCCC BBBB AAAA 9999 8888</span><span>7777 6666 5555 4444 3333 2222 1111 0000</span></div>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px;"><input type="checkbox" style="margin: 0; width: 14px; height: 14px;">Je sais pourquoi et je veux approuver le nouveau</label>
+        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" disabled style="height: 28px; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #f27066; font: inherit; opacity: 0.5;">Retirer l'ancien code</button>
+          <button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">Réessayer</button>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <section aria-label="Versions incompatibles" style="display: flex; flex-direction: column; border-radius: 10px; background: #0b151b; overflow: hidden;">
+    <header style="flex: none; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 12px;"><span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span></header>
+    <main style="flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 28px;">
+      <div style="width: 380px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;">
+        <h1 style="margin: 0; font-size: 15px; font-weight: 600;">Versions incompatibles</h1>
+        <p style="margin: 0;">Mettez à jour Ostal Server sur le Mac serveur.</p>
+        <div style="display: flex; gap: 8px;">
+          <a href="App-Alertes.dc.html" style="display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; text-decoration: none;">Changer de serveur…</a>
+          <button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">Réessayer</button>
+        </div>
+      </div>
+    </main>
+  </section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1860,"height":1070}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

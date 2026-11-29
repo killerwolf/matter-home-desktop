@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Barre menus</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 1480px; height: 680px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <nav aria-label="Barre de menus" style="flex: none; height: 28px; display: flex; align-items: center; gap: 22px; padding: 0 16px; background: #12202a; border-bottom: 1px solid #2a3c47;">
+    <span style="font-weight: 700;">Ostal</span>
+    <span>Fichier</span>
+    <span>Édition</span>
+    <span>Présentation</span>
+    <span>Maison</span>
+    <span>Appareil</span>
+    <span>Fenêtre</span>
+    <span>Aide</span>
+  </nav>
+
+  <div style="display: grid; grid-template-columns: repeat(4, 300px) 140px; justify-content: center; align-items: start; gap: 28px 24px; padding: 20px 0;">
+
+    <section style="display: flex; flex-direction: column; gap: 4px;">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Ostal</h2>
+      <div role="menu" aria-label="Ostal" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>À propos d'Ostal</span></div>
+        <a role="menuitem" href="App-Reglages-serveur.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;"><span>Réglages…</span><span style="color: #9aacb5;">⌘,</span></a>
+        <a role="menuitem" href="App-Alertes.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;"><span>Se déconnecter…</span></a>
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Masquer Ostal</span><span style="color: #9aacb5;">⌘H</span></div>
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Masquer les autres</span><span style="color: #9aacb5;">⌥⌘H</span></div>
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Tout afficher</span></div>
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Quitter Ostal</span><span style="color: #9aacb5;">⌘Q</span></div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 4px;">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Fichier</h2>
+      <div role="menu" aria-label="Fichier" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+        <a role="menuitem" href="App-Feuilles.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; border-radius: 4px; background: #0b5f86; color: #ffffff; text-decoration: none;"><span>Ajouter un appareil…</span><span>⌘N</span></a>
+        <a role="menuitem" href="App-Automatismes.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;"><span>Nouvel automatisme</span><span style="color: #9aacb5;">⇧⌘N</span></a>
+        <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+        <a role="menuitem" href="App-Feuilles.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;"><span>Enregistrer une sauvegarde…</span></a>
+        <a role="menuitem" href="App-Feuilles.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;"><span>Reprendre une sauvegarde…</span></a>
+        <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Fermer</span><span style="color: #9aacb5;">⌘W</span></div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 4px;">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Édition</h2>
+      <div role="menu" aria-label="Édition" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Annuler</span><span>⌘Z</span></div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Rétablir</span><span>⇧⌘Z</span></div>
+        <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Couper</span><span>⌘X</span></div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Copier</span><span>⌘C</span></div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Coller</span><span>⌘V</span></div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Supprimer</span><span>⌫</span></div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Tout sélectionner</span><span>⌘A</span></div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 4px;">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Présentation</h2>
+      <div role="menu" aria-label="Présentation" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+        <a role="menuitemradio" aria-checked="true" href="App-Appareils.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;"><span style="display: inline-flex; align-items: center; gap: 6px;">Appareils<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span><span style="color: #9aacb5;">⌘1</span></a>
+        <div role="menuitemradio" aria-checked="false" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Plan</span><span style="color: #9aacb5;">⌘2</span></div>
+        <div role="menuitemradio" aria-checked="false" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Caméras</span><span style="color: #9aacb5;">⌘3</span></div>
+        <div role="menuitemradio" aria-checked="false" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Températures</span><span style="color: #9aacb5;">⌘4</span></div>
+        <div role="menuitem" aria-haspopup="menu" aria-expanded="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; border-radius: 4px; background: #0b5f86; color: #ffffff;"><span>Ponts</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"></path></svg></div>
+        <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Afficher la fiche</span><span style="color: #9aacb5;">⌘I</span></div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Événements</span><span>⌥⌘E</span></div>
+        <div role="menuitemcheckbox" aria-checked="false" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Qualité haute</span></div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Ajuster le plan</span><span>⌘0</span></div>
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Actualiser</span><span style="color: #9aacb5;">⌘R</span></div>
+        <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Activer le mode plein écran</span><span style="color: #9aacb5;">⌃⌘F</span></div>
+      </div>
+    </section>
+
+    <div role="menu" aria-label="Ponts" style="margin-top: 110px; margin-left: -20px; display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">TaHoma</div>
+    </div>
+
+    <section style="grid-column: 1; display: flex; flex-direction: column; gap: 4px;">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Maison</h2>
+      <div role="menu" aria-label="Maison" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+        <div role="menuitemradio" aria-checked="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span style="display: inline-flex; align-items: center; gap: 6px;">Présent<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span></div>
+        <div role="menuitemradio" aria-checked="false" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Absent</span></div>
+        <div role="menuitemradio" aria-checked="false" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Nuit</span></div>
+        <div role="menuitemradio" aria-checked="false" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Vacances</span></div>
+        <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Modifier le plan</span><span style="color: #9aacb5;">⌘E</span></div>
+        <a role="menuitem" href="App-Automatismes.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;"><span>Automatismes</span><span style="color: #9aacb5;">⌥⌘A</span></a>
+        <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;">Renommer l'étage…</div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;">Supprimer l'étage…</div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 4px;">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Appareil</h2>
+      <div role="menu" aria-label="Appareil" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Éteindre</span><span style="color: #9aacb5;">⌘↩</span></div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Ouvrir</span><span>⌘↑</span></div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Arrêter</span></div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Fermer le volet</span><span>⌘↓</span></div>
+        <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+        <a role="menuitem" href="App-Feuilles.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;"><span>Renommer…</span></a>
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Exporter en CSV…</span></div>
+        <div role="menuitem" aria-disabled="true" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #6a8190;"><span>Réessayer</span></div>
+        <a role="menuitem" href="App-Feuilles.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;"><span>Informations techniques…</span></a>
+        <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+        <a role="menuitem" href="App-Alertes.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;"><span>Supprimer l'historique…</span></a>
+        <a role="menuitem" href="App-Alertes.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;"><span>Supprimer d'Ostal…</span></a>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 4px;">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Fenêtre</h2>
+      <div role="menu" aria-label="Fenêtre" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Placer dans le Dock</span><span style="color: #9aacb5;">⌘M</span></div>
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Zoom</span></div>
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Tout ramener au premier plan</span></div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 4px;">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Aide</h2>
+      <div role="menu" aria-label="Aide" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Aide d'Ostal</span><span style="color: #9aacb5;">⌘?</span></div>
+        <div role="menuitem" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px;"><span>Gestes du plan</span></div>
+        <a role="menuitem" href="App-Automatismes-etats.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;"><span>Variables des automatismes</span></a>
+        <a role="menuitem" href="App-Reglages-journal.dc.html" style="display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;"><span>Journal</span></a>
+      </div>
+    </section>
+
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1480,"height":680}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

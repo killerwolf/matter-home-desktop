@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Événements</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 600px; height: 520px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <header style="flex: none; height: 44px; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px; background: #12202a; border-bottom: 1px solid #2a3c47;">
+    <div style="width: 60px; flex: none; display: flex; align-items: center; gap: 8px;">
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span>
+    </div>
+    <a href="App-Cameras.dc.html" style="display: inline-flex; align-items: center; height: 28px; color: #5fb6de; text-decoration: none;">‹ Caméras</a>
+    <h1 style="position: absolute; left: 200px; right: 200px; margin: 0; text-align: center; font-size: 13px; font-weight: 600;">Événements</h1>
+    <a href="App-Mode.dc.html" aria-label="Mode de la maison : Présent" style="margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 14px; background: #ffc35a; color: #10232d; font-weight: 600; text-decoration: none;">Présent
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+    </a>
+  </header>
+
+  <main style="flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 8px 14px; overflow: hidden;">
+
+    <p role="status" style="margin: 0 0 4px; font-size: 12px; color: #f08a3c;">Détection suspendue sur 1 caméra : serveur surchargé</p>
+
+    <!-- En cours : pas encore de clip -->
+    <article style="display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid #2a3c47;">
+      <svg aria-hidden="true" width="112" height="63" viewBox="0 0 112 63" style="flex: none; border-radius: 6px; background: #141414;"><rect y="38" width="112" height="25" fill="#2b2b2b"></rect><path d="M36 32h30v-9l6-5 3 6h6v7h-9v19h-5V40H46v10h-5V38l-5-3z" fill="#6b6b6b"></path></svg>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <strong style="font-weight: 600;">Chien · en cours</strong>
+        <span style="font-size: 12px; color: #9aacb5;">Jardin · 14:12</span>
+      </div>
+    </article>
+
+    <!-- Clip en lecture -->
+    <article style="display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid #2a3c47;">
+      <div style="display: flex; align-items: baseline; gap: 8px;">
+        <strong style="font-weight: 600;">Personne</strong>
+        <span style="font-size: 12px; color: #9aacb5;">Entrée · 14:05</span>
+      </div>
+      <span style="font-size: 12px;">Un livreur pose un colis devant la porte puis repart.</span>
+      <button type="button" aria-label="Fermer le clip" style="align-self: center; width: 288px; height: 162px; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: #141414;">
+        <svg aria-hidden="true" width="288" height="162" viewBox="0 0 288 162" style="display: block;"><rect width="288" height="162" fill="#34383a"></rect><rect y="112" width="288" height="50" fill="#26292a"></rect><rect x="166" y="22" width="62" height="102" fill="#4d4137"></rect><circle cx="108" cy="52" r="13" fill="#8a8f92"></circle><path d="M90 126V86a18 18 0 0 1 36 0v40z" fill="#8a8f92"></path><rect x="124" y="104" width="30" height="24" fill="#8c6d46"></rect></svg>
+      </button>
+      <div style="display: flex; align-items: center; gap: 10px; height: 28px;">
+        <button type="button" aria-label="Pause" style="flex: none; width: 28px; height: 24px; display: flex; align-items: center; justify-content: center; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1;"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg></button>
+        <input type="range" aria-label="Position dans le clip" min="0" max="30" value="7" style="flex: 1; min-width: 0; margin: 0; accent-color: #5fb6de;">
+        <span style="flex: none; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; color: #9aacb5;">0:07 / 0:30</span>      </div>
+    </article>
+
+    <article style="display: flex; gap: 10px; padding: 6px 0;">
+      <button type="button" aria-label="Lire le clip : véhicule, Garage, hier 23:12" style="flex: none; width: 112px; height: 63px; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: #141414;">
+        <svg aria-hidden="true" width="112" height="63" viewBox="0 0 112 63" style="display: block;"><rect width="112" height="63" fill="#1d2023"></rect><path d="M22 45V35l10-3 8-10h28l10 10 12 3v10z" fill="#5d6469"></path><circle cx="38" cy="46" r="6" fill="#0d0d0d"></circle><circle cx="76" cy="46" r="6" fill="#0d0d0d"></circle><circle cx="56" cy="31" r="11" fill="#000000" fill-opacity="0.65"></circle><path d="M53 25.5 62 31l-9 5.5z" fill="#ffffff"></path></svg>
+      </button>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <strong style="font-weight: 600;">Véhicule, Personne</strong>
+        <span style="font-size: 12px; color: #9aacb5;">Garage · hier 23:12</span>
+        <span style="font-size: 12px;">Un homme essaie la poignée d'une voiture. <span style="color: #f08a3c;">(menace : suspect)</span></span>
+      </div>
+    </article>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":520}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

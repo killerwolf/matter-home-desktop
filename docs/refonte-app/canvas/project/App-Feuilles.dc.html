@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Feuilles</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 2120px; height: 1100px; box-sizing: border-box; position: relative; display: flex; justify-content: center; align-items: flex-start; gap: 20px; padding: 24px 0; overflow: hidden; background: #070f13; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <div style="width: 400px; display: flex; flex-direction: column; gap: 20px;">
+
+    <section role="dialog" aria-label="Ajouter un appareil, vide" style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Ajouter un appareil</h2>
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <label for="code-vide" style="font-size: 12px; color: #9aacb5;">Code de l'app Maison (11 chiffres ou « MT:… »)</label>
+        <input id="code-vide" type="text" placeholder="1234-567-8901" style="height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font: inherit;">
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" style="height: 28px; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Annuler</button>
+        <button type="button" disabled style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit; opacity: 0.5;">Ajouter</button>
+      </div>
+    </section>
+
+    <section role="dialog" aria-label="Ajouter un appareil, en cours" style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Ajouter un appareil</h2>
+      <div role="status" style="display: flex; align-items: center; gap: 8px;">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5fb6de" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M21 12a9 9 0 1 1-6.2-8.56"></path></svg>
+        <span style="display: flex; flex-direction: column;"><span>Ajout en cours…</span><span style="font-size: 12px; color: #9aacb5;">Recherche de l'appareil sur le réseau…</span></span>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" style="height: 28px; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Fermer</button>
+      </div>
+    </section>
+
+    <section role="dialog" aria-label="Ajouter un appareil, réussi" style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Ajouter un appareil</h2>
+      <div role="status" style="display: flex; align-items: center; gap: 8px;">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4cc07e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M20 6 9 17l-5-5"></path></svg>
+        <span>« Lampe de bureau » est ajouté.</span>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">OK</button>
+      </div>
+    </section>
+
+    <section role="dialog" aria-label="Ajouter un appareil, échec" style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Ajouter un appareil</h2>
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <label for="code-echec" style="font-size: 12px; color: #9aacb5;">Code de l'app Maison (11 chiffres ou « MT:… »)</label>
+        <input id="code-echec" type="text" placeholder="1234-567-8901" style="height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #f27066; border-radius: 6px; color: #e8eef1; font: inherit;">
+        <span role="alert" style="font-size: 12px; color: #f27066;">Appareil introuvable : vérifiez que son code est toujours valable dans l'app Maison.</span>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" style="height: 28px; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Annuler</button>
+        <button type="button" disabled style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit; opacity: 0.5;">Ajouter</button>
+      </div>
+    </section>
+
+  </div>
+
+  <div style="width: 400px; display: flex; flex-direction: column; gap: 20px;">
+
+    <section role="dialog" aria-label="Renommer" style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Renommer</h2>
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <label for="nom" style="font-size: 12px; color: #9aacb5;">Nom</label>
+        <input id="nom" type="text" value="Plafonnier" title="Vide : nom annoncé par l'appareil" style="height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font: inherit;">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <span style="font-size: 12px; color: #9aacb5;">Icône</span>
+        <div role="radiogroup" aria-label="Icône" style="display: flex; gap: 6px;">
+          <button type="button" role="radio" aria-checked="true" aria-label="Automatique" title="Automatique" style="width: 38px; height: 36px; display: flex; align-items: center; justify-content: center; padding: 0; border: 2px solid #5fb6de; border-radius: 6px; background: #12303d; color: #e8eef1; font: inherit; font-size: 12px;">Auto</button>
+          <button type="button" role="radio" aria-checked="false" aria-label="Porte" title="Porte" style="width: 38px; height: 36px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"></path><path d="M3 21h18"></path><path d="M15 12h.01"></path></svg></button>
+          <button type="button" role="radio" aria-checked="false" aria-label="Fenêtre" title="Fenêtre" style="width: 38px; height: 36px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M12 3v18M3 12h18"></path></svg></button>
+          <button type="button" role="radio" aria-checked="false" aria-label="Volet" title="Volet" style="width: 38px; height: 36px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 8h18M3 13h18M3 18h18"></path></svg></button>
+          <button type="button" role="radio" aria-checked="false" aria-label="Lumière" title="Lumière" style="width: 38px; height: 36px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg></button>
+          <button type="button" role="radio" aria-checked="false" aria-label="Prise" title="Prise" style="width: 38px; height: 36px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"></path><path d="M9 8V2M15 8V2"></path><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"></path></svg></button>
+          <button type="button" role="radio" aria-checked="false" aria-label="Thermomètre" title="Thermomètre" style="width: 38px; height: 36px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"></path></svg></button>
+          <button type="button" role="radio" aria-checked="false" aria-label="Bouton" title="Bouton" style="width: 38px; height: 36px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle></svg></button>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" style="height: 28px; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Annuler</button>
+        <button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">Enregistrer</button>
+      </div>
+    </section>
+
+    <section role="dialog" aria-label="Informations techniques" style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Informations techniques</h2>
+      <dl style="margin: 0; display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; font-size: 12px;">
+        <dt style="color: #9aacb5;">État</dt><dd style="margin: 0;">Répond</dd>
+        <dt style="color: #9aacb5;">Pile</dt><dd style="margin: 0; color: #f08a3c;">12 % · faible, à remplacer</dd>
+        <dt style="color: #9aacb5;">Type</dt><dd style="margin: 0;">Capteur de température</dd>
+        <dt style="color: #9aacb5;">Fabricant</dt><dd style="margin: 0;">Exemple · Capteur T1</dd>
+        <dt style="color: #9aacb5;">Nom de l'appareil</dt><dd style="margin: 0;">T1</dd>
+        <dt style="color: #9aacb5;">Identifiant</dt><dd style="margin: 0; font-family: ui-monospace, Menlo, monospace;">00000000000000A1</dd>
+        <dt style="color: #9aacb5;">Dernière communication</dt><dd style="margin: 0;">il y a 12 s</dd>
+      </dl>
+      <div style="display: flex; justify-content: flex-end;">
+        <button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">OK</button>
+      </div>
+    </section>
+
+    <section role="dialog" aria-label="Informations techniques d'un pont" style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Informations techniques</h2>
+      <dl style="margin: 0; display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; font-size: 12px;">
+        <dt style="color: #9aacb5;">État</dt><dd style="margin: 0;">Répond</dd>
+        <dt style="color: #9aacb5;">Type</dt><dd style="margin: 0;">Pont</dd>
+        <dt style="color: #9aacb5;">Fabricant</dt><dd style="margin: 0;">Exemple · Pont P2</dd>
+        <dt style="color: #9aacb5;">Identifiant</dt><dd style="margin: 0; font-family: ui-monospace, Menlo, monospace;">00000000000000B2</dd>
+        <dt style="color: #9aacb5;">Dernière communication</dt><dd style="margin: 0;">il y a 4 s</dd>
+      </dl>
+      <div style="display: flex; justify-content: flex-end;">
+        <button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">OK</button>
+      </div>
+    </section>
+
+  </div>
+
+  <div style="width: 400px; display: flex; flex-direction: column; gap: 20px;">
+
+    <section role="dialog" aria-label="Informations techniques, appareil qui ne répond plus" style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Informations techniques</h2>
+      <dl style="margin: 0; display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; font-size: 12px;">
+        <dt style="color: #9aacb5;">État</dt><dd style="margin: 0; color: #f08a3c;">Ne répond plus depuis 18:02</dd>
+        <dt style="color: #9aacb5;">Motif</dt><dd style="margin: 0;">Le pont ne le voit plus</dd>
+        <dt style="color: #9aacb5;">Nouvel essai</dt><dd style="margin: 0;">dans 30 s au plus</dd>
+        <dt style="color: #9aacb5;">Type</dt><dd style="margin: 0;">Volet</dd>
+        <dt style="color: #9aacb5;">Identifiant</dt><dd style="margin: 0; font-family: ui-monospace, Menlo, monospace;">00000000000000C3</dd>
+        <dt style="color: #9aacb5;">Dernière communication</dt><dd style="margin: 0;">il y a 12 min</dd>
+      </dl>
+      <a href="App-Feuilles.dc.html" style="display: flex; align-items: center; justify-content: space-between; height: 28px; box-sizing: border-box; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 6px; color: #e8eef1; text-decoration: none;">Par TaHoma<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"></path></svg></a>
+      <div style="display: flex; justify-content: flex-end;">
+        <button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">OK</button>
+      </div>
+    </section>
+
+    <section aria-label="Fiche d'un pont" style="display: flex; flex-direction: column; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47; overflow: hidden;">
+      <header style="height: 44px; position: relative; display: flex; align-items: center; justify-content: center; background: #12202a; border-bottom: 1px solid #2a3c47;">
+        <a href="App-Appareils.dc.html" style="position: absolute; left: 10px; display: inline-flex; align-items: center; gap: 4px; height: 28px; color: #5fb6de; text-decoration: none;"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"></path></svg>Appareils</a>
+        <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Pont du bureau</h2>
+      </header>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;">
+        <span style="font-size: 12px; color: #9aacb5;">3 appareils</span>
+        <a href="App-Appareils.dc.html" style="display: flex; align-items: center; justify-content: space-between; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47; color: #e8eef1; text-decoration: none;">Volet du bureau<span style="font-size: 12px; color: #f08a3c;">Ne répond plus</span></a>
+        <a href="App-Appareils.dc.html" style="display: flex; align-items: center; justify-content: space-between; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47; color: #e8eef1; text-decoration: none;">Thermomètre du bureau<span style="font-size: 12px; color: #9aacb5;">20,4 °C</span></a>
+        <a href="App-Appareils.dc.html" style="display: flex; align-items: center; justify-content: space-between; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47; color: #e8eef1; text-decoration: none;">Prise du bureau<span style="font-size: 12px; color: #9aacb5;">Éteinte</span></a>
+      </div>
+    </section>
+
+  </div>
+
+  <div style="width: 400px; display: flex; flex-direction: column; gap: 20px;">
+
+    <section role="dialog" aria-label="Reprendre une sauvegarde"style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Reprendre cette sauvegarde ?</h2>
+      <div style="display: flex; flex-direction: column;">
+        <span>Du 28/11/2026 à 18:02</span>
+        <span style="font-size: 12px; color: #9aacb5;">7 appareils · 4 pièces · 3 automatismes · 3 caméras</span>
+      </div>
+      <p style="margin: 0; font-size: 12px; color: #f08a3c;">« Alerte porte » sera désactivé : son adresse web est incomplète.</p>
+      <p style="margin: 0;">Les données du serveur seront remplacées et il redémarrera.</p>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">Annuler</button>
+        <button type="button" style="height: 28px; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #f27066; font: inherit;">Reprendre</button>
+      </div>
+    </section>
+
+    <section role="dialog" aria-label="Reprendre la sauvegarde d'une autre maison" style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Reprendre cette sauvegarde ?</h2>
+      <div style="display: flex; flex-direction: column;">
+        <span>Du 03/10/2026 à 09:14</span>
+        <span style="font-size: 12px; color: #9aacb5;">5 appareils · 3 pièces · 1 automatisme</span>
+      </div>
+      <p style="margin: 0; padding: 8px 10px; border-radius: 6px; background: #552a12;">Cette sauvegarde vient d'une autre maison. Les appareils actuels ne seront plus reconnus : il faudra les réajouter un par un.</p>
+      <p style="margin: 0;">Les données du serveur seront remplacées et il redémarrera.</p>
+      <label style="display: flex; align-items: center; gap: 8px;"><input type="checkbox" style="margin: 0; width: 14px; height: 14px;">Remplacer ma maison actuelle</label>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">Annuler</button>
+        <button type="button" disabled style="height: 28px; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #f27066; font: inherit; opacity: 0.5;">Remplacer et reprendre</button>
+      </div>
+    </section>
+
+  </div>
+
+  <div style="width: 400px; display: flex; flex-direction: column; gap: 20px;">
+
+    <section role="dialog" aria-label="Reprise refusée, fichier non valable" style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Reprise impossible</h2>
+      <p style="margin: 0;">Ce fichier n'est pas une sauvegarde Ostal valable.</p>
+      <div style="display: flex; justify-content: flex-end;"><button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">OK</button></div>
+    </section>
+
+    <section role="dialog" aria-label="Reprise refusée, déjà en attente" style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Reprise impossible</h2>
+      <p style="margin: 0;">Une reprise est déjà en attente : le serveur va redémarrer.</p>
+      <div style="display: flex; justify-content: flex-end;"><button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">OK</button></div>
+    </section>
+
+    <section role="dialog" aria-label="Reprise refusée, serveur changé" style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Reprise annulée</h2>
+      <p style="margin: 0;">Le serveur a changé depuis la vérification : choisissez de nouveau la sauvegarde.</p>
+      <div style="display: flex; justify-content: flex-end;"><button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">OK</button></div>
+    </section>
+
+    <section role="dialog" aria-label="Sauvegarde enregistrée"style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 600;">Sauvegarde enregistrée</h2>
+      <span style="font-size: 12px; color: #9aacb5; font-family: ui-monospace, Menlo, monospace;">~/Documents/ostal-20261129.ostal</span>
+      <p style="margin: 0; padding: 8px 10px; border-radius: 6px; background: #552a12;">Elle contient les clés de la maison, les mots de passe des caméras et les heures d'ouverture des portes. Ne la partagez pas et supprimez-la après usage.</p>
+      <div style="display: flex; justify-content: flex-end;">
+        <button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">OK</button>
+      </div>
+    </section>
+
+    <section role="dialog" aria-label="Sauvegarde, occupé" style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 18px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <div role="status" style="display: flex; align-items: center; gap: 8px;">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5fb6de" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M21 12a9 9 0 1 1-6.2-8.56"></path></svg>
+        <span>Vérification de la sauvegarde…</span>
+      </div>
+      <div style="display: flex; justify-content: flex-end;">
+        <button type="button" style="height: 28px; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Fermer</button>
+      </div>
+    </section>
+
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":2120,"height":1100}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

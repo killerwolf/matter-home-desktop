@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Températures</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 600px; height: 520px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <header style="flex: none; height: 44px; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px; background: #12202a; border-bottom: 1px solid #2a3c47;">
+    <div style="width: 60px; flex: none; display: flex; align-items: center; gap: 8px;">
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span>
+    </div>
+    <a href="App-Appareils.dc.html" style="display: inline-flex; align-items: center; height: 28px; color: #5fb6de; text-decoration: none;">‹ Appareils</a>
+    <h1 style="position: absolute; left: 200px; right: 200px; margin: 0; text-align: center; font-size: 13px; font-weight: 600;">Températures</h1>
+    <a href="App-Mode.dc.html" aria-label="Mode de la maison : Présent" style="margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 14px; background: #ffc35a; color: #10232d; font-weight: 600; text-decoration: none;">Présent
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+    </a>
+  </header>
+
+  <main style="flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; overflow: hidden;">
+
+    <div style="flex: none; display: flex; align-items: center; gap: 8px;">
+      <button type="button" aria-pressed="true" title="Min 18,2 °C · max 23,1 °C" style="display: flex; align-items: center; gap: 6px; height: 28px; box-sizing: border-box; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 10px; background: #12202a; color: #e8eef1; font: inherit;">
+        <span style="width: 8px; height: 8px; border-radius: 50%; background: #e65a32;"></span><span>Salon</span><span style="font-weight: 600;">21,8 °C</span>
+      </button>
+      <button type="button" aria-pressed="true" title="Min 16,1 °C · max 20,4 °C" style="display: flex; align-items: center; gap: 6px; height: 28px; box-sizing: border-box; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 10px; background: #12202a; color: #e8eef1; font: inherit;">
+        <span style="width: 8px; height: 8px; border-radius: 50%; background: #3c8cdc;"></span><span>Chambre</span><span style="font-weight: 600;">19,3 °C</span>
+      </button>
+      <div role="group" aria-label="Période" style="margin-left: auto; display: flex; gap: 2px; padding: 2px; border: 1px solid #6a8190; border-radius: 7px; background: #0b151b;">
+        <button type="button" aria-pressed="false" style="height: 24px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: #9aacb5; font: inherit;">1 h</button>
+        <button type="button" aria-pressed="true" style="height: 24px; padding: 0 10px; border: 0; border-radius: 5px; background: #192a35; color: #e8eef1; font: inherit; font-weight: 600;">24 h</button>
+        <button type="button" aria-pressed="false" style="height: 24px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: #9aacb5; font: inherit;">7 j</button>
+      </div>
+    </div>
+
+    <!-- y : 24 °C = 12, 2 °C = 90 px -->
+    <svg role="img" aria-label="Températures du salon et de la chambre sur 24 heures" width="572" height="400" viewBox="0 0 572 400" style="flex: none; display: block;">
+      <rect x="44" y="0" width="528" height="378" rx="6" fill="#12202a"></rect>
+      <path d="M44 12H572M44 102H572M44 192H572M44 282H572M44 372H572M176 0V378M308 0V378M440 0V378" stroke="#2a3c47" stroke-width="1" fill="none"></path>
+      <g fill="#9aacb5" font-size="12" text-anchor="end">
+        <text x="38" y="16">24 °C</text>
+        <text x="38" y="106">22 °C</text>
+        <text x="38" y="196">20 °C</text>
+        <text x="38" y="286">18 °C</text>
+        <text x="38" y="376">16 °C</text>
+      </g>
+      <g fill="#9aacb5" font-size="12" text-anchor="middle">
+        <text x="176" y="394">18 h</text>
+        <text x="308" y="394">0 h</text>
+        <text x="440" y="394">6 h</text>
+        <text x="558" y="394">12 h</text>
+      </g>
+      <path d="M44 72 L74 52 104 66 134 88 164 80 194 118 224 150 254 142 284 190 314 214 344 236 374 262 404 247 434 268 464 232 494 168 524 140 554 102 572 111 L572 131 554 124 524 164 494 194 464 258 434 292 404 271 374 286 344 258 314 236 284 212 254 166 224 172 194 140 164 102 134 110 104 90 74 76 44 96 Z" fill="#e65a32" fill-opacity="0.16"></path>
+      <path d="M44 84 L74 64 104 78 134 99 164 91 194 129 224 161 254 154 284 201 314 225 344 247 374 274 404 259 434 280 464 245 494 181 524 152 554 113 572 111" stroke="#e65a32" stroke-width="2" fill="none" stroke-linejoin="round"></path>
+      <path d="M44 195 L74 174 104 186 134 208 164 202 194 240 224 270 254 264 284 306 314 327 344 340 374 366 404 352 434 369 464 336 494 288 524 262 554 222 572 224" stroke="#3c8cdc" stroke-width="2" fill="none" stroke-linejoin="round"></path>
+    </svg>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":520}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

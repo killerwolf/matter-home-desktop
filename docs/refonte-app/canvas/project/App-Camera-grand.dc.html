@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Caméra en grand</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 600px; height: 520px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <header style="flex: none; height: 44px; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px; background: #12202a; border-bottom: 1px solid #2a3c47;">
+    <div style="width: 60px; flex: none; display: flex; align-items: center; gap: 8px;">
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span>
+    </div>
+    <a href="App-Cameras.dc.html" style="display: inline-flex; align-items: center; height: 28px; color: #5fb6de; text-decoration: none;">‹ Caméras</a>
+    <h1 style="position: absolute; left: 200px; right: 200px; margin: 0; text-align: center; font-size: 13px; font-weight: 600;">Jardin</h1>
+    <a href="App-Mode.dc.html" aria-label="Mode de la maison : Présent" style="margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 14px; background: #ffc35a; color: #10232d; font-weight: 600; text-decoration: none;">Présent
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+    </a>
+  </header>
+
+  <main style="flex: 1; min-height: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 12px 14px;">
+    <svg role="img" aria-label="Image en direct de la caméra Jardin" width="572" height="322" viewBox="0 0 282 159" preserveAspectRatio="xMidYMid slice" style="display: block; border-radius: 6px; background: #141414;">
+      <rect width="282" height="159" fill="#5b6c76"></rect>
+      <rect y="78" width="282" height="81" fill="#34472f"></rect>
+      <path d="M0 78h282v-14H0z" fill="#4a3f36"></path>
+      <path d="M150 159 176 78h22l36 81z" fill="#6d675c"></path>
+      <circle cx="62" cy="58" r="30" fill="#24361f"></circle>
+      <rect x="58" y="76" width="8" height="30" fill="#3a2e24"></rect>
+    </svg>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":520}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

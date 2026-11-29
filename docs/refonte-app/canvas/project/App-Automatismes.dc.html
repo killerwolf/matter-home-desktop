@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Automatismes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 760px; height: 520px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <header style="flex: none; height: 28px; position: relative; display: flex; align-items: center; justify-content: center; background: #192a35;">
+    <div style="position: absolute; left: 12px; display: flex; gap: 8px;">
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span>
+    </div>
+    <h1 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Automatismes</h1>
+  </header>
+
+  <div style="flex: 1; min-height: 0; display: flex;">
+
+    <nav aria-label="Automatismes" style="width: 220px; flex: none; box-sizing: border-box; display: flex; flex-direction: column; background: #12202a; border-right: 1px solid #2a3c47;">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 8px; border-radius: 10px; background: #12303d; border: 2px solid #5fb6de;">
+          <button type="button" role="switch" aria-checked="true" aria-label="Lumière du soir activé" style="flex: none; width: 34px; height: 20px; padding: 2px; border: 0; border-radius: 10px; background: #4cc07e; display: flex; justify-content: flex-end;"><span style="width: 16px; height: 16px; border-radius: 50%; background: #ffffff;"></span></button>
+          <a href="App-Automatismes.dc.html" aria-current="true" style="flex: 1; min-width: 0; display: flex; flex-direction: column; color: #e8eef1; text-decoration: none;"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Lumière du soir</span><span style="font-size: 12px; color: #9aacb5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Tous les soirs à 23:00</span></a>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 10px; border-radius: 10px;">
+          <button type="button" role="switch" aria-checked="true" aria-label="Porte la nuit activé" style="flex: none; width: 34px; height: 20px; padding: 2px; border: 0; border-radius: 10px; background: #4cc07e; display: flex; justify-content: flex-end;"><span style="width: 16px; height: 16px; border-radius: 50%; background: #ffffff;"></span></button>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Porte la nuit</span><span style="font-size: 12px; color: #9aacb5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Porte d'entrée s'ouvre</span></span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 10px; border-radius: 10px;">
+          <button type="button" role="switch" aria-checked="false" aria-label="Volets en vacances désactivé" style="flex: none; width: 34px; height: 20px; padding: 2px; border: 1px solid #6a8190; border-radius: 10px; background: #0b151b; display: flex; align-items: center; justify-content: flex-start;"><span style="width: 14px; height: 14px; border-radius: 50%; background: #9aacb5;"></span></button>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #9aacb5;">Volets en vacances</span><span style="font-size: 12px; color: #9aacb5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">En mode Vacances</span></span>
+        </div>
+      </div>
+      <div style="flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px; border-top: 1px solid #2a3c47;">
+        <button type="button" aria-label="Nouvel automatisme" title="Nouvel automatisme (⇧⌘N)" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+        <a href="App-Automatismes-etats.dc.html" style="display: inline-flex; align-items: center; height: 24px; box-sizing: border-box; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font-size: 12px; text-decoration: none;">Historique</a>
+      </div>
+    </nav>
+
+    <main style="flex: 1; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 14px 16px; overflow: hidden;">
+
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <input type="text" value="Lumière du soir" aria-label="Nom" style="flex: 1; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font: inherit; font-weight: 600;">
+        <button type="button" role="switch" aria-checked="true" aria-label="Activé" title="Activé" style="flex: none; width: 34px; height: 20px; padding: 2px; border: 0; border-radius: 10px; background: #4cc07e; display: flex; justify-content: flex-end;"><span style="width: 16px; height: 16px; border-radius: 50%; background: #ffffff;"></span></button>
+        <button type="button" title="Exécute les actions tout de suite, sans vérifier Quand ni Si" style="flex: none; height: 28px; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Essayer</button>
+      </div>
+
+      <section style="display: flex; flex-direction: column; gap: 6px;">
+        <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Quand</h2>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button type="button" aria-haspopup="menu" style="display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 250px; height: 28px; padding: 0 8px; border: 1px solid #6a8190; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">À une heure donnée<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <input type="text" value="23:00" aria-label="Heure" style="width: 60px; height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font: inherit;">
+        </div>
+        <div role="group" aria-label="Jours" style="display: flex; gap: 4px;">
+          <button type="button" aria-pressed="true" aria-label="Lundi" style="width: 28px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit; font-size: 12px;">L</button>
+          <button type="button" aria-pressed="true" aria-label="Mardi" style="width: 28px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit; font-size: 12px;">M</button>
+          <button type="button" aria-pressed="true" aria-label="Mercredi" style="width: 28px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit; font-size: 12px;">M</button>
+          <button type="button" aria-pressed="true" aria-label="Jeudi" style="width: 28px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit; font-size: 12px;">J</button>
+          <button type="button" aria-pressed="true" aria-label="Vendredi" style="width: 28px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit; font-size: 12px;">V</button>
+          <button type="button" aria-pressed="false" aria-label="Samedi" style="width: 28px; height: 26px; box-sizing: border-box; padding: 0; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #9aacb5; font: inherit; font-size: 12px;">S</button>
+          <button type="button" aria-pressed="false" aria-label="Dimanche" style="width: 28px; height: 26px; box-sizing: border-box; padding: 0; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #9aacb5; font: inherit; font-size: 12px;">D</button>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 6px;">
+        <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Si</h2>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button type="button" aria-haspopup="menu" style="display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border: 1px solid #6a8190; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Mode de la maison<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <button type="button" aria-haspopup="menu" style="display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border: 1px solid #6a8190; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Présent ou Nuit<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <button type="button" aria-label="Retirer la condition" title="Retirer la condition" style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #9aacb5;"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+        </div>
+        <div><a href="App-Automatismes-etats.dc.html" style="display: inline-flex; align-items: center; height: 24px; font-size: 12px; text-decoration: none;">+ Condition</a></div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 6px;">
+        <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Alors</h2>
+        <div style="display: flex; align-items: center; gap: 8px; height: 40px; box-sizing: border-box; padding: 0 8px; border: 1px solid #2a3c47; border-radius: 10px; background: #12202a;">
+          <button type="button" aria-haspopup="menu" style="display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border: 1px solid #6a8190; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Éteindre<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <button type="button" aria-haspopup="menu" style="display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border: 1px solid #6a8190; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Plafonnier<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <span style="flex: 1;"></span>
+          <button type="button" aria-label="Retirer l'action" title="Retirer l'action" style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #9aacb5;"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; height: 40px; box-sizing: border-box; padding: 0 8px; border: 1px solid #2a3c47; border-radius: 10px; background: #12202a;">
+          <button type="button" aria-haspopup="menu" style="display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border: 1px solid #6a8190; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Fermer<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <button type="button" aria-haspopup="menu" style="display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border: 1px solid #6a8190; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Volet du salon<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <span style="flex: 1;"></span>
+          <button type="button" aria-label="Monter l'action" title="Monter" style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #9aacb5;"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
+          <button type="button" aria-label="Retirer l'action" title="Retirer l'action" style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #9aacb5;"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+        </div>
+        <div><a href="App-Automatismes-etats.dc.html" style="display: inline-flex; align-items: center; height: 24px; font-size: 12px; text-decoration: none;">+ Action</a></div>
+      </section>
+
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <label for="delai">Au plus une fois toutes les</label>
+        <input id="delai" type="text" value="1" style="width: 48px; height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font: inherit;">
+        <span>min</span>
+      </div>
+
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":520}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

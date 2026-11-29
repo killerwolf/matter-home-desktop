@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Fiche muet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 600px; height: 520px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <header style="flex: none; position: relative; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px; background: #12202a; border-bottom: 1px solid #2a3c47;">
+    <div style="width: 60px; flex: none; display: flex; align-items: center; gap: 8px;">
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span>
+    </div>
+    <a href="App-Appareils.dc.html" style="display: inline-flex; align-items: center; height: 28px; color: #5fb6de; text-decoration: none;">‹ Appareils</a>
+    <h1 style="position: absolute; left: 180px; right: 180px; margin: 0; text-align: center; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Porte d'entrée</h1>
+    <button type="button" aria-label="Plus d'options pour Porte d'entrée" aria-haspopup="menu" style="margin-left: auto; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #9aacb5; display: inline-flex; align-items: center; justify-content: center;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg></button>
+    <a href="App-Mode.dc.html" aria-label="Mode de la maison : Présent" style="flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 14px; background: #ffc35a; color: #10232d; font-weight: 600; text-decoration: none;">Présent
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+    </a>
+  </header>
+
+  <main style="flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; overflow: hidden;">
+
+    <div role="status" style="display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; border-radius: 8px; background: #552a12;">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f08a3c" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+      <span style="flex: 1; min-width: 0;">Ne répond plus depuis 18:02</span>
+      <button type="button" style="flex: none; height: 28px; padding: 0 12px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Réessayer</button>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#9aacb5" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; opacity: 0.5;"><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"></path><path d="M3 21h18"></path><path d="M15 12h.01"></path></svg>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-size: 26px; font-weight: 600; line-height: 1.2; color: #9aacb5;">Fermée</span>
+        <span style="font-size: 12px; color: #9aacb5;">Entrée · dernier état connu</span>
+      </div>
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 4px;">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Derniers changements</h2>
+      <ul style="margin: 0; padding: 0 10px; list-style: none; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <li style="display: flex; justify-content: space-between; align-items: center; height: 28px; border-bottom: 1px solid #2a3c47;"><span>Fermeture</span><span style="font-size: 12px; color: #9aacb5;">17:42</span></li>
+        <li style="display: flex; justify-content: space-between; align-items: center; height: 28px; border-bottom: 1px solid #2a3c47;"><span>Ouverture</span><span style="font-size: 12px; color: #9aacb5;">17:41</span></li>
+        <li style="display: flex; justify-content: space-between; align-items: center; height: 28px; border-bottom: 1px solid #2a3c47;"><span>Fermeture</span><span style="font-size: 12px; color: #9aacb5;">12:08</span></li>
+        <li style="display: flex; justify-content: space-between; align-items: center; height: 28px;"><span>Ouverture</span><span style="font-size: 12px; color: #9aacb5;">12:07</span></li>
+      </ul>
+    </section>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":520}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Menus contextuels</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 1200px; height: 560px; box-sizing: border-box; position: relative; display: grid; grid-template-columns: repeat(5, 210px); justify-content: center; align-content: start; align-items: start; gap: 24px 22px; padding: 24px 0; overflow: hidden; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <section style="display: flex; flex-direction: column; gap: 4px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Lumière, prise</h2>
+    <div role="menu" aria-label="Lumière, prise" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 4px; background: #0b5f86; color: #ffffff;">Éteindre</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Afficher la fiche</div>
+      <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+      <a role="menuitem" href="App-Feuilles.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Renommer…</a>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Réessayer</div>
+      <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+      <a role="menuitem" href="App-Alertes.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Supprimer l'historique…</a>
+      <a role="menuitem" href="App-Alertes.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Supprimer d'Ostal…</a>
+    </div>
+    <span style="font-size: 12px; color: #9aacb5;">Réessayer : s'il ne répond plus</span>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 4px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Volet</h2>
+    <div role="menu" aria-label="Volet" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Ouvrir</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Arrêter</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Fermer le volet</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Afficher la fiche</div>
+      <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+      <a role="menuitem" href="App-Feuilles.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Renommer…</a>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Réessayer</div>
+      <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+      <a role="menuitem" href="App-Alertes.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Supprimer l'historique…</a>
+      <a role="menuitem" href="App-Alertes.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Supprimer d'Ostal…</a>
+    </div>
+    <span style="font-size: 12px; color: #9aacb5;">Réessayer : s'il ne répond plus</span>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 4px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Capteur</h2>
+    <div role="menu" aria-label="Capteur" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Afficher la fiche</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Voir les températures</div>
+      <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+      <a role="menuitem" href="App-Feuilles.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Renommer…</a>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Exporter en CSV…</div>
+      <div role="separator" style="height: 1px; margin: 4px 6px; background: #2a3c47;"></div>
+      <a role="menuitem" href="App-Alertes.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Supprimer l'historique…</a>
+      <a role="menuitem" href="App-Alertes.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Supprimer d'Ostal…</a>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 4px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Pont</h2>
+    <div role="menu" aria-label="Pont" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Afficher la fiche</div>
+      <a role="menuitem" href="App-Feuilles.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Renommer…</a>
+      <a role="menuitem" href="App-Alertes.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Supprimer d'Ostal…</a>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 4px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Nom de pièce</h2>
+    <div role="menu" aria-label="Nom de pièce" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Voir les températures</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Voir sur le plan</div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 4px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Caméra</h2>
+    <div role="menu" aria-label="Caméra" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Voir en grand</div>
+      <div role="menuitemcheckbox" aria-checked="true" style="display: flex; align-items: center; justify-content: space-between; height: 22px; padding: 0 10px;"><span>Qualité haute</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Événements</div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 4px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Événement</h2>
+    <div role="menu" aria-label="Événement" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Ouvrir dans QuickTime</div>
+      <div role="menuitemcheckbox" aria-checked="false" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Lire en boucle</div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 4px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Plan</h2>
+    <div role="menu" aria-label="Plan" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Modifier le plan</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Ajuster le plan</div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 4px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Plan : pièce, objet</h2>
+    <div role="menu" aria-label="Éditeur du plan : pièce, objet" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Renommer…</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Supprimer</div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 4px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Plan : étage</h2>
+    <div role="menu" aria-label="Éditeur du plan : étage" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Renommer l'étage…</div>
+      <a role="menuitem" href="App-Alertes.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Supprimer l'étage…</a>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 4px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Automatisme</h2>
+    <div role="menu" aria-label="Automatisme" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Essayer</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Activer ou désactiver</div>
+      <a role="menuitem" href="App-Alertes.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Supprimer…</a>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 4px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Connexion (Réglages)</h2>
+    <div role="menu" aria-label="Connexion" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <a role="menuitem" href="App-Alertes.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Couper…</a>
+    </div>
+  </section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":560}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

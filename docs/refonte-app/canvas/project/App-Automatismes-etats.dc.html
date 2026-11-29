@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Automatismes etats</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 1560px; height: 1140px; box-sizing: border-box; position: relative; display: grid; grid-template-columns: repeat(4, 360px); justify-content: center; align-content: start; align-items: start; gap: 32px 24px; padding: 24px 0; overflow: hidden; background: #070f13; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Vide</h2>
+    <div style="height: 300px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <span>Aucun automatisme</span>
+      <a href="App-Automatismes.dc.html" style="display: inline-flex; align-items: center; height: 28px; padding: 0 14px; border-radius: 6px; background: #0b5f86; color: #ffffff; text-decoration: none;">Nouvel automatisme</a>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Dernière exécution en échec</h2>
+    <div style="height: 300px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <div style="display: flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 8px; border-radius: 10px; background: #12303d; border: 2px solid #5fb6de;">
+        <button type="button" role="switch" aria-checked="true" aria-label="Lumière du soir activé" style="flex: none; width: 34px; height: 20px; padding: 2px; border: 0; border-radius: 10px; background: #4cc07e; display: flex; justify-content: flex-end;"><span style="width: 16px; height: 16px; border-radius: 50%; background: #ffffff;"></span></button>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><span>Lumière du soir</span><span style="font-size: 12px; color: #f27066;">Échec hier à 23:00</span></span>
+      </div>
+      <div role="alert" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: #0b151b; border: 1px solid #f27066;">
+        <span style="flex: 1;">Plafonnier ne répond plus.</span>
+        <button type="button" style="height: 28px; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Essayer</button>
+      </div>
+      <div style="margin-top: auto; display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid #2a3c47; font-size: 12px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #f27066;"></span>Lumière du soir en échec, hier à 23:00</div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Non enregistré, modifié ailleurs</h2>
+    <div style="height: 300px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 10px; border-radius: 6px; background: #552a12;">
+        <span>Brouillon non envoyé : l'adresse web n'est pas valable.</span>
+        <button type="button" style="height: 24px; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Annuler mes changements</button>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 10px; border-radius: 6px; background: #552a12;">
+        <span>Pas encore enregistré : nouvel essai automatique.</span>
+        <button type="button" style="height: 24px; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Annuler mes changements</button>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 10px; border-radius: 6px; background: #12303d; border: 1px solid #0b5f86;">
+        <span>Modifié ailleurs</span>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" style="height: 24px; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Voir l'autre</button>
+          <button type="button" style="height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">Garder la mienne</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Historique déplié</h2>
+    <div style="height: 300px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47; overflow: hidden;">
+      <ul style="margin: 0; padding: 8px 12px; list-style: none; display: flex; flex-direction: column; gap: 6px; background: #12202a; border-top: 1px solid #2a3c47; font-size: 12px;">
+        <li style="display: flex; align-items: center; gap: 8px;"><span aria-label="Réussi" style="width: 7px; height: 7px; border-radius: 50%; background: #4cc07e;"></span><span style="flex: 1;">Lumière du soir</span><span style="color: #9aacb5;">il y a 2 h</span></li>
+        <li style="display: flex; align-items: center; gap: 8px;"><span aria-label="Réussi" style="width: 7px; height: 7px; border-radius: 50%; background: #4cc07e;"></span><span style="flex: 1;">Porte la nuit</span><span style="color: #9aacb5;">il y a 9 h</span></li>
+        <li style="display: flex; align-items: center; gap: 8px;"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#f27066" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-right: -4px;"><path d="M18 6 6 18M6 6l12 12"></path></svg><span style="flex: 1;">Lumière du soir : Plafonnier ne répond plus</span><span style="color: #9aacb5;">hier</span></li>
+        <li style="display: flex; align-items: center; gap: 8px;"><span aria-label="Réussi" style="width: 7px; height: 7px; border-radius: 50%; background: #4cc07e;"></span><span style="flex: 1;">Porte la nuit</span><span style="color: #9aacb5;">il y a 2 j</span></li>
+      </ul>
+      <div style="flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px; background: #12202a; border-top: 1px solid #2a3c47;">
+        <button type="button" aria-label="Nouvel automatisme" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+        <a href="App-Automatismes.dc.html" aria-current="true" style="display: inline-flex; align-items: center; height: 24px; box-sizing: border-box; padding: 0 10px; border: 1px solid #5fb6de; border-radius: 6px; background: #12303d; color: #e8eef1; font-size: 12px; text-decoration: none;">Historique</a>
+      </div>
+    </div>
+    <span style="font-size: 12px; color: #9aacb5;">Sans exécution : « Aucune exécution depuis le démarrage du serveur »</span>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Quand (7 déclencheurs)</h2>
+    <div role="menu" aria-label="Déclencheurs" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitemradio" aria-checked="false" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Une porte ou une fenêtre change</div>
+      <div role="menuitemradio" aria-checked="false" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Une mesure franchit un seuil</div>
+      <div role="menuitemradio" aria-checked="false" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Une prise ou une lampe change</div>
+      <div role="menuitemradio" aria-checked="false" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Un appareil ne répond plus</div>
+      <div role="menuitemradio" aria-checked="true" style="display: flex; align-items: center; justify-content: space-between; height: 22px; padding: 0 10px; border-radius: 4px; background: #0b5f86; color: #ffffff;"><span>À une heure donnée</span><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></div>
+      <div role="menuitemradio" aria-checked="false" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Le mode de la maison change</div>
+      <div role="menuitemradio" aria-checked="false" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Une caméra détecte quelque chose</div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">+ Condition (5)</h2>
+    <div role="menu" aria-label="Conditions" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Plage horaire</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Porte ou fenêtre ouverte ou fermée</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Prise ou lampe allumée ou éteinte</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Mode de la maison</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Mesure au-dessus ou en dessous</div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">+ Action (6)</h2>
+    <div role="menu" aria-label="Actions" style="display: flex; flex-direction: column; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Notification macOS</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Allumer ou éteindre une prise ou lampe</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Ouvrir ou fermer un volet</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Ouvrir une adresse web</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Changer le mode de la maison</div>
+      <div role="menuitem" style="display: flex; align-items: center; height: 22px; padding: 0 10px;">Attendre</div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Aide › Variables des automatismes</h2>
+    <div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <dl style="margin: 0; display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; font-size: 12px;">
+        <dt style="font-family: ui-monospace, Menlo, monospace;">{appareil}</dt><dd style="margin: 0; color: #9aacb5;">l'appareil déclencheur</dd>
+        <dt style="font-family: ui-monospace, Menlo, monospace;">{valeur}</dt><dd style="margin: 0; color: #9aacb5;">sa valeur</dd>
+        <dt style="font-family: ui-monospace, Menlo, monospace;">{heure}</dt><dd style="margin: 0; color: #9aacb5;">l'heure</dd>
+        <dt style="font-family: ui-monospace, Menlo, monospace;">{regle}</dt><dd style="margin: 0; color: #9aacb5;">le nom de l'automatisme</dd>
+        <dt style="font-family: ui-monospace, Menlo, monospace;">{description}</dt><dd style="margin: 0; color: #9aacb5;">détection : ce qui est vu</dd>
+        <dt style="font-family: ui-monospace, Menlo, monospace;">{niveau}</dt><dd style="margin: 0; color: #9aacb5;">détection : le niveau de menace</dd>
+        <dt style="font-family: ui-monospace, Menlo, monospace;">{source}</dt><dd style="margin: 0; color: #9aacb5;">changement de mode : son origine</dd>
+      </dl>
+      <span style="font-size: 12px; color: #9aacb5;">Avec la description, l'automatisme attend qu'elle soit prête.</span>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Version plus récente</h2>
+    <div style="height: 150px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <h3 style="margin: 0; font-size: 13px; font-weight: 600;">Quand</h3>
+      <button type="button" aria-haspopup="menu" style="display: inline-flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 8px; border: 1px solid #f08a3c; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Inconnu<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
+      <span style="font-size: 12px; color: #f08a3c;">Déclencheur d'une version plus récente du serveur : choisissez-en un autre.</span>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Heure invalide</h2>
+    <div style="height: 150px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <h3 style="margin: 0; font-size: 13px; font-weight: 600;">Quand</h3>
+      <input type="text" value="25:00" aria-label="Heure" aria-invalid="true" style="width: 60px; height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #f27066; border-radius: 6px; color: #e8eef1; font: inherit;">
+      <span role="alert" style="font-size: 12px; color: #f27066;">Écrivez hh:mm, par exemple 22:00.</span>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Aucune action</h2>
+    <div style="height: 150px; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <h3 style="margin: 0; font-size: 13px; font-weight: 600;">Alors</h3>
+      <span style="color: #9aacb5;">Aucune action</span>
+      <a href="App-Automatismes-etats.dc.html" style="font-size: 12px; text-decoration: none;">+ Action</a>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Éditeur sans sélection</h2>
+    <div style="height: 150px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47; color: #9aacb5;">Sélectionnez ou créez un automatisme</div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Notification macOS</h2>
+    <div style="height: 170px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <div style="display: flex; flex-direction: column; gap: 4px;"><label for="titre" style="font-size: 12px; color: #9aacb5;">Titre</label><input id="titre" type="text" value="{regle}" style="height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font: inherit;"></div>
+      <div style="display: flex; flex-direction: column; gap: 4px;"><label for="message" style="font-size: 12px; color: #9aacb5;">Message</label><input id="message" type="text" value="{appareil} : {valeur} à {heure}" style="height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font: inherit;"></div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Ouvrir une adresse web</h2>
+    <div style="height: 170px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <div style="display: flex; flex-direction: column; gap: 4px;"><label for="url" style="font-size: 12px; color: #9aacb5;">Adresse</label><input id="url" type="text" value="https://exemple.fr/alerte" style="height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font: inherit;"></div>
+      <div style="display: flex; flex-direction: column; gap: 4px;"><label for="corps" style="font-size: 12px; color: #9aacb5;">Contenu à envoyer (facultatif)</label><input id="corps" type="text" style="height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font: inherit;"></div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Seuil</h2>
+    <div style="height: 170px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <div style="display: flex; gap: 8px;">
+        <button type="button" aria-haspopup="menu" style="height: 28px; padding: 0 8px; border: 1px solid #6a8190; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Température</button>
+        <button type="button" aria-haspopup="menu" style="height: 28px; padding: 0 8px; border: 1px solid #6a8190; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Thermomètre du salon</button>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button type="button" aria-haspopup="menu" style="height: 28px; padding: 0 8px; border: 1px solid #6a8190; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">dépasse</button>
+        <input type="text" value="26" aria-label="Valeur" style="width: 52px; height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font: inherit;"><span>°C</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;"><label for="pendant">pendant au moins</label><input id="pendant" type="text" value="0" style="width: 52px; height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font: inherit;"><span>min</span></div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Détection</h2>
+    <div style="height: 170px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+      <div style="display: flex; align-items: center; gap: 8px;"><span>Caméra</span><button type="button" aria-haspopup="menu" style="height: 28px; padding: 0 8px; border: 1px solid #6a8190; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Toutes</button></div>
+      <div role="group" aria-label="Détecte" style="display: flex; gap: 4px;">
+        <button type="button" aria-pressed="true" style="height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">Personne</button>
+        <button type="button" aria-pressed="false" style="height: 26px; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #9aacb5; font: inherit;">Chat</button>
+        <button type="button" aria-pressed="false" style="height: 26px; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #9aacb5; font: inherit;">Chien</button>
+        <button type="button" aria-pressed="false" style="height: 26px; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #9aacb5; font: inherit;">Véhicule</button>
+      </div>
+      <span style="font-size: 12px; color: #9aacb5;">Aucune case : n'importe quoi.</span>
+    </div>
+  </section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1560,"height":1140}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

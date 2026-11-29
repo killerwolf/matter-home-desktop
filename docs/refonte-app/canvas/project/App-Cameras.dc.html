@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Caméras</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 600px; height: 520px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <header style="flex: none; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px; background: #12202a; border-bottom: 1px solid #2a3c47;">
+    <div style="width: 60px; flex: none; display: flex; align-items: center; gap: 8px;">
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span>
+    </div>
+    <div style="flex: 1; display: flex; justify-content: center;">
+      <nav aria-label="Vues" style="display: flex; gap: 2px; padding: 2px; border: 1px solid #6a8190; border-radius: 7px; background: #0b151b;">
+        <a href="App-Appareils.dc.html" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; color: #9aacb5; text-decoration: none;">Appareils</a>
+        <a href="App-Plan.dc.html" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; color: #9aacb5; text-decoration: none;">Plan</a>
+        <a href="App-Cameras.dc.html" aria-current="page" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; background: #192a35; color: #e8eef1; font-weight: 600; text-decoration: none;">Caméras</a>
+      </nav>
+    </div>
+    <a href="App-Evenements.dc.html" style="flex: none; display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 6px; background: #192a35; border: 1px solid #2a3c47; color: #e8eef1; text-decoration: none;">Événements</a>
+    <a href="App-Mode.dc.html" aria-label="Mode de la maison : Présent" style="flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 14px; background: #ffc35a; color: #10232d; font-weight: 600; text-decoration: none;">Présent
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+    </a>
+  </header>
+
+  <main style="flex: 1; min-height: 0; box-sizing: border-box; display: grid; grid-template-columns: repeat(2, 282px); grid-auto-rows: 159px; gap: 8px; align-content: start; padding: 12px 14px; overflow: hidden;">
+
+    <a href="App-Camera-grand.dc.html" aria-label="Entrée, arrêtée en mode Présent" style="position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 10px; background: #141414; color: #dcdcdc; text-decoration: none;">
+      <span style="font-size: 12px;">Arrêtée en mode Présent</span>
+      <span style="position: absolute; left: 8px; bottom: 8px; padding: 1px 8px; border-radius: 6px; background: rgba(0,0,0,0.65); color: #ffffff;">Entrée</span>
+    </a>
+
+    <a href="App-Camera-grand.dc.html" aria-label="Garage, ne répond plus depuis hier 23:54" style="position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; border: 1px solid #f08a3c; border-radius: 10px; background: #141414; color: #f08a3c; text-decoration: none;">
+      <span style="display: flex; flex-direction: column; align-items: center; font-size: 12px;"><span>Ne répond plus</span><span style="color: #dcdcdc;">depuis hier 23:54</span></span>
+      <span style="position: absolute; left: 7px; bottom: 7px; padding: 1px 8px; border-radius: 6px; background: rgba(0,0,0,0.65); color: #ffffff;">Garage</span>
+    </a>
+
+    <a href="App-Camera-grand.dc.html" aria-label="Jardin, en direct" style="position: relative; display: block; overflow: hidden; border-radius: 10px; background: #141414;">
+      <svg aria-hidden="true" width="282" height="159" viewBox="0 0 282 159" preserveAspectRatio="xMidYMid slice" style="display: block;">
+        <rect width="282" height="159" fill="#5b6c76"></rect>
+        <rect y="78" width="282" height="81" fill="#34472f"></rect>
+        <path d="M0 78h282v-14H0z" fill="#4a3f36"></path>
+        <path d="M150 159 176 78h22l36 81z" fill="#6d675c"></path>
+        <circle cx="62" cy="58" r="30" fill="#24361f"></circle>
+        <rect x="58" y="76" width="8" height="30" fill="#3a2e24"></rect>
+      </svg>
+      <span style="position: absolute; left: 8px; bottom: 8px; padding: 1px 8px; border-radius: 6px; background: rgba(0,0,0,0.65); color: #ffffff;">Jardin</span>
+    </a>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":520}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

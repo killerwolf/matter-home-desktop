@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Liaison perdue</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 600px; height: 520px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <header style="flex: none; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 12px;">
+    <span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span>
+    <span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span>
+    <span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span>
+  </header>
+
+  <main style="flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding-bottom: 28px; text-align: center;">
+    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f08a3c" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"></path><path d="M8.5 16.4a5 5 0 0 1 7 0"></path><path d="M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5"></path><path d="M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-11.3-3.8"></path><path d="m2 2 20 20"></path></svg>
+    <h1 style="margin: 0; font-size: 15px; font-weight: 600;">Plus de connexion à la maison</h1>
+    <p style="margin: 0; color: #9aacb5;">Vérifiez que le Mac serveur est allumé.</p>
+    <div style="display: flex; gap: 8px; margin-top: 8px;">
+      <a href="App-Alertes.dc.html" style="display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; text-decoration: none;">Changer de serveur…</a>
+      <a href="App-Appareils.dc.html" style="display: inline-flex; align-items: center; height: 28px; padding: 0 14px; border-radius: 6px; background: #0b5f86; color: #ffffff; text-decoration: none;">Réessayer</a>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":520}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

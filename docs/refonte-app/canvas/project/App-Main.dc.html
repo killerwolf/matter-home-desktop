@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Carte et décisions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1500px; box-sizing: border-box; padding: 48px; display: flex; flex-direction: column; gap: 32px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 15px; line-height: 1.45;">
+
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <h1 style="margin: 0; font-size: 32px;">App « Ostal » : la carte, les décisions, la place gagnée</h1>
+    <p style="margin: 0; color: #9aacb5;">Usage visé : ouvrir, voir, allumer ou éteindre, fermer. Maquettes seulement : aucun code n'est touché avant votre validation.</p>
+  </div>
+
+  <section style="display: flex; flex-direction: column; gap: 10px; padding: 20px 24px; background: #12202a; border: 2px solid #ffc35a; border-radius: 10px;">
+    <h2 style="margin: 0; font-size: 20px;">Cinq décisions à valider</h2>
+    <ol style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px;">
+      <li><strong>Une barre fondue dans le titre</strong> (Appareils · Plan · Caméras), sans barre latérale ; le reste dans les menus. Autre choix : barre latérale comme le serveur.</li>
+      <li><strong>Fenêtre 600 × 520</strong> (440 × 400 au minimum) au lieu de 1280 × 800. Autre choix : 440 × 640, en hauteur.</li>
+      <li><strong>« Modifier le plan » et « Automatismes » dans leur propre fenêtre.</strong> Autre choix : tout dans la fenêtre principale.</li>
+      <li><strong>Prises : un clic sur l'interrupteur de la rangée</strong> coupe ou allume ; ailleurs, la fiche. Autre choix : comme aujourd'hui.</li>
+      <li><strong>« Enregistrer / Reprendre une sauvegarde »</strong> et <strong>« Supprimer d'Ostal »</strong> au lieu d'Exporter / Importer et d'Oublier.</li>
+    </ol>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 16px;">
+    <h2 style="margin: 0; font-size: 20px;">Enchaînements</h2>
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;">
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <h3 style="margin: 0; font-size: 15px;">Dans la fenêtre : la barre</h3>
+        <a href="App-Appareils.dc.html">Appareils ⌘1</a>
+        <a href="App-Plan.dc.html">Plan ⌘2</a>
+        <a href="App-Cameras.dc.html">Caméras ⌘3</a>
+        <a href="App-Mode.dc.html">Mode de la maison</a>
+        <a href="App-Appareils-alerte.dc.html">Un point à regarder</a>
+        <a href="App-Appareils-vide.dc.html">Aucun appareil</a>
+        <a href="App-Appareils-clair.dc.html">Thème clair</a>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <h3 style="margin: 0; font-size: 15px;">Un niveau plus loin (« ‹ », Échap)</h3>
+        <a href="App-Fiche-lampe.dc.html">Fiche : lampe ⌘I</a>
+        <a href="App-Fiche-prise.dc.html">Fiche : prise</a>
+        <a href="App-Fiche-capteur.dc.html">Fiche : capteur</a>
+        <a href="App-Fiche-volet.dc.html">Fiche : volet</a>
+        <a href="App-Fiche-muet.dc.html">Fiche : ne répond plus</a>
+        <a href="App-Fiche-large.dc.html">Fiche à droite (900 px)</a>
+        <a href="App-Camera-grand.dc.html">Caméra en grand</a>
+        <a href="App-Evenements.dc.html">Événements ⌥⌘E</a>
+        <a href="App-Temperatures.dc.html">Températures ⌘4</a>
+        <a href="App-Etats-quotidien.dc.html">États : fiches et messages</a>
+        <a href="App-Etats-plan.dc.html">États : plan</a>
+        <a href="App-Etats-cameras.dc.html">États : caméras</a>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <h3 style="margin: 0; font-size: 15px;">Fenêtres à part, feuilles, alertes</h3>
+        <a href="App-Plan-modifier.dc.html">Modifier le plan ⌘E</a>
+        <a href="App-Automatismes.dc.html">Automatismes ⌥⌘A</a>
+        <a href="App-Automatismes-etats.dc.html">Automatismes : états</a>
+        <a href="App-Reglages-serveur.dc.html">Réglages ⌘, : Serveur</a>
+        <a href="App-Reglages-connexions.dc.html">Réglages : Connexions</a>
+        <a href="App-Reglages-journal.dc.html">Réglages : Journal</a>
+        <a href="App-Reglages-etats.dc.html">Réglages : états</a>
+        <a href="App-Feuilles.dc.html">Feuilles</a>
+        <a href="App-Alertes.dc.html">Alertes natives</a>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 16px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+        <h3 style="margin: 0; font-size: 15px;">Menus et connexion</h3>
+        <a href="App-Barre-menus.dc.html">Barre de menus macOS</a>
+        <a href="App-Menus-contextuels.dc.html">Menus contextuels</a>
+        <a href="App-Connexion.dc.html">Connexion : serveur trouvé</a>
+        <a href="App-Connexion-adresse.dc.html">Connexion : adresse à la main</a>
+        <a href="App-Certificat.dc.html">Certificat et versions</a>
+        <a href="App-Liaison-perdue.dc.html">Plus de connexion à la maison</a>
+        <a href="App-Connexion-etats.dc.html">États de la connexion</a>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 10px;">
+    <h2 style="margin: 0; font-size: 20px;">Place gagnée</h2>
+    <p style="margin: 0; color: #9aacb5;">Calculée d'après le code actuel et les maquettes, pas mesurée sur une app construite.</p>
+    <table style="width: 100%; border-collapse: collapse; background: #12202a; border: 1px solid #2a3c47;">
+      <thead>
+        <tr style="text-align: left; color: #9aacb5;"><th style="padding: 10px 16px;">Écran</th><th style="padding: 10px 16px;">Aujourd'hui</th><th style="padding: 10px 16px;">Refonte</th></tr>
+      </thead>
+      <tbody>
+        <tr style="border-top: 1px solid #2a3c47;"><td style="padding: 10px 16px;">Fenêtre</td><td style="padding: 10px 16px;">1280 × 828 (1,06 million de px²)</td><td style="padding: 10px 16px;">600 × 520 (0,31 million) : − 71 %</td></tr>
+        <tr style="border-top: 1px solid #2a3c47;"><td style="padding: 10px 16px;">Cadre permanent</td><td style="padding: 10px 16px;">186 px de haut</td><td style="padding: 10px 16px;">44 px (74 avec une alerte)</td></tr>
+        <tr style="border-top: 1px solid #2a3c47;"><td style="padding: 10px 16px;">Appareils : premier appareil / une tuile</td><td style="padding: 10px 16px;">≈ 205 px du haut / 192 × 112</td><td style="padding: 10px 16px;">≈ 80 px / ≈ 185 × 52 : − 55 %</td></tr>
+        <tr style="border-top: 1px solid #2a3c47;"><td style="padding: 10px 16px;">Fiche</td><td style="padding: 10px 16px;">colonne de 360 px, actions comprises</td><td style="padding: 10px 16px;">remplace la liste, aucune action rare</td></tr>
+        <tr style="border-top: 1px solid #2a3c47;"><td style="padding: 10px 16px;">Plan : outils propres à la vue</td><td style="padding: 10px 16px;">≈ 50 px (≈ 85 en modification)</td><td style="padding: 10px 16px;">0 (modification dans sa fenêtre)</td></tr>
+        <tr style="border-top: 1px solid #2a3c47;"><td style="padding: 10px 16px;">Caméras : colonne Événements</td><td style="padding: 10px 16px;">360 px (28 % de la largeur)</td><td style="padding: 10px 16px;">0 par défaut</td></tr>
+        <tr style="border-top: 1px solid #2a3c47;"><td style="padding: 10px 16px;">Températures : au-dessus du graphique</td><td style="padding: 10px 16px;">≈ 90 px</td><td style="padding: 10px 16px;">≈ 50 px</td></tr>
+        <tr style="border-top: 1px solid #2a3c47;"><td style="padding: 10px 16px;">Automatismes : une ligne de liste</td><td style="padding: 10px 16px;">≈ 98 px</td><td style="padding: 10px 16px;">44 px</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

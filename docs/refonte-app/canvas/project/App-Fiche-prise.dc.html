@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Fiche prise</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 600px; height: 520px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <header style="flex: none; position: relative; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 12px; background: #12202a; border-bottom: 1px solid #2a3c47;">
+    <div style="width: 60px; flex: none; display: flex; align-items: center; gap: 8px;">
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span>
+    </div>
+    <a href="App-Appareils.dc.html" style="display: inline-flex; align-items: center; height: 28px; color: #5fb6de; text-decoration: none;">‹ Appareils</a>
+    <h1 style="position: absolute; left: 180px; right: 180px; margin: 0; text-align: center; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Frigo</h1>
+    <button type="button" aria-label="Plus d'options pour Frigo" aria-haspopup="menu" style="margin-left: auto; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #9aacb5; display: inline-flex; align-items: center; justify-content: center;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg></button>
+    <a href="App-Mode.dc.html" aria-label="Mode de la maison : Présent" style="flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; box-sizing: border-box; padding: 0 10px; border-radius: 14px; background: #ffc35a; color: #10232d; font-weight: 600; text-decoration: none;">Présent
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+    </a>
+  </header>
+
+  <main style="flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; overflow: hidden;">
+
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#5fb6de" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M12 22v-5"></path><path d="M9 8V2M15 8V2"></path><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"></path></svg>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-size: 26px; font-weight: 600; line-height: 1.2;">86 W</span>
+        <span style="font-size: 12px; color: #9aacb5;">Cuisine</span>
+      </div>
+      <button type="button" role="switch" aria-checked="true" aria-label="Frigo allumé" style="flex: none; width: 34px; height: 20px; padding: 2px; border: 0; border-radius: 10px; background: #4cc07e; display: flex; justify-content: flex-end;"><span style="width: 16px; height: 16px; border-radius: 50%; background: #ffffff;"></span></button>
+    </div>
+
+    <div role="group" aria-label="Période" style="align-self: flex-start; display: flex; gap: 2px; padding: 2px; border: 1px solid #6a8190; border-radius: 7px;">
+      <button type="button" aria-pressed="false" style="height: 22px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent; color: #9aacb5; font: inherit;">15 min</button>
+      <button type="button" aria-pressed="false" style="height: 22px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent; color: #9aacb5; font: inherit;">1 h</button>
+      <button type="button" aria-pressed="true" style="height: 22px; padding: 0 12px; border: 0; border-radius: 5px; background: #192a35; color: #e8eef1; font: inherit; font-weight: 600;">24 h</button>
+      <button type="button" aria-pressed="false" style="height: 22px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent; color: #9aacb5; font: inherit;">7 j</button>
+    </div>
+
+    <figure style="margin: 0; padding: 8px 10px 4px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+      <div style="display: flex; gap: 8px;">
+        <div style="width: 40px; height: 130px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-size: 12px; line-height: 1; color: #9aacb5;"><span>150 W</span><span>75</span><span>0</span></div>
+        <svg role="img" aria-label="Puissance sur 24 heures" viewBox="0 0 500 130" preserveAspectRatio="none" style="flex: 1; min-width: 0; height: 130px;">
+          <path d="M0 1H500M0 65H500M0 129H500" stroke="#2a3c47" fill="none" vector-effect="non-scaling-stroke"></path>
+          <path d="M0 126H40V54H85V125H140V57H180V126H240V52H290V124H335V55H380V126H430V55H500" fill="none" stroke="#5fb6de" stroke-width="1.75" vector-effect="non-scaling-stroke"></path>
+        </svg>
+      </div>
+      <div style="display: flex; justify-content: space-between; margin: 4px 0 0 48px; font-size: 12px; color: #9aacb5;"><span>18:30</span><span>00:30</span><span>06:30</span><span>12:30</span><span>18:30</span></div>
+    </figure>
+
+    <span style="font-size: 12px; color: #9aacb5;">Compteur : 12,4 kWh</span>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":520}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

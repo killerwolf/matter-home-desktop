@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Alertes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 1200px; height: 700px; box-sizing: border-box; position: relative; display: flex; justify-content: center; align-items: flex-start; gap: 16px; padding: 24px 0; overflow: hidden; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <div style="width: 280px; display: flex; flex-direction: column; gap: 18px;">
+
+    <div role="alertdialog" aria-label="Supprimer un appareil" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+      <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Supprimer « Frigo » d'Ostal ?</span>
+        <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Il reste dans l'app Maison.</p>
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font: inherit;">Supprimer</button>
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">Annuler</button>
+        </div>
+      </div>
+    </div>
+
+    <div role="alertdialog" aria-label="Supprimer un pont" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+      <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Supprimer le pont « Pont du bureau » d'Ostal ?</span>
+        <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">« Volet du bureau », « Thermomètre du bureau » et « Prise du bureau » partent avec lui. Tout reste dans l'app Maison.</p>
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font: inherit;">Supprimer</button>
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">Annuler</button>
+        </div>
+      </div>
+    </div>
+
+    <div role="alertdialog" aria-label="Supprimer l'historique" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+      <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Supprimer l'historique de «&nbsp;Thermomètre&nbsp;»&nbsp;?</span>
+        <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Toutes ses mesures seront effacées du serveur.</p>
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font: inherit;">Supprimer</button>
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">Annuler</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div style="width: 280px; display: flex; flex-direction: column; gap: 18px;">
+
+    <div role="alertdialog" aria-label="Se déconnecter" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+      <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Se déconnecter ?</span>
+        <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Il faudra se reconnecter avec le mot de passe.</p>
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+          <button type="button" style="flex: 1.4; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font: inherit; white-space: nowrap;">Se déconnecter</button>
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">Annuler</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <div role="alertdialog" aria-label="Changer de serveur, accès gardé" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+        <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg></span>
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+          <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Changer de serveur ?</span>
+          <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Votre accès à ce serveur est gardé : vous pourrez y revenir.</p>
+          <div style="display: flex; gap: 8px; margin-top: 12px;">
+            <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font: inherit;">Changer</button>
+            <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">Annuler</button>
+          </div>
+        </div>
+      </div>
+      <span style="font-size: 11px; color: #9aacb5;">Depuis « Plus de connexion à la maison »</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <div role="alertdialog" aria-label="Changer de serveur, accès retiré" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+        <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg></span>
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+          <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Changer de serveur ?</span>
+          <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Votre accès à ce serveur est retiré : il faudra le mot de passe pour y revenir.</p>
+          <div style="display: flex; gap: 8px; margin-top: 12px;">
+            <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font: inherit;">Changer</button>
+            <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">Annuler</button>
+          </div>
+        </div>
+      </div>
+      <span style="font-size: 11px; color: #9aacb5;">Depuis les Réglages ou « Versions incompatibles »</span>
+    </div>
+
+    <div role="alertdialog" aria-label="Retirer le code de vérification" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+      <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Retirer le code de vérification de ce serveur ?</span>
+        <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Votre accès est retiré aussi : il faudra approuver le code et se reconnecter.</p>
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font: inherit;">Retirer</button>
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">Annuler</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div style="width: 280px; display: flex; flex-direction: column; gap: 18px;">
+
+    <div role="alertdialog" aria-label="Couper une connexion" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+      <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Couper la connexion « iPhone de Léa » ?</span>
+        <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Il faudra se reconnecter avec le mot de passe.</p>
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font: inherit;">Couper</button>
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">Annuler</button>
+        </div>
+      </div>
+    </div>
+
+    <div role="alertdialog" aria-label="Supprimer un étage" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+      <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Supprimer l'étage « Étage 2 » ?</span>
+        <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Ses pièces et ses objets seront retirés du plan.</p>
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font: inherit;">Supprimer</button>
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">Annuler</button>
+        </div>
+      </div>
+    </div>
+
+    <div role="alertdialog" aria-label="Supprimer un automatisme" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+      <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Supprimer «&nbsp;Lumière du soir&nbsp;»&nbsp;?</span>
+        <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Cet automatisme ne s'exécutera plus.</p>
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font: inherit;">Supprimer</button>
+          <button type="button" style="flex: 1; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">Annuler</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div style="width: 280px; display: flex; flex-direction: column; gap: 18px;">
+
+    <div role="alertdialog" aria-label="Modifications non enregistrées" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+      <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Modifications non enregistrées</span>
+        <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Le plan serait perdu : la liaison avec le serveur est coupée.</p>
+        <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 12px;">
+          <button type="button" style="height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">Rester</button>
+          <button type="button" style="height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font: inherit;">Quitter sans enregistrer</button>
+        </div>
+      </div>
+    </div>
+
+    <div role="alertdialog" aria-label="Annuler mes changements" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+      <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Annuler mes changements ?</span>
+        <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Vos changements du plan non enregistrés seront perdus.</p>
+        <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 12px;">
+          <button type="button" style="height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">Garder mes changements</button>
+          <button type="button" style="height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: rgba(255,255,255,0.16); color: #f5f5f7; font: inherit;">Annuler mes changements</button>
+        </div>
+      </div>
+    </div>
+
+    <div role="alertdialog" aria-label="Reprise acceptée" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+      <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Reprise acceptée</span>
+        <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Le serveur redémarre : la connexion va se couper puis revenir d'elle-même.</p>
+        <div style="display: flex; flex-direction: column; margin-top: 12px;">
+          <button type="button" style="height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">OK</button>
+        </div>
+      </div>
+    </div>
+
+    <div role="alertdialog" aria-label="Échec de sauvegarde" style="display: flex; gap: 12px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #2f2f32; border: 1px solid rgba(255,255,255,0.16);">
+      <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 8px; background: #0b5f86; display: flex; align-items: center; justify-content: center; color: #ffffff;"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V11a8 8 0 0 1 16 0v10"></path><path d="M9 21v-8a3 3 0 0 1 6 0v8"></path></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" style="position: absolute; right: -6px; bottom: -5px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" fill="#f08a3c" stroke="#2f2f32" stroke-width="1.5"></path><path d="M12 9v4M12 17h.01" stroke="#10232d" stroke-width="2.25" stroke-linecap="round"></path></svg></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+        <span style="font-weight: 600; line-height: 16px; color: #f5f5f7;">Sauvegarde non enregistrée</span>
+        <p style="margin: 3px 0 0; font-size: 11px; line-height: 14px; color: #d1d1d6;">Le serveur n'a pas répondu à temps.</p>
+        <div style="display: flex; flex-direction: column; margin-top: 12px;">
+          <button type="button" style="height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #0a64d4; color: #ffffff; font: inherit;">OK</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":700}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Reglages serveur</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 520px; height: 420px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <header style="flex: none; height: 28px; position: relative; display: flex; align-items: center; justify-content: center; background: #192a35;">
+    <div style="position: absolute; left: 12px; display: flex; gap: 8px;">
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e;"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840;"></span>
+    </div>
+    <h1 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Réglages</h1>
+  </header>
+
+  <div style="flex: none; display: flex; justify-content: center; padding: 10px 0; background: #12202a; border-bottom: 1px solid #2a3c47;">
+    <nav aria-label="Volets" style="display: flex; gap: 2px; padding: 2px; border: 1px solid #6a8190; border-radius: 7px; background: #0b151b;">
+      <a href="App-Reglages-serveur.dc.html" aria-current="page" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; background: #192a35; color: #e8eef1; font-weight: 600; text-decoration: none;">Serveur</a>
+      <a href="App-Reglages-connexions.dc.html" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; color: #9aacb5; text-decoration: none;">Connexions</a>
+      <a href="App-Reglages-journal.dc.html" style="display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 5px; color: #9aacb5; text-decoration: none;">Journal</a>
+    </nav>
+  </div>
+
+  <main style="flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px 20px; overflow: hidden;">
+    <dl style="margin: 0; display: grid; grid-template-columns: 140px 1fr; align-items: center; row-gap: 6px; column-gap: 12px;">
+      <dt style="color: #9aacb5;">Compte</dt>
+      <dd style="margin: 0;">Hamdi</dd>
+      <dt style="color: #9aacb5;">Version</dt>
+      <dd style="margin: 0;">1.0.0</dd>
+      <dt style="color: #9aacb5; align-self: start;">Code de vérification</dt>
+      <dd style="margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; display: flex; flex-direction: column;"><span>0000 1111 2222 3333 4444 5555 6666 7777</span><span>8888 9999 AAAA BBBB CCCC DDDD EEEE FFFF</span></dd>
+    </dl>
+    <section style="display: flex; flex-direction: column; gap: 6px; border-top: 1px solid #2a3c47; padding-top: 10px;">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Comment ce Mac joint la maison</h2>
+      <div style="display: flex; align-items: center; gap: 10px; height: 44px; box-sizing: border-box; padding: 0 10px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><span>Sur le réseau de la maison</span><span style="font-size: 12px; color: #9aacb5;">192.168.1.20:8443</span></span>
+        <span style="font-size: 12px; color: #4cc07e;">Répond</span>
+        <button type="button" aria-label="Copier l'adresse locale" style="height: 24px; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Copier</button>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; height: 44px; box-sizing: border-box; padding: 0 10px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47;">
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><span>À distance, par Tailscale</span><span style="font-size: 12px; color: #9aacb5;">maison.exemple.fr</span></span>
+        <span style="font-size: 12px; color: #9aacb5;">Actif</span>
+        <button type="button" aria-label="Copier l'adresse à distance" style="height: 24px; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Copier</button>
+      </div>
+      <div><button type="button" style="height: 24px; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Chercher à nouveau</button></div>
+    </section>
+    <div style="margin-top: auto; display: flex; justify-content: space-between; gap: 8px;">
+      <a href="App-Alertes.dc.html" style="display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; text-decoration: none;">Changer de serveur…</a>
+      <a href="App-Alertes.dc.html" style="display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; text-decoration: none;">Se déconnecter…</a>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":520,"height":420}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

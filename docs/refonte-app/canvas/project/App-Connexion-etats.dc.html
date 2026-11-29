@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App Connexion etats</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 1860px; height: 640px; box-sizing: border-box; position: relative; display: grid; grid-template-columns: repeat(5, 352px); justify-content: center; align-content: start; gap: 20px 16px; padding: 16px 0; overflow: hidden; background: #070f13; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Connexion au serveur</h2>
+    <div role="status" style="height: 270px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5fb6de" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"></path></svg>Connexion au serveur…
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Recherche</h2>
+    <div style="height: 270px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <span role="status" style="display: flex; align-items: center; gap: 8px;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5fb6de" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"></path></svg>Recherche de la maison…</span>
+      <a href="App-Connexion-adresse.dc.html" style="font-size: 12px; text-decoration: none;">Saisir une adresse à la main</a>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Plusieurs serveurs</h2>
+    <div style="height: 270px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 0 24px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <button type="button" aria-pressed="true" style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 12px; border: 2px solid #5fb6de; border-radius: 10px; background: #12303d; color: #e8eef1; font: inherit;">Mac de la maison<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5fb6de" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></button>
+      <button type="button" aria-pressed="false" style="display: flex; align-items: center; height: 44px; padding: 0 13px; border: 1px solid #2a3c47; border-radius: 10px; background: #12202a; color: #e8eef1; font: inherit;">Mac de l'atelier</button>
+      <a href="App-Connexion-adresse.dc.html" style="align-self: flex-end; font-size: 12px; text-decoration: none;">Saisir une adresse à la main</a>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Envoi en cours</h2>
+    <div style="height: 270px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 0 24px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <div style="display: flex; flex-direction: column; gap: 4px;"><label for="id-envoi" style="font-size: 12px; color: #9aacb5;">Identifiant</label><input id="id-envoi" type="text" value="Hamdi" disabled style="height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #9aacb5; font: inherit;"></div>
+      <div style="display: flex; flex-direction: column; gap: 4px;"><label for="mdp-envoi" style="font-size: 12px; color: #9aacb5;">Mot de passe</label><input id="mdp-envoi" type="password" disabled style="height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #9aacb5; font: inherit;"></div>
+      <button type="button" disabled style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 28px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"></path></svg>Se connecter</button>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Accès expiré</h2>
+    <div style="height: 270px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 0 24px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <div role="alert" style="padding: 8px 10px; border-radius: 6px; background: #552a12;">Votre accès a expiré ou a été retiré : reconnectez-vous.</div>
+      <div style="display: flex; flex-direction: column; gap: 4px;"><label for="mdp-expire" style="font-size: 12px; color: #9aacb5;">Mot de passe</label><input id="mdp-expire" type="password" style="height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font: inherit;"></div>
+      <button type="button" style="height: 28px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">Se connecter</button>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Modifications abandonnées</h2>
+    <div style="height: 270px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 0 24px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <div role="alert" style="padding: 8px 10px; border-radius: 6px; background: #552a12;">Vos modifications non enregistrées du plan ont été abandonnées.</div>
+      <div style="display: flex; flex-direction: column; gap: 4px;"><label for="mdp-abandon" style="font-size: 12px; color: #9aacb5;">Mot de passe</label><input id="mdp-abandon" type="password" style="height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #6a8190; border-radius: 6px; color: #e8eef1; font: inherit;"></div>
+      <button type="button" style="height: 28px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">Se connecter</button>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Trop de tentatives</h2>
+    <div style="height: 270px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 0 24px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <div style="display: flex; flex-direction: column; gap: 4px;"><label for="mdp-trop" style="font-size: 12px; color: #9aacb5;">Mot de passe</label><input id="mdp-trop" type="password" aria-invalid="true" style="height: 28px; box-sizing: border-box; padding: 0 8px; background: #0b151b; border: 1px solid #f27066; border-radius: 6px; color: #e8eef1; font: inherit;"><span role="alert" style="font-size: 12px; color: #f27066;">Trop de tentatives : réessayez dans 30 s.</span></div>
+      <button type="button" style="height: 28px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">Se connecter</button>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Erreur d'adresse, serveur trouvé</h2>
+    <div style="height: 270px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 0 24px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <button type="button" aria-pressed="true" aria-describedby="trouve-erreur" style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 12px; border: 2px solid #f27066; border-radius: 10px; background: #12202a; color: #e8eef1; font: inherit;">Mac de la maison</button>
+      <span id="trouve-erreur" role="alert" style="font-size: 12px; color: #f27066;">Le serveur n'a pas répondu à temps.</span>
+      <a href="App-Connexion-adresse.dc.html" style="align-self: flex-end; font-size: 12px; text-decoration: none;">Saisir une adresse à la main</a>
+      <button type="button" style="height: 28px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">Se connecter</button>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Après « Changer de serveur »</h2>
+    <div style="height: 270px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 0 24px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <button type="button" aria-pressed="true" style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 12px; border: 2px solid #5fb6de; border-radius: 10px; background: #12303d; color: #e8eef1; font: inherit;">Mac de l'atelier<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5fb6de" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></button>
+      <button type="button" style="height: 28px; border: 0; border-radius: 6px; background: #0b5f86; color: #ffffff; font: inherit;">Se connecter</button>
+      <a href="App-Appareils.dc.html" style="display: flex; align-items: center; justify-content: center; height: 28px; box-sizing: border-box; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; text-decoration: none;">Revenir à ce serveur</a>
+    </div>
+  </section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1860,"height":640}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

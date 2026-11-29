@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App États du quotidien</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 1200px; height: 800px; box-sizing: border-box; position: relative; display: grid; grid-template-columns: repeat(4, 276px); grid-template-rows: repeat(3, 240px); gap: 16px; justify-content: center; align-content: center; overflow: hidden; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Volet Somfy</h2>
+    <div style="flex: 1; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #0b151b; border: 1px solid #2a3c47; border-radius: 10px;">
+      <div style="display: flex; flex-direction: column;">
+        <span style="font-size: 26px; font-weight: 600; line-height: 1.2;">Fermé</span>
+        <span style="font-size: 12px; color: #9aacb5;">Salon · Par TaHoma</span>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+        <button type="button" style="height: 28px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Ouvrir</button>
+        <button type="button" style="height: 28px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Fermer</button>
+      </div>
+      <span style="font-size: 12px; color: #9aacb5;">État d'après le dernier ordre d'Ostal.</span>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Volet sans position</h2>
+    <div style="flex: 1; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #2a3c47; border-radius: 10px;">
+      <div style="display: flex; flex-direction: column;">
+        <span style="font-size: 15px; font-weight: 600;">Volet</span>
+        <span style="font-size: 12px; color: #9aacb5;">Bureau</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+        <button type="button" style="height: 28px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Ouvrir</button>
+        <button type="button" style="height: 28px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Arrêter</button>
+        <button type="button" style="height: 28px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Fermer</button>
+      </div>
+      <span style="font-size: 12px; color: #9aacb5;">Ce volet ne dit pas sa position.</span>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Volet en mouvement</h2>
+    <div style="flex: 1; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #2a3c47; border-radius: 10px;">
+      <div style="display: flex; flex-direction: column;">
+        <span style="font-size: 26px; font-weight: 600; line-height: 1.2;">Ouvert à 35 %</span>
+        <span role="status" style="font-size: 12px; color: #5fb6de;">Ouverture en cours</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+        <button type="button" style="height: 28px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Ouvrir</button>
+        <button type="button" style="height: 28px; border: 1px solid #5fb6de; border-radius: 6px; background: #12303d; color: #e8eef1; font: inherit;">Arrêter</button>
+        <button type="button" style="height: 28px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Fermer</button>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Position pas encore lue</h2>
+    <div style="flex: 1; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #2a3c47; border-radius: 10px;">
+      <div style="display: flex; flex-direction: column;">
+        <span style="font-size: 15px; font-weight: 600; color: #9aacb5;">Position inconnue</span>
+        <span style="font-size: 12px; color: #9aacb5;">Chambre</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+        <button type="button" style="height: 28px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Ouvrir</button>
+        <button type="button" style="height: 28px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Arrêter</button>
+        <button type="button" style="height: 28px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Fermer</button>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Lecture de l'historique</h2>
+    <div role="status" style="flex: 1; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px; color: #9aacb5;">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5fb6de" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.2-8.6"></path></svg>
+      <span>Lecture de l'historique…</span>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Historique en échec</h2>
+    <div role="alert" style="flex: 1; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+      <span>Historique indisponible</span>
+      <button type="button" style="height: 28px; padding: 0 12px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Réessayer</button>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Appareil jamais joint</h2>
+    <div style="flex: 1; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #2a3c47; border-radius: 10px;">
+      <a href="App-Fiche-capteur.dc.html" style="display: flex; align-items: center; gap: 10px; height: 52px; box-sizing: border-box; padding: 0 10px; border-radius: 10px; background: #12202a; border: 1px solid #2a3c47; color: #e8eef1; text-decoration: none;">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9aacb5" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none; opacity: 0.5;"><path d="M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"></path></svg>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><span>Thermomètre</span><span style="font-size: 12px; color: #9aacb5;">Connexion…</span></span>
+      </a>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Notification d'un automatisme</h2>
+    <div style="flex: 1; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-end; padding: 10px; border: 1px solid #2a3c47; border-radius: 10px;">
+      <div role="status" style="width: 100%; box-sizing: border-box; display: flex; align-items: flex-start; gap: 8px; padding: 8px 4px 8px 10px; background: #12202a; border: 1px solid #2a3c47; border-radius: 8px;">
+        <svg aria-hidden="true" width="16" height="18" viewBox="0 0 24 24" fill="none" stroke="#5fb6de" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg>
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column;">
+          <span style="font-weight: 600;">Porte d'entrée</span>
+          <span style="font-size: 12px; color: #9aacb5;">Ouverte depuis 10 minutes.</span>
+        </div>
+        <button type="button" aria-label="Fermer la notification" style="flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #9aacb5; display: inline-flex; align-items: center; justify-content: center;"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Ajout en arrière-plan</h2>
+    <div style="flex: 1; box-sizing: border-box; display: flex; flex-direction: column; border: 1px solid #2a3c47; border-radius: 10px; overflow: hidden;">
+      <div role="status" style="height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #12303d;">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5fb6de" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.2-8.6"></path></svg>
+        <span style="flex: 1;">Ajout en cours…</span>
+        <a href="App-Feuilles.dc.html" style="font-weight: 600; color: #e8eef1;">Voir</a>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Export CSV</h2>
+    <div style="flex: 1; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #2a3c47; border-radius: 10px;">
+      <div role="status" style="display: flex; gap: 8px; font-size: 12px; color: #4cc07e;">
+        <svg aria-hidden="true" width="14" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M20 6 9 17l-5-5"></path></svg>
+        <span>CSV enregistré dans Téléchargements</span>
+      </div>
+      <div role="alert" style="display: flex; gap: 8px; font-size: 12px; color: #f27066;">
+        <svg aria-hidden="true" width="14" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+        <span>Export impossible : le serveur n'a pas répondu.</span>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">Mode hors connexion</h2>
+    <div style="flex: 1; box-sizing: border-box; display: flex; align-items: flex-start; justify-content: flex-end; padding: 12px; background: #12202a; border: 1px solid #2a3c47; border-radius: 10px;">
+      <button type="button" disabled title="Mode indisponible sans connexion" style="display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: 1px solid #2a3c47; border-radius: 14px; background: #192a35; color: #9aacb5; font: inherit; font-weight: 600;">Présent
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
+      </button>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600;">« Voir » avec plusieurs points</h2>
+    <div style="flex: 1; box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; border: 1px solid #2a3c47; border-radius: 10px; overflow: hidden;">
+      <div style="align-self: stretch; height: 30px; display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; background: #552a12; font-weight: 600; text-decoration: underline;">Voir</div>
+      <div role="menu" aria-label="Voir" style="width: 160px; box-sizing: border-box; display: flex; flex-direction: column; margin-right: 8px; padding: 5px; background: #192a35; border: 1px solid #2a3c47; border-radius: 8px;">
+        <a role="menuitem" href="App-Fiche-muet.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 4px; background: #0b5f86; color: #ffffff; text-decoration: none;">Porte d'entrée</a>
+        <a role="menuitem" href="App-Cameras.dc.html" style="display: flex; align-items: center; height: 22px; padding: 0 10px; color: #e8eef1; text-decoration: none;">Garage</a>
+      </div>
+    </div>
+  </section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":800}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

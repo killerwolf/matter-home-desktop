@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>App États des caméras</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 1200px; height: 900px; box-sizing: border-box; display: grid; grid-template-columns: repeat(4, 283px); grid-template-rows: repeat(3, 281px); gap: 12px; padding: 16px; overflow: hidden; background: #05090c; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; line-height: 1.4;">
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Mosaïque vide</h2>
+    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <span style="font-weight: 600;">Aucune caméra</span>
+      <span style="font-size: 12px; color: #9aacb5;">Elles s'ajoutent dans Ostal Server.</span>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Vérification</h2>
+    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 10px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <div style="position: relative; height: 148px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #141414; color: #dcdcdc; font-size: 12px;">
+        <span>Vérification en cours…</span>
+        <span style="position: absolute; left: 8px; bottom: 8px; padding: 1px 8px; border-radius: 6px; background: rgba(0,0,0,0.65); color: #ffffff; font-size: 13px;">Jardin</span>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Image fixe en chargement</h2>
+    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 10px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <div style="position: relative; height: 148px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #141414; color: #dcdcdc; font-size: 12px;">
+        <span>Image en cours de chargement…</span>
+        <span style="position: absolute; left: 8px; bottom: 8px; padding: 1px 8px; border-radius: 6px; background: rgba(0,0,0,0.65); color: #ffffff; font-size: 13px;">Entrée</span>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Image fixe en échec</h2>
+    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 10px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <div style="position: relative; height: 148px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #141414; color: #dcdcdc; font-size: 12px;">
+        <span>Pas d'image : image illisible</span>
+        <span style="position: absolute; left: 8px; bottom: 8px; padding: 1px 8px; border-radius: 6px; background: rgba(0,0,0,0.65); color: #ffffff; font-size: 13px;">Garage</span>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Au-delà de 4 directs, sans image</h2>
+    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 10px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <div style="position: relative; height: 148px; box-sizing: border-box; padding: 0 20px; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 10px; background: #141414; color: #dcdcdc; font-size: 12px;">
+        <span>4 directs au maximum : ouvrez la caméra</span>
+        <span style="position: absolute; left: 8px; bottom: 8px; padding: 1px 8px; border-radius: 6px; background: rgba(0,0,0,0.65); color: #ffffff; font-size: 13px;">Terrasse</span>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">En grand, en panne</h2>
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <div style="display: flex; justify-content: space-between;"><a href="App-Cameras.dc.html" style="text-decoration: none;">‹ Caméras</a><span style="font-weight: 600;">Garage</span><span style="width: 66px;"></span></div>
+      <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 16px; text-align: center; border-radius: 6px; background: #141414; color: #dcdcdc;">
+        <span>Le serveur a refusé cette vidéo.</span>
+        <button type="button" style="height: 28px; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Réessayer</button>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Format vidéo non lu</h2>
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <div style="display: flex; justify-content: space-between;"><a href="App-Cameras.dc.html" style="text-decoration: none;">‹ Caméras</a><span style="font-weight: 600;">Entrée</span><span style="width: 66px;"></span></div>
+      <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 16px; text-align: center; border-radius: 6px; background: #141414; color: #dcdcdc;">
+        <span>Format H.265 non lu : choisissez H.264 dans les réglages de la caméra.</span>
+        <button type="button" style="height: 28px; padding: 0 14px; border: 1px solid #2a3c47; border-radius: 6px; background: #192a35; color: #e8eef1; font: inherit;">Réessayer</button>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Qualité : une seule vidéo, à distance</h2>
+    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 10px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <div role="menu" aria-label="Clic droit sur une caméra à une seule vidéo" style="width: 190px; box-sizing: border-box; display: flex; flex-direction: column; padding: 4px; border-radius: 8px; background: #192a35; border: 1px solid #2a3c47;">
+        <button type="button" role="menuitem" style="height: 22px; padding: 0 8px 0 22px; border: 0; background: transparent; color: #e8eef1; font: inherit; text-align: left;">Voir en grand</button>
+        <button type="button" role="menuitemcheckbox" aria-checked="true" disabled title="Cette caméra n'a qu'une vidéo, en haute qualité." style="height: 22px; padding: 0 8px; border: 0; background: transparent; color: #6a8190; font: inherit; text-align: left; display: flex; align-items: center; gap: 4px;"><span aria-hidden="true" style="width: 10px;">✓</span>Qualité haute</button>
+        <button type="button" role="menuitem" style="height: 22px; padding: 0 8px 0 22px; border: 0; background: transparent; color: #e8eef1; font: inherit; text-align: left;">Événements</button>
+      </div>
+      <span role="tooltip" style="max-width: 230px; padding: 3px 8px; border-radius: 6px; background: #12202a; border: 1px solid #2a3c47; font-size: 12px; text-align: center;">Cette caméra n'a qu'une vidéo, en haute qualité.</span>
+      <p style="margin: 8px 0 0; font-size: 12px; color: #9aacb5; text-align: center;">À distance, la qualité haute est lourde.</p>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Événements : aucun</h2>
+    <div style="flex: 1; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <span style="color: #9aacb5;">Rien depuis 7 jours</span>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Événements : chargement</h2>
+    <div role="status" style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47; color: #9aacb5;">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.6"></path></svg>
+      <span>Chargement…</span>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Événements : lecture impossible</h2>
+    <div role="alert" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <span style="color: #f27066;">Événements indisponibles</span>
+      <span style="font-size: 12px; color: #9aacb5;">Le serveur ne répond pas.</span>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 6px; min-height: 0;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; color: #9aacb5;">Clip en erreur</h2>
+    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 10px; border-radius: 10px; background: #0b151b; border: 1px solid #2a3c47;">
+      <div style="display: flex; align-items: baseline; gap: 8px;"><strong style="font-weight: 600;">Personne</strong><span style="font-size: 12px; color: #9aacb5;">Entrée · 14:05</span></div>
+      <div role="alert" style="height: 148px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: #141414; color: #f27066; font-size: 12px;">Clip illisible.</div>
+    </div>
+  </section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
