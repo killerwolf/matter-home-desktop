@@ -17,8 +17,10 @@ couleur ou une taille ailleurs.
 4. **Signaler seulement l'anormal.** On n'écrit pas « En ligne » : seulement « pile faible » ou
    « injoignable » (le même mot sur la liste, le plan et le détail). Un appareil injoignable montre
    « — » à la place de sa dernière mesure.
-5. **Une seule navigation.** Les onglets du haut (Plan, Appareils, Températures, Caméras,
-   Automatisations) ; l'appairage, rare, est derrière « + Ajouter ».
+5. **Une seule navigation.** Dans l'app de bureau, les segments « Appareils · Plan · Caméras »
+   de la barre ; Températures et Automatismes s'ouvrent par les menus (les températures aussi par
+   une température de pièce) et se quittent par « ‹ vue d'origine ». L'ajout, rare, est dans le
+   menu Fichier et sur la page vide.
 6. **Léger.** Des aplats (parfois transparents) et des traits fins. Ni flou, ni ombre, ni texture,
    ni animation : tout doit rester simple à dessiner dans egui comme en CSS.
 
@@ -71,7 +73,7 @@ sert qu'au nom. Le logotype est en haut du README et sur l'écran de connexion d
 | `space` | `xs` 4, `sm` 8, `md` 12, `lg` 16, `xl` 24 |
 | `radius` | `sm` 4, `md` 6, `lg` 8, `card` 10 (cartes et bandeaux) |
 | `tile` | `width` (180, repli), `desktop_width` (192 : la tuile de l'app de bureau, six colonnes de 192 et 16 d'écart = 1232 px), `min_width`, `height`, `radius`, `icon` (taille de l'icône), `on_tint_alpha` (part de `lueur` dans le fond d'une lampe allumée) |
-| `size` | `row` (ligne d'appareil, 30, pour la web app), `dot` (point d'état, 7), `control` (24), `item_gap_y`, `button_pad_x`, `button_pad_y`, `window_desktop_w` / `window_desktop_h` (1280 × 800 : app de bureau), `window_server_w` / `window_server_h` (640 × 700 : fenêtre du serveur) |
+| `size` | `row` (ligne d'appareil, 30, pour la web app), `dot` (point d'état, 7), `control` (24), `item_gap_y`, `button_pad_x`, `button_pad_y`, `detail_narrow` (900 : en dessous, le détail et les événements remplacent la page), `window_desktop_w` / `window_desktop_h` (600 × 520 : app de bureau, par défaut), `window_desktop_min_w` / `window_desktop_min_h` (440 × 400 : son minimum), `window_server_w` / `window_server_h` (780 × 640 : fenêtre du serveur) |
 | `font` | `family`, `weight` (`normal`, `strong`), `line_height`, `size` (`caption` 11, `body` 13, `title` 15, `heading` 18, `display` 26) |
 | `state` | `hover` et `selected` : le nom d'une couleur de `colors` |
 
@@ -106,14 +108,14 @@ composants.
   montrée aussitôt (contour `accent_text` jusqu'à la réponse) ; un refus remet l'affichage.
   Les ponts sont à la fin, en tuiles plus basses et plus grises.
 - **En-tête de pièce** (`room_heading`) : le nom en `font.size.title`, l'étage en `caption`
-  discret et, si la pièce a un capteur joignable, une pastille de température moyenne teintée par
+  discret et (un clic sur elle ouvre les températures), si la pièce a un capteur joignable, une pastille de température moyenne teintée par
   l'échelle de température (la même que le plan).
 - **Panneau de détail** (`MatterApp::detail_panel`, `egui::Panel::right`) : un inspecteur à droite de
   la grille (Appareils) ou du plan, de `size.detail_panel` px (360) à l'ouverture, redimensionnable entre
   `detail_panel_min` et `detail_panel_max` ; la grille se réorganise dans la place restante. La
   tuile choisie est en `state.selected` avec un contour `accent_text`. Un clic sur une autre tuile
   change l'appareil ; « Fermer » et Échap ferment (Échap annule d'abord un nom ou une confirmation en
-  cours) ; si l'appareil disparaît, le panneau se ferme. Sous `size.detail_narrow` (800 px) de large, le
+  cours) ; si l'appareil disparaît, le panneau se ferme. Sous `size.detail_narrow` (900 px) de large, le
   panneau prend toute la largeur à la place de la grille (`detail_full`). Un bandeau signale un
   appareil injoignable ; sous l'en-tête tout défile. Quatre blocs : 1. l'en-tête (grande icône, nom, pièce, valeur en grand quand aucune courbe
   ne la montre, interrupteur d'une lumière ou d'une prise) ; 2. la courbe et les périodes,
@@ -126,8 +128,14 @@ composants.
 - **Vignette** (`thumbnail`) : une image 16/9 de rayon `radius.md`, le nom dessous, la pièce en
   légende (`caption`, `text_secondary`). Seul l'« injoignable » est signalé.
 - **Bouton principal** (`primary_button`) : fond `accent`, texte `on_accent`, rayon `radius.md`. Un
-  seul par écran (« + Ajouter »).
-- **Onglets** (`tab`) : texte seul ; l'onglet choisi a le fond `accent` et le texte `on_accent`.
+  seul par écran.
+- **Barre de l'app de bureau** (`ui/shell.rs`) : 44 px sur `surface`, fondue dans la barre de titre
+  du Mac (elle déplace la fenêtre, un double-clic l'agrandit). Segments cerclés de `control_line`,
+  le choisi sur `surface_alt` ; à droite la pastille de mode et son menu (modes avec leur effet,
+  présence). Dessous, seulement s'il y a un point, la **ligne d'alerte** (30 px, `banner_warn`,
+  « Voir »). Le message d'erreur se pose en bas, par-dessus la page, cerclé d'`error`.
+- **Onglets** (`tab`, plus employés par l'app de bureau) : texte seul ; l'onglet choisi a le fond
+  `accent` et le texte `on_accent`.
 - **Bandeau** (`banner_frame`) : fond `banner_warn` (non enregistré) ou `banner_info` (un choix
   attend), texte `text`.
 

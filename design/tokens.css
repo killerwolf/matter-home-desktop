@@ -57,7 +57,7 @@
   --size-button-pad-y: 3px;
   --size-caption-row: 26px;
   --size-control: 24px;
-  --size-detail-narrow: 800px;
+  --size-detail-narrow: 900px;
   --size-detail-panel: 360px;
   --size-detail-panel-max: 520px;
   --size-detail-panel-min: 300px;
@@ -66,8 +66,10 @@
   --size-row: 30px;
   --size-switch-h: 14px;
   --size-switch-w: 26px;
-  --size-window-desktop-h: 800px;
-  --size-window-desktop-w: 1280px;
+  --size-window-desktop-h: 520px;
+  --size-window-desktop-min-h: 400px;
+  --size-window-desktop-min-w: 440px;
+  --size-window-desktop-w: 600px;
   --size-window-server-h: 640px;
   --size-window-server-w: 780px;
   --tile-desktop-width: 192px;

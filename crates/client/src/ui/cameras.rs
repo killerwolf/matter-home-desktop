@@ -515,11 +515,13 @@ fn detail(
         );
     }
     ui.add_space(4.0);
-    // Zone vidéo fixe de 832 × 468 (16:9, Bureau-Camera-Lecteur) : l'image y est centrée, avec des
-    // bandes noires si elle n'est pas en 16:9. Si la fenêtre est plus étroite, la zone rétrécit en
-    // gardant son rapport.
-    let avail_w = ui.available_width();
-    let w = PLAYER_W.min(avail_w);
+    // Zone vidéo de 832 × 468 au plus (16:9, Bureau-Camera-Lecteur) : l'image y est centrée, avec
+    // des bandes noires si elle n'est pas en 16:9. Fenêtre plus étroite ou plus basse, la zone
+    // rétrécit en gardant son rapport (22 px restent à la barre d'état en dessous).
+    let high = (ui.available_height() - 22.0).max(120.0);
+    let w = PLAYER_W
+        .min(ui.available_width())
+        .min(high * PLAYER_W / PLAYER_H);
     let (rect, _) =
         ui.allocate_exact_size(egui::vec2(w, w * PLAYER_H / PLAYER_W), egui::Sense::hover());
     ui.painter()

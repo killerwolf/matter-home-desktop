@@ -1353,7 +1353,7 @@ fn closing_asks_before_losing_a_draft_that_cannot_be_sent() {
 /// Un brouillon incomplet ou un choix en attente se voit depuis toutes les vues, et l'on peut
 /// sortir d'un brouillon de règles en revenant à la version du serveur.
 #[test]
-fn a_pending_draft_shows_in_the_top_bar_and_can_be_dropped() {
+fn a_pending_draft_shows_in_the_alert_line_and_can_be_dropped() {
     let mut f = Fixture::new();
     f.connect(snapshot(1, vec![]));
     assert!(f.app.sync_alerts().is_empty());
@@ -1362,7 +1362,7 @@ fn a_pending_draft_shows_in_the_top_bar_and_can_be_dropped() {
     let alerts = f.app.sync_alerts();
     assert_eq!(alerts.len(), 1, "{alerts:?}");
     assert_eq!(alerts[0].view, View::Rules);
-    assert_eq!(alerts[0].label, "⚠ Règles non enregistrées");
+    assert_eq!(alerts[0].label, "Automatismes non enregistrés");
     assert!(alerts[0].detail.contains("adresse"), "{alerts:?}");
 
     // Revenir à la version du serveur : le brouillon disparaît, l'indicateur aussi.
@@ -1386,7 +1386,7 @@ fn a_pending_draft_shows_in_the_top_bar_and_can_be_dropped() {
     assert_eq!(alerts.len(), 1, "{alerts:?}");
     assert_eq!(
         (alerts[0].view, alerts[0].label.as_str()),
-        (View::Plan, "⚠ Plan modifié ailleurs")
+        (View::Plan, "Plan modifié ailleurs")
     );
     assert!(f.app.plan.revert_to_server());
     assert_eq!(f.app.plan.show_name(), "Étage d'un autre");
@@ -1398,7 +1398,7 @@ fn a_pending_draft_shows_in_the_top_bar_and_can_be_dropped() {
     let alerts = f.app.sync_alerts();
     assert!(
         alerts.iter().any(|a| a.view == View::Plan
-            && a.label == "⚠ Plan non enregistré"
+            && a.label == "Plan non enregistré"
             && a.detail.contains("coupée")),
         "{alerts:?}"
     );
@@ -1470,7 +1470,7 @@ fn leaving_for_the_login_screen_says_what_was_dropped() {
     assert_eq!(f.app.connect.message_text(), None);
 }
 
-/// Dessin réel (sans fenêtre) de la barre du haut, des bandeaux et de la question de fermeture
+/// Dessin réel (sans fenêtre) de la barre, de la ligne d'alerte, des bandeaux et de la question de fermeture
 /// avec des brouillons en attente : ne panique pas, et le bouton de retour est bien là.
 #[test]
 fn the_draft_widgets_draw_without_a_window() {
@@ -1502,7 +1502,7 @@ fn the_draft_widgets_draw_without_a_window() {
                         .rules
                         .show(ui, &f.app.model.devices, &f.app.model.rule_runs);
                 }
-                View::Temperatures => f.app.temperatures_page(ui),
+                View::Temperatures => f.app.temperatures_page(ui, 400.0),
                 View::Cameras => cameras::show(ui, &f.app.model, f.app.plan.plan()),
                 View::Devices => {}
             }
@@ -1746,7 +1746,8 @@ fn the_temperature_chart_draws_curves_with_gaps_and_hidden_lines_without_a_windo
     for window in TimeWindow::OVERVIEW {
         let mut window = window;
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            let outcome = temperatures::show(ui, &curves, &mut hidden, &mut window, &status, now);
+            let outcome =
+                temperatures::show(ui, &curves, &mut hidden, &mut window, &status, now, 500.0);
             assert!(!outcome.retry);
         });
         output.textures_delta.clear();
@@ -1754,7 +1755,15 @@ fn the_temperature_chart_draws_curves_with_gaps_and_hidden_lines_without_a_windo
     // Sans thermomètre : un message, pas de graphique.
     let mut window = TimeWindow::Hour24;
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-        temperatures::show(ui, &[], &mut hidden, &mut window, &Default::default(), now);
+        temperatures::show(
+            ui,
+            &[],
+            &mut hidden,
+            &mut window,
+            &Default::default(),
+            now,
+            500.0,
+        );
     });
     output.textures_delta.clear();
 }
@@ -2357,10 +2366,10 @@ fn the_home_mode_follows_the_server_and_changes_are_requested_not_assumed() {
     assert_eq!(f.app.model.mode, HomeMode::Nuit);
 }
 
-/// La barre du haut montre le mode (un seul sélecteur, visible depuis toutes les vues) ; grisé sans
+/// La barre montre le mode (un seul sélecteur, visible depuis toutes les vues) ; grisé sans
 /// liaison, absent d'un serveur sans modes.
 #[test]
-fn the_top_bar_shows_the_mode_only_when_connected() {
+fn the_bar_shows_the_mode_only_when_connected() {
     use protocol::mode::HomeMode;
     let mut f = Fixture::new();
     let ctx = egui::Context::default();
@@ -2377,73 +2386,89 @@ fn the_top_bar_shows_the_mode_only_when_connected() {
         out
     };
     // Sans liaison, la pastille est là mais grisée (maquette Bureau-Deconnecte).
-    assert!(texts(&mut f).contains("Mode : Présent"));
+    assert!(texts(&mut f).contains("Présent ▾"));
     let mut snap = snapshot(1, vec![]);
     snap.mode = Some(HomeMode::Vacances);
     f.connect(snap);
-    assert!(texts(&mut f).contains("Mode : Vacances"));
+    assert!(texts(&mut f).contains("Vacances ▾"));
     // Un serveur sans modes (état complet sans `mode`) : pas de sélecteur.
     let mut old = snapshot(2, vec![]);
     old.mode = None;
     f.connect(old);
     assert!(!f.app.model.has_mode);
-    assert!(!texts(&mut f).contains("Mode :"));
+    assert!(!texts(&mut f).contains(" ▾"));
 }
 
-/// La phrase d'état : « La maison va bien. », puis « Une chose à regarder » avec l'appareil
-/// injoignable et l'heure, puis « Plus de connexion à la maison » quand la liaison est perdue.
+/// La ligne d'alerte : rien quand tout va bien, « X ne répond plus depuis … » pour un seul
+/// point, « 2 points à regarder » au-delà (avec le choix pour « Voir »), et rien d'autre que les
+/// brouillons quand la liaison est perdue.
 #[test]
-fn the_status_phrase_follows_the_devices_and_the_link() {
+fn the_alert_line_only_shows_what_needs_a_look() {
     let mut f = Fixture::new();
-    let lamp = node(
-        7,
-        "Lampe d'Adam",
-        Capabilities {
-            on_off: true,
-            ..Default::default()
-        },
-    );
-    f.connect(snapshot(1, vec![view(lamp, vec![])]));
-    let fine = f.app.status_phrase();
-    assert_eq!(fine.tone, shell::Tone::Fine);
-    assert_eq!(fine.lead, "La maison va bien.");
-    assert_eq!(fine.target, None);
+    let on_off = Capabilities {
+        on_off: true,
+        ..Default::default()
+    };
+    f.connect(snapshot(
+        1,
+        vec![
+            view(node(7, "Lampe d'Adam", on_off), vec![]),
+            view(node(8, "Prise", on_off), vec![]),
+            view(node(9, "Lampe 3", on_off), vec![]),
+        ],
+    ));
+    assert_eq!(f.app.alert_line(), None);
 
-    f.live(WireEvent::Status {
-        node_id: 7,
+    f.live(down(7));
+    let one = f.app.alert_line().expect("un point");
+    assert!(
+        one.text.starts_with("Lampe d'Adam ne répond plus depuis "),
+        "{}",
+        one.text
+    );
+    assert_eq!(
+        one.targets,
+        [("Lampe d'Adam".to_string(), shell::Target::Device(7))]
+    );
+
+    // Un brouillon s'ajoute : deux points, chacun atteignable.
+    f.app.rules.add_webhook_rule("");
+    let two = f.app.alert_line().expect("deux points");
+    assert_eq!(two.text, "2 points à regarder");
+    assert!(two.detail.contains("Lampe d'Adam ne répond plus"));
+    assert!(two.detail.contains("Automatismes non enregistrés"));
+    assert_eq!(two.targets[1].1, shell::Target::Draft(View::Rules));
+
+    // « Voir » mène à la fiche, puis aux automatismes (retour d'où l'on vient).
+    let ctx = egui::Context::default();
+    f.app.go_to(&ctx, two.targets[0].1);
+    assert_eq!((f.app.view, f.app.selected), (View::Devices, Some(7)));
+    f.app.go_to(&ctx, two.targets[1].1);
+    assert_eq!((f.app.view, f.app.back), (View::Rules, View::Devices));
+
+    // Liaison perdue : le brouillon reste dit, sans « Voir ».
+    disconnect(&mut f);
+    let offline = f.app.alert_line().expect("brouillon visible");
+    assert_eq!(offline.text, "Automatismes non enregistrés");
+    assert!(offline.targets.is_empty());
+}
+
+/// « ne répond plus » d'un appareil.
+fn down(node_id: u64) -> WireEvent {
+    WireEvent::Status {
+        node_id,
         status: WireStatus::Unreachable {
             code: ErrorCode::DeviceUnreachable,
-            detail: None,
+            detail: Some("ne répond pas".into()),
             retry_in_s: 0,
         },
-    });
-    let watch = f.app.status_phrase();
-    assert_eq!(watch.tone, shell::Tone::Watch);
-    assert_eq!(watch.lead, "Une chose à regarder :");
-    assert!(
-        watch
-            .detail
-            .starts_with("« Lampe d'Adam » est injoignable depuis "),
-        "{}",
-        watch.detail
-    );
-    assert_eq!(watch.target, Some(shell::Target::Device(7)));
-
-    f.send(Event::Link(Link::Reconnecting {
-        attempt: 1,
-        retry_in_s: 8,
-        reason: "refusée".into(),
-    }));
-    f.app.pump_network();
-    let lost = f.app.status_phrase();
-    assert_eq!(lost.tone, shell::Tone::Lost);
-    assert_eq!(lost.lead, "Plus de connexion à la maison");
+    }
 }
 
-/// Tous les appareils injoignables en même temps : la phrase d'état nomme le réseau du Mac, pas
-/// l'alimentation. Avec un seul appareil injoignable sur trois, la liste des noms reste.
+/// Tous les appareils injoignables en même temps : la ligne d'alerte nomme le réseau du Mac, pas
+/// chaque appareil.
 #[test]
-fn the_status_phrase_names_the_network_when_everything_drops_together() {
+fn the_alert_line_names_the_network_when_everything_drops_together() {
     let mut f = Fixture::new();
     let caps = Capabilities {
         on_off: true,
@@ -2453,32 +2478,202 @@ fn the_status_phrase_names_the_network_when_everything_drops_together() {
         .map(|i| view(node(i, &format!("Lampe {i}"), caps), vec![]))
         .collect();
     f.connect(snapshot(1, lamps));
-    let down = |node_id| WireEvent::Status {
-        node_id,
-        status: WireStatus::Unreachable {
-            code: ErrorCode::DeviceUnreachable,
-            detail: Some("ne répond pas".into()),
-            retry_in_s: 0,
-        },
-    };
     f.live(down(1));
     assert!(f
         .app
-        .status_phrase()
-        .detail
-        .starts_with("« Lampe 1 » est injoignable"));
+        .alert_line()
+        .unwrap()
+        .text
+        .starts_with("Lampe 1 ne répond plus"));
     f.live(down(2));
     f.live(down(3));
-    let together = f.app.status_phrase();
-    assert_eq!(together.lead, "Une chose à regarder :");
+    let together = f.app.alert_line().unwrap();
     assert!(
         together
-            .detail
+            .text
             .starts_with("Tous les appareils ont décroché en même temps"),
         "{}",
-        together.detail
+        together.text
     );
     assert!(together.detail.contains("Wi-Fi du Mac"));
+    assert_eq!(together.targets.len(), 1);
+    assert_eq!(together.targets[0].1, shell::Target::Devices);
+}
+
+/// Le menu du mode dit ce que font les caméras avec les mots d'Ostal Server.
+#[test]
+fn the_mode_effects_use_the_server_words() {
+    use protocol::mode::HomeMode;
+    assert_eq!(
+        shell::mode_effect(HomeMode::Present),
+        "Caméras intérieures arrêtées, extérieures en direct."
+    );
+}
+
+/// Sous les modes : « Mode automatique » et qui est à la maison ; rien sans nouvelles de la box.
+#[test]
+fn the_mode_menu_says_who_is_home() {
+    let mut f = Fixture::new();
+    f.connect(snapshot(1, vec![]));
+    let ctx = egui::Context::default();
+    let texts = |f: &mut Fixture| {
+        let mut out = String::new();
+        let output = ctx.run_ui(egui::RawInput::default(), |ui| f.app.presence_lines(ui));
+        for clipped in &output.shapes {
+            if let egui::epaint::Shape::Text(t) = &clipped.shape {
+                out.push_str(t.galley.text());
+                out.push('\n');
+            }
+        }
+        output.drop_without_applying_deltas();
+        out
+    };
+    assert_eq!(texts(&mut f), "");
+    f.app.people = Some(protocol::presence::PeopleView {
+        auto_mode: true,
+        ..Default::default()
+    });
+    let shown = texts(&mut f);
+    assert!(shown.contains("Mode automatique"), "{shown}");
+    assert!(shown.contains("Personne n'est à la maison"), "{shown}");
+}
+
+/// Le message d'erreur se pose par-dessus : la page garde la même place.
+#[test]
+fn the_error_message_does_not_move_the_page() {
+    let mut f = Fixture::new();
+    f.connect(snapshot(1, vec![]));
+    let ctx = egui::Context::default();
+    let page = |f: &mut Fixture| {
+        let mut rect = egui::Rect::NOTHING;
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            f.app.chrome(ui);
+            rect = ui.available_rect_before_wrap();
+        });
+        out.textures_delta.clear();
+        rect
+    };
+    let before = page(&mut f);
+    f.app.show_error("Le plan n'a pas été enregistré".into());
+    assert_eq!(page(&mut f), before);
+}
+
+/// État vide et température d'une pièce : l'ajout et les températures, avec le retour d'où l'on
+/// vient.
+#[test]
+fn the_device_page_opens_the_add_sheet_and_the_temperatures() {
+    let mut f = Fixture::new();
+    f.connect(snapshot(1, vec![]));
+    f.app.apply_tiles(devices::Outcome {
+        add: true,
+        ..Default::default()
+    });
+    assert!(f.app.add_open);
+    f.app.view = View::Plan;
+    f.app.apply_tiles(devices::Outcome {
+        temperatures: true,
+        ..Default::default()
+    });
+    assert_eq!((f.app.view, f.app.back), (View::Temperatures, View::Plan));
+    // D'une vue sans segment à une autre : le retour reste le segment d'origine.
+    f.app.set_view(View::Rules);
+    assert_eq!(f.app.back, View::Plan);
+}
+
+/// ⌘⇧ et une touche physique à chiffre (AZERTY) changent de vue.
+#[test]
+fn shifted_digit_keys_switch_views() {
+    let mut f = Fixture::new();
+    f.connect(snapshot(1, vec![]));
+    let ctx = egui::Context::default();
+    for (key, view) in [
+        (egui::Key::Num2, View::Plan),
+        (egui::Key::Num3, View::Cameras),
+        (egui::Key::Num4, View::Temperatures),
+        (egui::Key::Num1, View::Devices),
+    ] {
+        let modifiers = egui::Modifiers {
+            command: true,
+            mac_cmd: true,
+            shift: true,
+            ..Default::default()
+        };
+        // Enfoncée puis relâchée (sinon egui compte la suivante comme une répétition). Le
+        // caractère varie selon le clavier : seule la touche physique compte.
+        let input = egui::RawInput {
+            events: [true, false]
+                .map(|pressed| egui::Event::Key {
+                    key: egui::Key::Escape,
+                    physical_key: Some(key),
+                    pressed,
+                    repeat: false,
+                    modifiers,
+                })
+                .to_vec(),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            let ctx = ui.ctx().clone();
+            f.app.shifted_digit_shortcuts(&ctx);
+        });
+        out.textures_delta.clear();
+        assert_eq!(f.app.view, view);
+    }
+}
+
+/// Chaque vue se dessine à la taille par défaut et au minimum de la fenêtre.
+#[test]
+fn every_view_draws_in_the_default_and_minimum_windows() {
+    let mut f = lamp_and_shutter_fixture();
+    f.app.rules.add_webhook_rule("");
+    f.app
+        .show_error("Commande refusée : appareil absent".into());
+    let size = theme::tokens().size;
+    for (w, h) in [
+        (size.window_desktop_w, size.window_desktop_h),
+        (size.window_desktop_min_w, size.window_desktop_min_h),
+    ] {
+        let ctx = egui::Context::default();
+        for (view, events) in [
+            (View::Devices, false),
+            (View::Plan, false),
+            (View::Cameras, false),
+            (View::Cameras, true),
+            (View::Temperatures, false),
+            (View::Rules, false),
+        ] {
+            f.app.view = view;
+            f.app.events_shown = events;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(w, h),
+                )),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                f.app.chrome(ui);
+                egui::CentralPanel::default().show(ui, |ui| match view {
+                    View::Devices => {
+                        let layout = devices::groups(&f.app.model.devices, f.app.plan.plan());
+                        devices::show(ui, &f.app.model.devices, &layout, &f.app.expect, None);
+                    }
+                    View::Plan => {
+                        let _ = f.app.plan.show(ui, &f.app.model);
+                    }
+                    View::Cameras => cameras::show(ui, &f.app.model, f.app.plan.plan()),
+                    View::Temperatures => f.app.temperatures_page(ui, h - 70.0),
+                    View::Rules => {
+                        let _ = f
+                            .app
+                            .rules
+                            .show(ui, &f.app.model.devices, &f.app.model.rule_runs);
+                    }
+                });
+            });
+            out.textures_delta.clear();
+        }
+    }
 }
 
 /// Jamais joint : la carte ne parle pas de « liaison perdue » mais d'une adresse sans réponse.
@@ -2541,20 +2736,13 @@ fn a_command_error_stays_and_can_be_retried() {
     assert!(f.app.error_retry.is_none());
 }
 
-/// Les onglets, dans l'ordre de la maquette ; Règles s'appelle Automatisations.
+/// Les segments de la barre, dans l'ordre ; les règles s'appellent Automatismes.
 #[test]
-fn the_tabs_follow_the_mockup_order() {
-    let titles: Vec<_> = View::ALL.iter().map(|v| v.title()).collect();
-    assert_eq!(
-        titles,
-        [
-            "Appareils",
-            "Plan",
-            "Températures",
-            "Caméras",
-            "Automatisations"
-        ]
-    );
+fn the_segments_follow_the_mockup_order() {
+    let titles: Vec<_> = View::SEGMENTS.iter().map(|v| v.title()).collect();
+    assert_eq!(titles, ["Appareils", "Plan", "Caméras"]);
+    assert_eq!(View::Rules.title(), "Automatismes");
+    assert_eq!(View::Temperatures.title(), "Températures");
 }
 
 /// Après « Changer de serveur », l'écran de connexion propose de revenir au serveur quitté ;

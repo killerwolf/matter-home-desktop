@@ -6,7 +6,7 @@
 //!
 //! - `ostal`           : lance l'interface
 //! - `ostal --plan`    : ouvre directement le plan de la maison
-//! - `ostal --rules`   : ouvre directement les automatisations
+//! - `ostal --rules`   : ouvre directement les automatismes
 //! - `ostal --temperatures` : ouvre directement la page Températures
 //! - `ostal --device X`: ouvre la fiche du premier appareil dont le nom contient X
 
@@ -24,7 +24,7 @@ ostal — client Ostal (interface)
 Usage :
   ostal             lance l'interface et se connecte au serveur
   ostal --plan      ouvre directement le plan de la maison
-  ostal --rules     ouvre directement les automatisations
+  ostal --rules     ouvre directement les automatismes
   ostal --temperatures  ouvre directement la page Températures
   ostal --period P  avec --temperatures : période affichée (1h, 24h ou 1w)
   ostal --edit-plan ouvre le plan en mode Modifier
@@ -42,8 +42,8 @@ Les appareils simulés (--demo) et le diagnostic mDNS (--discover) sont des opti
 serveur : ostal-server --demo.
 
 Variables : RUST_LOG=debug pour des journaux détaillés ; OSTAL_THEME=light ou dark impose le
-thème (essais), sinon celui du système ; OSTAL_WINDOW=LxH agrandit la fenêtre (1280x800 au
-minimum).";
+thème (essais), sinon celui du système ; OSTAL_WINDOW=LxH impose la taille de la fenêtre
+(600x520 par défaut, 440x400 au minimum ; la place gardée n'est alors ni lue ni écrite).";
 
 fn main() -> eframe::Result {
     // Journal filtré : jamais d'en-tête `Authorization`, même avec RUST_LOG=trace.
@@ -130,27 +130,32 @@ fn main() -> eframe::Result {
     let open_rules = args.iter().any(|a| a == "--rules");
     let open_temperatures = args.iter().any(|a| a == "--temperatures");
 
-    // Fenêtre : 1280 × 800 par défaut et au minimum (tokens `size.window_desktop_*`).
-    // OSTAL_WINDOW=1400x900 : une taille plus grande (essais et captures d'écran) ; en dessous du
-    // minimum, c'est le minimum.
+    // Fenêtre : 600 × 520 par défaut, 440 × 400 au minimum (tokens `size.window_desktop_*`) ;
+    // macOS garde ensuite sa taille et sa place. OSTAL_WINDOW=900x520 : une taille imposée
+    // (essais et captures d'écran), sans toucher à ce qui est gardé.
     let size_tokens = ostal_theme::tokens().size;
-    let min_size = [size_tokens.window_desktop_w, size_tokens.window_desktop_h];
-    let size = std::env::var("OSTAL_WINDOW")
-        .ok()
-        .and_then(|v| {
-            let (w, h) = v.split_once('x')?;
-            let bound = |t: &str, min: f32| {
-                let v = t.parse::<f32>().ok().filter(|v| v.is_finite())?;
-                Some(v.clamp(min, 8000.0))
-            };
-            Some([bound(w, min_size[0])?, bound(h, min_size[1])?])
-        })
-        .unwrap_or(min_size);
+    let min_size = [
+        size_tokens.window_desktop_min_w,
+        size_tokens.window_desktop_min_h,
+    ];
+    let forced_size = std::env::var("OSTAL_WINDOW").ok().and_then(|v| {
+        let (w, h) = v.split_once('x')?;
+        let bound = |t: &str, min: f32| {
+            let v = t.parse::<f32>().ok().filter(|v| v.is_finite())?;
+            Some(v.clamp(min, 8000.0))
+        };
+        Some([bound(w, min_size[0])?, bound(h, min_size[1])?])
+    });
+    let size = forced_size.unwrap_or([size_tokens.window_desktop_w, size_tokens.window_desktop_h]);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Ostal")
             .with_inner_size(size)
             .with_min_inner_size(min_size)
+            // La barre de l'app est fondue dans la barre de titre du Mac (sans effet ailleurs).
+            .with_fullsize_content_view(true)
+            .with_titlebar_shown(false)
+            .with_title_shown(false)
             // Sans icône, eframe remplace celle de l'application dans le Dock par le logo
             // d'egui ; une icône vide garde celle du paquet .app (assets/icon.icns).
             .with_icon(egui::IconData::default()),
@@ -184,6 +189,9 @@ fn main() -> eframe::Result {
             // Barre de menus du Mac (sans effet ailleurs) : la fenêtre existe, winit a posé son
             // menu par défaut, on le remplace.
             app.install_native_menu(&cc.egui_ctx);
+            if forced_size.is_none() {
+                app.remember_window();
+            }
             // `--device` d'abord : les options d'onglet qui suivent gardent la main sur l'onglet,
             // l'appareil s'ouvre alors dans le panneau de cet onglet (plan ou appareils).
             if let Some(filter) = device_filter {

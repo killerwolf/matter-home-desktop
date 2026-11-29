@@ -166,6 +166,21 @@ impl MenuCommand {
     }
 }
 
+/// La commande à chiffre d'une touche **physique** (rangée du haut). Sur un clavier AZERTY les
+/// chiffres se tapent avec Maj : la barre de menus répond à la touche seule (⌘& pour ⌘1), pas à
+/// ⌘⇧1, que l'app traite donc elle-même.
+pub fn digit_command(key: eframe::egui::Key) -> Option<MenuCommand> {
+    use eframe::egui::Key;
+    Some(match key {
+        Key::Num1 => MenuCommand::ShowDevices,
+        Key::Num2 => MenuCommand::ShowPlan,
+        Key::Num3 => MenuCommand::ShowCameras,
+        Key::Num4 => MenuCommand::ShowTemperatures,
+        Key::Num0 => MenuCommand::FitPlan,
+        _ => return None,
+    })
+}
+
 /// Éléments fournis par macOS lui-même.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum System {

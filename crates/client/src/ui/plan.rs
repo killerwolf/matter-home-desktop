@@ -821,9 +821,10 @@ impl PlanView {
             .camera(id)
             .map_or_else(|| "Caméra".to_string(), |c| c.name.clone());
         let mut open = true;
+        let width = (ui.ctx().content_rect().width() - 40.0).min(480.0);
         egui::Window::new(title)
             .open(&mut open)
-            .default_size([480.0, 300.0])
+            .default_size([width, width * 0.62])
             .show(ui.ctx(), |ui| {
                 super::player::player(ui, model, id, StreamKind::Sub);
             });
@@ -858,11 +859,13 @@ impl PlanView {
 
         let mut palette_action = None;
         if self.edit {
+            // Fenêtre étroite : la palette rétrécit, le plan garde la place.
+            let width = (ui.available_width() * 0.45).clamp(180.0, 250.0);
             egui::Panel::right("plan_palette")
                 .resizable(false)
-                .exact_size(250.0)
+                .exact_size(width)
                 .show(ui, |ui| {
-                    palette_action = egui::ScrollArea::vertical()
+                    palette_action = egui::ScrollArea::both()
                         .show(ui, |ui| self.palette(ui, devices, cameras))
                         .inner;
                 });

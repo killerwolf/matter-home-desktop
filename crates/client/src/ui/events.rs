@@ -82,6 +82,7 @@ impl EventsView {
         }
         let state = feed.state();
         if state.server_too_old {
+            ui.label("Événements indisponibles sur ce serveur.");
             return;
         }
         ui.horizontal(|ui| {

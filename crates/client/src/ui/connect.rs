@@ -267,50 +267,56 @@ impl ConnectScreen {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(p.bg))
             .show(ui, |ui| {
-                ui.vertical_centered(|ui| {
-                    ui.add_space(122.0);
-                    // La carte : 420 px pour le formulaire, 480 px pour les écrans de
-                    // certificat et de versions (maquettes Bureau-*.dc.html).
-                    let wide = matches!(
-                        link,
-                        Link::CertificateChanged { .. } | Link::Incompatible { .. }
-                    ) || matches!(self.stage, Stage::Confirm { .. });
-                    let width = if wide { 480.0 } else { 420.0 };
-                    let pad = if wide { (24, 22) } else { (28, 24) };
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(width, 0.0),
-                        egui::Layout::top_down(egui::Align::Min),
-                        |ui| {
-                            theme::card_frame(ui)
-                                .inner_margin(egui::Margin::symmetric(pad.0, pad.1))
-                                .show(ui, |ui| {
-                                    ui.set_width(width - 2.0 * pad.0 as f32);
-                                    ui.spacing_mut().item_spacing.y = 6.0;
-                                    // Les champs sur fond blanc gardent un trait fin visible.
-                                    let line = egui::Stroke::new(1.0, p.line);
-                                    let w = &mut ui.visuals_mut().widgets;
-                                    w.inactive.bg_stroke = line;
-                                    w.hovered.bg_stroke = line;
-                                    match link {
-                                        Link::CertificateChanged {
-                                            url,
-                                            expected,
-                                            found,
-                                        } => {
-                                            self.show_message(ui);
-                                            self.certificate_changed(
-                                                ui, backend, url, expected, found,
-                                            );
+                // Petite fenêtre : la carte se resserre et la page défile.
+                let room = ui.available_size();
+                let page = egui::ScrollArea::vertical().auto_shrink(false);
+                page.show(ui, |ui| {
+                    ui.vertical_centered(|ui| {
+                        ui.add_space((room.y * 0.15 - 40.0).clamp(8.0, 122.0));
+                        // La carte : 420 px pour le formulaire, 480 px pour les écrans de
+                        // certificat et de versions (maquettes Bureau-*.dc.html).
+                        let wide = matches!(
+                            link,
+                            Link::CertificateChanged { .. } | Link::Incompatible { .. }
+                        ) || matches!(self.stage, Stage::Confirm { .. });
+                        let width: f32 = if wide { 480.0 } else { 420.0 };
+                        let width = width.min(room.x - 28.0);
+                        let pad = if wide { (24, 22) } else { (28, 24) };
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(width, 0.0),
+                            egui::Layout::top_down(egui::Align::Min),
+                            |ui| {
+                                theme::card_frame(ui)
+                                    .inner_margin(egui::Margin::symmetric(pad.0, pad.1))
+                                    .show(ui, |ui| {
+                                        ui.set_width(width - 2.0 * pad.0 as f32);
+                                        ui.spacing_mut().item_spacing.y = 6.0;
+                                        // Les champs sur fond blanc gardent un trait fin visible.
+                                        let line = egui::Stroke::new(1.0, p.line);
+                                        let w = &mut ui.visuals_mut().widgets;
+                                        w.inactive.bg_stroke = line;
+                                        w.hovered.bg_stroke = line;
+                                        match link {
+                                            Link::CertificateChanged {
+                                                url,
+                                                expected,
+                                                found,
+                                            } => {
+                                                self.show_message(ui);
+                                                self.certificate_changed(
+                                                    ui, backend, url, expected, found,
+                                                );
+                                            }
+                                            Link::Incompatible { message } => {
+                                                self.show_message(ui);
+                                                Self::incompatible(ui, backend, message);
+                                            }
+                                            _ => self.form(ui, backend),
                                         }
-                                        Link::Incompatible { message } => {
-                                            self.show_message(ui);
-                                            Self::incompatible(ui, backend, message);
-                                        }
-                                        _ => self.form(ui, backend),
-                                    }
-                                });
-                        },
-                    );
+                                    });
+                            },
+                        );
+                    })
                 });
             });
     }

@@ -679,7 +679,7 @@ impl RulesView {
         let mut changed = false;
         let mut retry: Option<u64> = None;
 
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui.button("+ Nouvelle règle").clicked() {
                 self.new_rule();
             }
@@ -760,9 +760,11 @@ impl RulesView {
                 }
             });
 
+        // Fenêtre étroite : la liste rétrécit, l'éditeur défile aussi en largeur.
+        let list_width = (ui.available_width() * 0.42).clamp(170.0, 420.0);
         egui::Panel::left("rules_list")
             .resizable(false)
-            .exact_size(420.0)
+            .exact_size(list_width)
             .frame(egui::Frame::new().inner_margin(egui::Margin {
                 left: 0,
                 right: 12,
@@ -814,11 +816,10 @@ impl RulesView {
                                             } else {
                                                 p.text_secondary
                                             };
-                                            ui.label(
-                                                RichText::new(&rule.name)
-                                                    .strong()
-                                                    .color(name_color),
-                                            );
+                                            let name = RichText::new(&rule.name)
+                                                .strong()
+                                                .color(name_color);
+                                            ui.add(egui::Label::new(name).truncate());
                                         });
                                         ui.label(
                                             RichText::new(summary_with(
@@ -890,15 +891,13 @@ impl RulesView {
                 ui.label("Sélectionnez ou créez une règle.");
                 return;
             };
-            egui::ScrollArea::vertical()
-                .auto_shrink(false)
-                .show(ui, |ui| {
-                    let (c, a) = self.editor(ui, idx, devices);
-                    changed |= c;
-                    if let Some(a) = a {
-                        action = a;
-                    }
-                });
+            egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
+                let (c, a) = self.editor(ui, idx, devices);
+                changed |= c;
+                if let Some(a) = a {
+                    action = a;
+                }
+            });
         });
 
         if changed {

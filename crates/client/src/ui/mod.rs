@@ -79,21 +79,16 @@ enum View {
 }
 
 impl View {
-    /// Les onglets, dans l'ordre de la barre.
-    const ALL: [View; 5] = [
-        View::Devices,
-        View::Plan,
-        View::Temperatures,
-        View::Cameras,
-        View::Rules,
-    ];
+    /// Les segments de la barre, dans l'ordre. Les autres vues s'ouvrent par les menus (ou, pour
+    /// les températures, par une température de pièce) et se quittent par « ‹ vue d'origine ».
+    const SEGMENTS: [View; 3] = [View::Devices, View::Plan, View::Cameras];
 
-    /// Nom de l'onglet.
+    /// Nom de la vue.
     fn title(self) -> &'static str {
         match self {
             View::Devices => "Appareils",
             View::Plan => "Plan",
-            View::Rules => "Automatisations",
+            View::Rules => "Automatismes",
             View::Temperatures => "Températures",
             View::Cameras => "Caméras",
         }
@@ -222,7 +217,7 @@ pub struct MatterApp {
     pending_customize: Option<(u64, String, Option<Symbol>)>,
     code: String,
     pairing: Pairing,
-    /// Fenêtre « Ajouter un appareil » (bouton « + Ajouter »).
+    /// Feuille « Ajouter un appareil » (menu Fichier, ou bouton de l'état vide).
     add_open: bool,
     /// Option `--add` : ouvrir la fenêtre dès la première arrivée de l'état complet.
     add_on_arrival: bool,
@@ -267,6 +262,10 @@ pub struct MatterApp {
     log: VecDeque<String>,
     toasts: Vec<Toast>,
     view: View,
+    /// La vue d'où l'on est venu dans une vue sans segment (« ‹ Appareils »).
+    back: View,
+    /// La taille et la place de la fenêtre restent à confier à macOS (une fois la fenêtre là).
+    remember_window: bool,
     plan: plan::PlanView,
     rules: rules::RulesView,
     /// Événements de détection (ticket n° 18), à côté de la mosaïque des caméras.
@@ -287,7 +286,8 @@ pub struct MatterApp {
     settings_requests: Vec<settings::Request>,
     /// La tuile qui a le focus du clavier : le menu « Appareil » agit sur elle.
     focused_tile: Option<u64>,
-    /// La colonne Événements de la vue Caméras est montrée.
+    /// Les événements de la vue Caméras sont montrés (à côté de la mosaïque, ou à sa place
+    /// sur une fenêtre étroite).
     events_shown: bool,
     /// « Informations techniques… » : appareil dont la fiche doit les déplier.
     open_tech: Option<u64>,
@@ -332,11 +332,11 @@ enum CloseDecision {
     Ask(String),
 }
 
-/// Un brouillon ou un choix en attente, montré en permanence dans la barre du haut.
+/// Un brouillon ou un choix en attente, montré dans la ligne d'alerte.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SyncAlert {
     view: View,
-    /// Court, pour la barre.
+    /// Court, pour la ligne d'alerte.
     label: String,
     /// Complet, au survol.
     detail: String,
@@ -384,6 +384,8 @@ impl MatterApp {
             log: VecDeque::new(),
             toasts: Vec::new(),
             view: View::Devices,
+            back: View::Devices,
+            remember_window: false,
             plan: plan::PlanView::new(),
             rules: rules::RulesView::new(),
             events_view: events::EventsView::new(),
@@ -396,7 +398,7 @@ impl MatterApp {
             settings: None,
             settings_requests: Vec::new(),
             focused_tile: None,
-            events_shown: true,
+            events_shown: false,
             open_tech: None,
             ask: Box::new(confirm::ask_native),
             inform: Box::new(confirm::inform_native),
@@ -419,7 +421,7 @@ impl MatterApp {
         self.view = View::Devices;
     }
 
-    /// Ouvre l'onglet « Automatisations ».
+    /// Ouvre les automatismes.
     pub fn show_rules(&mut self) {
         self.view = View::Rules;
     }
@@ -489,12 +491,17 @@ impl MatterApp {
         self.edit_plan_on_arrival = true;
     }
 
+    /// Fait garder à macOS la taille et la place de la fenêtre principale.
+    pub fn remember_window(&mut self) {
+        self.remember_window = true;
+    }
+
     /// Installe la barre de menus du Mac (sans effet ailleurs) : à appeler une fois la fenêtre créée.
     pub fn install_native_menu(&mut self, ctx: &egui::Context) {
         self.native_menu = native_menu::NativeMenu::install(ctx);
     }
 
-    /// Une session est ouverte : la barre du haut (et donc le menu Fichier) est affichée.
+    /// Une session est ouverte : la barre (et donc le menu Fichier) est affichée.
     fn session_open(&self) -> bool {
         !matches!(
             self.link,
@@ -601,11 +608,14 @@ impl MatterApp {
         }
     }
 
-    /// Change de vue, comme un clic sur son onglet.
+    /// Change de vue, comme un clic sur son segment.
     fn set_view(&mut self, view: View) {
         if view != self.view {
             self.close_detail();
             self.focused_tile = None;
+            if !View::SEGMENTS.contains(&view) && View::SEGMENTS.contains(&self.view) {
+                self.back = self.view;
+            }
             self.view = view;
         }
     }
@@ -819,6 +829,30 @@ impl MatterApp {
         self.events_view.refresh();
         self.people_asked = None;
         self.connections.load = connections::Load::Idle;
+    }
+
+    /// ⌘⇧ et une touche à chiffre : voir [`commands::digit_command`]. Sans Maj, c'est la barre
+    /// de menus qui répond (la touche n'arrive pas jusqu'ici).
+    fn shifted_digit_shortcuts(&mut self, ctx: &egui::Context) {
+        let command = ctx.input(|i| {
+            i.events.iter().find_map(|e| match e {
+                egui::Event::Key {
+                    physical_key: Some(key),
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                    ..
+                } if modifiers.command && modifiers.shift && !modifiers.alt => {
+                    commands::digit_command(*key)
+                }
+                _ => None,
+            })
+        });
+        if let Some(command) = command {
+            if commands::availability(command, &self.menu_context(ctx)).enabled {
+                self.run_command(ctx, command);
+            }
+        }
     }
 
     /// Les événements du menu Édition vont à la fenêtre au premier plan : la principale les reçoit
@@ -1050,6 +1084,12 @@ impl MatterApp {
         if let Some(id) = out.detail {
             self.select(id);
         }
+        if out.add {
+            self.open_add();
+        }
+        if out.temperatures {
+            self.set_view(View::Temperatures);
+        }
     }
 
     /// « Tester » exécute la règle **enregistrée sur le serveur** : si des modifications ne sont
@@ -1185,7 +1225,7 @@ impl MatterApp {
         }
     }
 
-    /// Brouillons et choix en attente, pour la barre du haut : visibles depuis toutes les vues.
+    /// Brouillons et choix en attente, pour la ligne d'alerte : visibles depuis toutes les vues.
     fn sync_alerts(&self) -> Vec<SyncAlert> {
         let mut alerts = Vec::new();
         // (vue, [« modifié ailleurs », « non enregistré »] accordés avec le nom, état)
@@ -1199,7 +1239,10 @@ impl MatterApp {
             ),
             (
                 View::Rules,
-                ["Règles modifiées ailleurs", "Règles non enregistrées"],
+                [
+                    "Automatismes modifiés ailleurs",
+                    "Automatismes non enregistrés",
+                ],
                 self.rules.editing(),
                 self.rules.conflict_pending(),
                 self.rules.notice(),
@@ -1208,23 +1251,21 @@ impl MatterApp {
             if conflict {
                 alerts.push(SyncAlert {
                     view,
-                    label: format!("⚠ {}", names[0]),
-                    detail: format!(
-                        "Un autre client a modifié cette partie pendant votre édition : \
-                         choisissez quelle version garder (onglet « {} »).",
-                        view.title()
-                    ),
+                    label: names[0].into(),
+                    detail: "Modifié ailleurs pendant votre édition : choisissez quelle version \
+                             garder."
+                        .into(),
                 });
             } else if let Some(detail) = notice {
                 alerts.push(SyncAlert {
                     view,
-                    label: format!("⚠ {}", names[1]),
+                    label: names[1].into(),
                     detail,
                 });
             } else if editing && !self.connected() {
                 alerts.push(SyncAlert {
                     view,
-                    label: format!("⚠ {}", names[1]),
+                    label: names[1].into(),
                     detail: "La liaison avec le serveur est coupée : vos modifications sont \
                              gardées et repartiront à la reconnexion."
                         .into(),
@@ -1422,7 +1463,7 @@ impl MatterApp {
         curves
     }
 
-    fn temperatures_page(&mut self, ui: &mut egui::Ui) {
+    fn temperatures_page(&mut self, ui: &mut egui::Ui, page_height: f32) {
         let now = now_unix();
         // Graphique moins la graduation de l'axe vertical : une tranche par pixel.
         let first_frame = self.temp_buckets == 0;
@@ -1460,6 +1501,7 @@ impl MatterApp {
             &mut window,
             &status,
             now,
+            page_height,
         );
         self.temp_cache = Some((key, curves));
         self.temp_window = window;
@@ -2158,88 +2200,92 @@ impl MatterApp {
                     .show(ui, |ui| {
                         ui.set_width(420.0 - 44.0);
                         ui.spacing_mut().item_spacing.y = 10.0;
-                        ui.label(
-                            RichText::new("Données")
-                                .size(theme::tokens().font.size.heading)
-                                .strong(),
-                        );
-                        match dialog {
-                            DataDialog::Busy(text) => {
-                                ui.horizontal(|ui| {
-                                    ui.spinner();
-                                    ui.label(text);
-                                });
-                                close = ui.button("Fermer").clicked();
-                            }
-                            DataDialog::Message { ok, text } => {
-                                let color = if *ok {
-                                    theme::palette(ui).ok
-                                } else {
-                                    theme::palette(ui).error
-                                };
-                                ui.colored_label(color, text);
-                                ui.add_space(6.0);
-                                close = ui.button("OK").clicked();
-                            }
-                            DataDialog::ConfirmImport {
-                                path,
-                                summary,
-                                identity_warning,
-                                replace_armed,
-                                ..
-                            } => {
-                                ui.label(format!("Importer {} ?", path.display()));
-                                ui.label(summary);
-                                ui.add_space(4.0);
-                                ui.label(
+                        // Petite fenêtre : la carte ne dépasse pas, son contenu défile.
+                        let page = egui::ScrollArea::vertical().max_height(screen.height() - 60.0);
+                        page.show(ui, |ui| {
+                            ui.label(
+                                RichText::new("Données")
+                                    .size(theme::tokens().font.size.heading)
+                                    .strong(),
+                            );
+                            match dialog {
+                                DataDialog::Busy(text) => {
+                                    ui.horizontal(|ui| {
+                                        ui.spinner();
+                                        ui.label(text);
+                                    });
+                                    close = ui.button("Fermer").clicked();
+                                }
+                                DataDialog::Message { ok, text } => {
+                                    let color = if *ok {
+                                        theme::palette(ui).ok
+                                    } else {
+                                        theme::palette(ui).error
+                                    };
+                                    ui.colored_label(color, text);
+                                    ui.add_space(6.0);
+                                    close = ui.button("OK").clicked();
+                                }
+                                DataDialog::ConfirmImport {
+                                    path,
+                                    summary,
+                                    identity_warning,
+                                    replace_armed,
+                                    ..
+                                } => {
+                                    ui.label(format!("Importer {} ?", path.display()));
+                                    ui.label(summary);
+                                    ui.add_space(4.0);
+                                    ui.label(
                             "Les données du serveur seront remplacées. Le serveur redémarre pour \
                              appliquer l'import (une copie de secours de ses données est gardée \
                              à côté) ; l'application se reconnecte toute seule.",
                         );
-                                ui.add_space(6.0);
-                                match (identity_warning, *replace_armed) {
-                                    (None, _) => {
-                                        (confirmed, close) = mac_confirm(ui, "Importer");
-                                    }
-                                    (Some(warning), armed) => {
-                                        // Une seule étape : la case à cocher arme le bouton
-                                        // destructif (Bureau-Donnees).
-                                        ui.colored_label(theme::palette(ui).error, warning);
-                                        let mut checked = armed;
-                                        ui.checkbox(
-                                            &mut checked,
-                                            "Remplacer l'identité du serveur",
-                                        );
-                                        if checked != armed {
-                                            set_armed = Some(checked);
+                                    ui.add_space(6.0);
+                                    match (identity_warning, *replace_armed) {
+                                        (None, _) => {
+                                            (confirmed, close) = mac_confirm(ui, "Importer");
                                         }
-                                        if !armed {
-                                            ui.label(
-                                                RichText::new("Cochez la case pour continuer.")
-                                                    .small()
-                                                    .color(theme::palette(ui).text_secondary),
+                                        (Some(warning), armed) => {
+                                            // Une seule étape : la case à cocher arme le bouton
+                                            // destructif (Bureau-Donnees).
+                                            ui.colored_label(theme::palette(ui).error, warning);
+                                            let mut checked = armed;
+                                            ui.checkbox(
+                                                &mut checked,
+                                                "Remplacer l'identité du serveur",
                                             );
+                                            if checked != armed {
+                                                set_armed = Some(checked);
+                                            }
+                                            if !armed {
+                                                ui.label(
+                                                    RichText::new("Cochez la case pour continuer.")
+                                                        .small()
+                                                        .color(theme::palette(ui).text_secondary),
+                                                );
+                                            }
+                                            ui.add_space(6.0);
+                                            let (yes, no) = mac_confirm_if(
+                                                ui,
+                                                "Oui, remplacer l'identité et importer",
+                                                armed,
+                                            );
+                                            replace_confirmed = yes;
+                                            close = no;
                                         }
-                                        ui.add_space(6.0);
-                                        let (yes, no) = mac_confirm_if(
-                                            ui,
-                                            "Oui, remplacer l'identité et importer",
-                                            armed,
-                                        );
-                                        replace_confirmed = yes;
-                                        close = no;
                                     }
                                 }
-                            }
-                            DataDialog::ImportStarted => {
-                                ui.label(
+                                DataDialog::ImportStarted => {
+                                    ui.label(
                                     "Import accepté. Le serveur redémarre pour l'appliquer : la \
                              connexion va se couper puis revenir d'elle-même.",
                                 );
-                                ui.add_space(6.0);
-                                close = ui.button("OK").clicked();
+                                    ui.add_space(6.0);
+                                    close = ui.button("OK").clicked();
+                                }
                             }
-                        }
+                        });
                     });
             });
         if let Some(armed) = set_armed {
@@ -2963,10 +3009,10 @@ impl MatterApp {
         let now = Instant::now();
         self.toasts.retain(|t| t.until > now);
         let mut dismissed = None;
-        let top = 52.0 + 36.0 + 42.0 + 12.0;
+        let top = shell::content_top(self.alert_line().is_some()) + 12.0;
         for (i, t) in self.toasts.iter().enumerate() {
             egui::Area::new(egui::Id::unique(("toast", i)))
-                .anchor(egui::Align2::RIGHT_TOP, [-24.0, top + i as f32 * 76.0])
+                .anchor(egui::Align2::RIGHT_TOP, [-12.0, top + i as f32 * 76.0])
                 .order(egui::Order::Foreground)
                 .show(ctx, |ui| {
                     theme::card_frame(ui)
@@ -3168,6 +3214,10 @@ impl eframe::App for MatterApp {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if self.remember_window {
+            self.remember_window = !native_menu::remember_frame("Ostal", "OstalMainWindow");
+        }
+        self.shifted_digit_shortcuts(&ui.ctx().clone());
         // Rafraîchit les « il y a X s » même sans événement.
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_secs(1));
@@ -3181,6 +3231,7 @@ impl eframe::App for MatterApp {
             Link::LoggedOut { .. } | Link::CertificateChanged { .. } | Link::Incompatible { .. }
         ) {
             self.window_menu(ui);
+            shell::title_strip(ui);
             self.connect.show(ui, &self.link, &self.backend);
             self.sync_menu(&ui.ctx().clone());
             return;
@@ -3210,7 +3261,7 @@ impl eframe::App for MatterApp {
             }
         }
 
-        // Onglet Appareils : les tuiles rangées sont calculées une fois par image, pour la
+        // Vue Appareils : les tuiles rangées sont calculées une fois par image, pour la
         // grille et pour le panneau de détail (au clic sur une tuile, ou sur un appareil du plan).
         self.purge_expect(Instant::now());
         let show_detail = match self.view {
@@ -3231,7 +3282,7 @@ impl eframe::App for MatterApp {
         }
         let page = egui::Frame::new()
             .fill(theme::palette(ui).bg)
-            .inner_margin(egui::Margin::symmetric(24, 16));
+            .inner_margin(egui::Margin::symmetric(14, 12));
         egui::CentralPanel::default().frame(page).show(ui, |ui| {
             if show_detail && self.detail_full(ui, &layout) {
                 return;
@@ -3258,13 +3309,23 @@ impl eframe::App for MatterApp {
                     } => self.customize(node_id, name, icon),
                     plan::PlanAction::None => {}
                 },
-                View::Temperatures => self.temperatures_page(ui),
+                View::Temperatures => {
+                    // Fenêtre basse : la page défile, le graphique garde une hauteur lisible.
+                    let height = ui.available_height();
+                    egui::ScrollArea::vertical()
+                        .auto_shrink(false)
+                        .show(ui, |ui| self.temperatures_page(ui, height));
+                }
                 View::Cameras => {
-                    // Les événements à droite, la mosaïque (ou la caméra ouverte) à gauche.
+                    // Étroite : les événements à la place de la mosaïque ; large : à sa droite.
+                    if self.events_shown && Self::detail_is_narrow(ui.ctx()) {
+                        self.events_view.show(ui, &self.model);
+                        return;
+                    }
                     if self.events_shown {
                         egui::Panel::right("events-panel")
                             .resizable(false)
-                            .exact_size(360.0)
+                            .exact_size(280.0)
                             .show(ui, |ui| self.events_view.show(ui, &self.model));
                     }
                     cameras::show(ui, &self.model, self.plan.plan());

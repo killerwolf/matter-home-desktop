@@ -183,9 +183,11 @@ pub struct Size {
     pub detail_panel_max: f32,
     /// Sous cette largeur de fenêtre, le détail remplace la grille au lieu de se mettre à côté.
     pub detail_narrow: f32,
-    /// Fenêtres à taille fixe : app de bureau et fenêtre du serveur.
+    /// Fenêtre de l'app de bureau : taille par défaut puis minimum ; fenêtre du serveur.
     pub window_desktop_w: f32,
     pub window_desktop_h: f32,
+    pub window_desktop_min_w: f32,
+    pub window_desktop_min_h: f32,
     pub window_server_w: f32,
     pub window_server_h: f32,
 }
@@ -473,7 +475,12 @@ pub fn primary_button_wide(ui: &mut Ui, label: &str, enabled: bool, width: f32) 
 
 /// En-tête de pièce : son nom, l'étage en discret et, quand elle a un capteur joignable, une
 /// pastille de température moyenne teintée comme sur le plan (`temperature_fill`).
-pub fn room_heading(ui: &mut Ui, name: &str, floor: Option<&str>, average: Option<f64>) {
+pub fn room_heading(
+    ui: &mut Ui,
+    name: &str,
+    floor: Option<&str>,
+    average: Option<f64>,
+) -> Option<Response> {
     let t = tokens();
     let p = palette(ui);
     ui.horizontal(|ui| {
@@ -490,10 +497,9 @@ pub fn room_heading(ui: &mut Ui, name: &str, floor: Option<&str>, average: Optio
                     .color(p.text_secondary),
             );
         }
-        if let Some(celsius) = average {
-            temperature_pill(ui, celsius);
-        }
-    });
+        average.map(|celsius| temperature_pill(ui, celsius).interact(Sense::click()))
+    })
+    .inner
 }
 
 /// Pastille « 21,5 °C » : le fond est la teinte du palier de l'échelle de température.
@@ -1147,16 +1153,21 @@ mod tests {
         assert_eq!(t.tile.width, 180.0);
         assert_eq!(
             (t.size.window_desktop_w, t.size.window_desktop_h),
-            (1280.0, 800.0)
+            (600.0, 520.0)
         );
+        assert_eq!(
+            (t.size.window_desktop_min_w, t.size.window_desktop_min_h),
+            (440.0, 400.0)
+        );
+        assert_eq!(t.size.detail_narrow, 900.0);
         assert_eq!(
             (t.size.window_server_w, t.size.window_server_h),
             (780.0, 640.0)
         );
         assert_eq!(parse_hex("#9aa8ae"), Some(t.palette(false).text_faint));
         assert_eq!(parse_hex("#08506f"), Some(t.palette(false).accent_hover));
-        // Six colonnes de tuiles et leur écart tiennent dans la fenêtre de bureau.
-        assert!(6.0 * t.tile.desktop_width + 5.0 * t.space.lg <= t.size.window_desktop_w);
+        // Au minimum de la fenêtre (marges de 14 px), deux colonnes de tuiles tiennent.
+        assert!(2.0 * t.tile.desktop_width + t.space.lg <= t.size.window_desktop_min_w - 28.0);
         for dark in [false, true] {
             let p = t.palette(dark);
             // text_faint : ⋯ et texte désactivé, jamais du texte à lire. En clair, #9aa8ae est

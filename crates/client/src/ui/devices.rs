@@ -511,6 +511,10 @@ pub struct Outcome {
     pub cover: Option<(u64, CoverCommand)>,
     /// Ouvrir le détail.
     pub detail: Option<u64>,
+    /// « Ajouter un appareil… » (état vide).
+    pub add: bool,
+    /// Une température de pièce a été cliquée.
+    pub temperatures: bool,
     /// La tuile qui a le focus du clavier.
     pub focused: Option<u64>,
 }
@@ -546,11 +550,9 @@ pub fn show(
         ui.add_space(theme::tokens().space.xl);
         ui.vertical_centered(|ui| {
             let secondary = theme::palette(ui).text_secondary;
-            ui.label(RichText::new("Aucun appareil appairé pour l'instant.").color(secondary));
-            ui.label(
-                RichText::new("Le bouton « + Ajouter » en haut à droite ouvre l'appairage.")
-                    .color(secondary),
-            );
+            ui.label(RichText::new("Aucun appareil").color(secondary));
+            ui.add_space(theme::tokens().space.sm);
+            out.add = theme::primary_button(ui, "Ajouter un appareil…").clicked();
         });
         return out;
     }
@@ -612,7 +614,13 @@ pub fn show(
                 };
                 if !block.bridges {
                     ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-                        theme::room_heading(ui, block.title, block.floor, block.average);
+                        let pill = theme::room_heading(ui, block.title, block.floor, block.average);
+                        if let Some(pill) = pill {
+                            out.temperatures |= pill
+                                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                .on_hover_text("Voir les températures")
+                                .clicked();
+                        }
                     });
                 }
                 for (i, id) in block.ids.iter().enumerate() {
@@ -1518,8 +1526,11 @@ mod tests {
     #[test]
     fn the_grid_has_six_fixed_columns_and_four_beside_the_detail_panel() {
         let size = theme::tokens().size;
-        // 1 280 px de fenêtre, 24 px de marge de chaque côté : 6 colonnes.
-        let full = size.window_desktop_w - 48.0;
+        // La fenêtre par défaut et au minimum (marges de 14 px) : 2 colonnes.
+        assert_eq!(columns_for(size.window_desktop_w - 28.0), 2);
+        assert_eq!(columns_for(size.window_desktop_min_w - 28.0), 2);
+        // Une grande fenêtre (1 232 px utiles) : 6 colonnes.
+        let full = 1232.0;
         assert_eq!(columns_for(full), 6);
         // La fiche de 360 px prend sa place : 4 colonnes.
         assert_eq!(columns_for(full - size.detail_panel), 4);

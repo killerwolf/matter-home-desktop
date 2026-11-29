@@ -63,8 +63,10 @@ pub fn show(
     window: &mut TimeWindow,
     status: &Status,
     now: f64,
+    page_height: f32,
 ) -> Outcome {
     let mut outcome = Outcome::default();
+    let page_top = ui.cursor().top();
     let p = theme::palette(ui);
     let dark = ui.visuals().dark_mode;
     let color_of = |c: &Curve| p.series(c.color_index, dark);
@@ -148,7 +150,9 @@ pub fn show(
 
     let mut hover_x: Option<f64> = None;
     let response = Plot::new(("temperatures_plot", *window as u8))
-        .height((ui.available_height() - 8.0).max(260.0))
+        // Ce qui reste de la page sous l'en-tête (compté depuis son début : stable quand elle
+        // défile).
+        .height((page_height - (ui.cursor().top() - page_top) - 8.0).max(180.0))
         // Peu de repères : des heures rondes sur l'axe du temps, quelques lignes sur l'autre.
         .x_grid_spacer(|input| {
             round_marks(input.bounds.0, input.bounds.1, &local_offset_s)

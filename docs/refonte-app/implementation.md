@@ -69,3 +69,37 @@ en bas de ce fichier).
 - Le nom du compte a quitté le menu Fichier pour Réglages › Serveur.
 - Hors macOS, les menus sont dessinés dans la fenêtre, sans « Édition » ni « Fenêtre ».
 
+
+### Lot 2 : essais dans l'app (29/11/2026, clavier français AZERTY)
+
+Événements simulés envoyés à l'app de démonstration.
+- **Chiffres** : ⌘1 à ⌘4 et ⌘0 agissent par la barre de menus (touche seule, sans Maj). Avec Maj,
+  la barre ne répond pas : l'app traite elle-même les touches physiques (`commands::digit_command`),
+  vérifié de même. Sur un vrai clavier, ⇧⌘3 et ⇧⌘4 restent les captures d'écran du système : ⌘3 et
+  ⌘4 sans Maj sont le chemin.
+- **Titre fondu** : segments, pastille et « Événements » reçoivent les clics, y compris dans les
+  28 px du haut ; glisser le haut de la barre déplace la fenêtre ; le double-clic agrandit puis
+  remet, une seule fois. Le bas de la barre déplace et agrandit aussi.
+- **Place gardée** : `setFrameAutosaveName` (« OstalMainWindow ») ; déplacée, quittée, rouverte au
+  même endroit. Avec `OSTAL_WINDOW`, elle n'est ni lue ni écrite.
+
+### Lot 2 : écarts
+
+- **Feux** à leur place d'origine (axe à 14 px), la maquette les centre dans les 44 px.
+- **Segments** : le choisi n'est pas en gras (police d'egui sans graisse).
+- **Ligne d'alerte** : plusieurs points disent « 2 points à regarder » (lexique), pas « A et B ne
+  répondent plus » (maquette). Chaque appareil, caméra ou brouillon compte pour un, alors
+  qu'Ostal Server et `protocol::status` comptent par catégorie (deux lampes muettes : un point). La panne d'ensemble garde sa phrase, coupée, entière au survol.
+  Liaison perdue : seuls les brouillons en attente y restent, sans « Voir ».
+- **Menu du mode** : les effets de `protocol` avec les mots d'Ostal Server (« arrêtées »,
+  « en direct »), plus longs que ceux de la maquette. « Mode automatique » est une mention, pas un
+  réglage. La démonstration n'a pas de box : la présence manque à la capture `mode.png`.
+- **Barre étroite** : sans la place, « Événements » devient un signe à trois traits (mot au survol).
+  L'ajout en cours, feuille fermée, est une roue à côté de la pastille.
+- **Événements** masqués par défaut ; sous 900 px ils remplacent la mosaïque. La colonne large fait
+  280 px.
+- **Pas encore refaits** (lots 3 à 5) mais utilisables à 600 × 520 et 440 × 400 : tuiles, fiche
+  (colonne de 360 px dès 900 px, « Fermer » au lieu de « ‹ »), barre du plan et sa légende,
+  palette et liste des automatismes rétrécies, feuilles actuelles, « 1 semaine ».
+- Écrans sans barre (connexion, certificat) : bande de 28 px sous les feux. « Liaison perdue »
+  garde la barre, grisée (maquette : lot 6).
