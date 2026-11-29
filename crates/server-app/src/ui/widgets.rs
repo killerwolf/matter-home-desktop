@@ -52,7 +52,7 @@ pub fn section<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui
 
 pub fn section_title(ui: &mut egui::Ui, title: &str) {
     let t = theme::tokens();
-    ui.label(RichText::new(title).size(t.font.size.title).strong());
+    ui.label(RichText::new(title).size(super::text::title()).strong());
     ui.add_space(t.space.xs);
 }
 
@@ -179,7 +179,7 @@ pub fn step(ui: &mut egui::Ui, number: usize, state: StepState, add: impl FnOnce
                 c,
                 Align2::CENTER_CENTER,
                 number.to_string(),
-                FontId::proportional(t.font.size.caption + 1.0),
+                FontId::proportional(super::text::caption() + 1.0),
                 color,
             );
         };
@@ -248,7 +248,7 @@ pub fn page_header(
             ui.with_layout(Layout::top_down(Align::Min), |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.add(
-                    egui::Label::new(RichText::new(title).size(t.font.size.heading).strong())
+                    egui::Label::new(RichText::new(title).size(super::text::heading()).strong())
                         .wrap(),
                 );
                 if let Some(subtitle) = subtitle {
@@ -277,8 +277,8 @@ pub fn nav_row(ui: &mut egui::Ui, level: Level, title: &str, value: &str) -> boo
     let inner = ui.horizontal_top(|ui| {
         ui.set_min_height(22.0);
         ui.spacing_mut().item_spacing.x = 8.0;
-        ui.allocate_ui_with_layout(Vec2::new(132.0, 18.0), Layout::top_down(Align::Min), |ui| {
-            ui.set_min_width(132.0);
+        ui.allocate_ui_with_layout(Vec2::new(152.0, 18.0), Layout::top_down(Align::Min), |ui| {
+            ui.set_min_width(152.0);
             ui.label(RichText::new(title).strong());
         });
         ui.vertical(|ui| {

@@ -33,7 +33,8 @@ pub enum Capability {
     ManageAccounts,
     /// Lire le journal d'audit.
     ReadJournal,
-    /// Activer, désactiver et régler les extensions (météo, Somfy…).
+    /// Ancien droit de régler les extensions par l'API : gardé pour les droits enregistrés, il ne donne
+    /// plus rien (les extensions se règlent seulement dans Ostal Server, sur le Mac).
     ManageExtensions,
 }
 

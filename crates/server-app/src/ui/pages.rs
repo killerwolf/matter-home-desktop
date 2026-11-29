@@ -12,7 +12,7 @@
 use super::sheet;
 use super::widgets::{self, StepState};
 use super::*;
-use crate::{accounts_ui, agents_ui, cameras_ui, descriptions_ui};
+use crate::{accounts_ui, agents_ui, cameras_ui, descriptions_ui, extensions_ui};
 use ostal_server_app::controller::Notice;
 use ostal_server_app::dest::{Dest, Page, Sheet};
 use protocol::mode::HomeMode;
@@ -177,7 +177,16 @@ impl App {
                 }
                 None => {}
             },
-            Page::Extensions => self.extensions_page(ui, st),
+            Page::Extensions => {
+                if let Some(hub) = st.hub.as_ref().map(|h| h.0.clone()) {
+                    self.sheet = match self.extensions.show(ui, ctx, &hub) {
+                        Some(extensions_ui::Ask::LinkBox) => Some(Sheet::LinkBox),
+                        Some(extensions_ui::Ask::Weather) => Some(Sheet::Weather),
+                        Some(extensions_ui::Ask::Somfy) => Some(Sheet::Somfy),
+                        None => self.sheet,
+                    };
+                }
+            }
             Page::ThisMac => self.this_mac_page(ui, st),
         }
     }
@@ -319,6 +328,7 @@ impl App {
             self.descriptions.reset();
             self.accounts.reset();
             self.presence.reset();
+            self.extensions.reset();
             self.agents.reset();
             self.local_notice = Some(Notice::Err(
                 "Le serveur s'est arrêté : la saisie en cours est abandonnée.".into(),
@@ -346,6 +356,8 @@ impl App {
             (Sheet::SecretCode, ..) => self.code_sheet(ctx),
             (Sheet::AddAccount, ..) => self.accounts.add_sheet(ctx, &st.data_dir),
             (Sheet::LinkBox, Some(hub), _) => self.presence.link_sheet(ctx, &hub),
+            (Sheet::Weather, Some(hub), _) => self.extensions.weather_sheet(ctx, &hub),
+            (Sheet::Somfy, Some(hub), _) => self.extensions.somfy_sheet(ctx, &hub),
             (Sheet::Protected, hub, Some(auth)) => {
                 self.agents
                     .lists_sheet(ctx, &st.data_dir, &auth, hub.as_ref())

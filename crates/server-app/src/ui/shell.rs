@@ -1,4 +1,4 @@
-//! Le squelette de la fenêtre : barre latérale de 184 px (l'état en tête, puis les pages en quatre
+//! Le squelette de la fenêtre : barre latérale de 212 px (l'état en tête, puis les pages en quatre
 //! groupes), bande de démonstration, en-tête de page et pied de notice.
 
 use eframe::egui::{self, FontId, Key, Modifiers, RichText, Sense, Stroke, Vec2};
@@ -11,8 +11,19 @@ use ostal_theme as theme;
 
 use super::{icons, widgets, App};
 
-pub(super) const SIDEBAR: f32 = 184.0;
-const ENTRY: f32 = 28.0;
+/// 212 px : « Raccourcis du mode », le plus long libellé, tient à 15 px avec son icône et sa
+/// pastille (essayé par `text::tests`).
+pub(super) const SIDEBAR: f32 = 212.0;
+/// La marge intérieure de la barre latérale, de chaque côté.
+pub(super) const SIDEBAR_MARGIN: f32 = 8.0;
+const ENTRY: f32 = 32.0;
+/// La place du libellé d'une entrée : la barre, moins ses marges, l'icône (34 px) et la pastille
+/// (22 px).
+#[cfg(test)]
+pub(super) const ENTRY_LABEL_ROOM: f32 = SIDEBAR - 2.0 * SIDEBAR_MARGIN - 34.0 - 22.0;
+/// La place du titre d'état, en tête : la barre, moins ses marges et l'icône (36 px).
+#[cfg(test)]
+pub(super) const STATE_LABEL_ROOM: f32 = SIDEBAR - 2.0 * SIDEBAR_MARGIN - 36.0;
 
 /// L'infobulle d'une entrée grisée.
 const NEEDS_SERVER: &str = "Disponible quand le serveur tourne";
@@ -39,6 +50,8 @@ pub(super) fn sheet_title(sheet: Sheet) -> &'static str {
         Sheet::LinkBox => "Relier la box",
         Sheet::Protected => "Droits des agents",
         Sheet::DemoAccess => "Accès à la démonstration",
+        Sheet::Weather => "Météo extérieure",
+        Sheet::Somfy => "Volets Somfy",
     }
 }
 
@@ -128,7 +141,7 @@ impl App {
         egui::ScrollArea::vertical().show(ui, |ui| {
             // L'état : un clic mène à la Vue d'ensemble.
             let (rect, response) =
-                ui.allocate_exact_size(Vec2::new(ui.available_width(), 36.0), Sense::click());
+                ui.allocate_exact_size(Vec2::new(ui.available_width(), 40.0), Sense::click());
             if response.hovered() {
                 ui.painter().rect_filled(rect, 6.0, p.surface_alt);
             }
@@ -143,7 +156,7 @@ impl App {
                 rect.left_center() + Vec2::new(32.0, 0.0),
                 rect.width() - 36.0,
                 &title,
-                13.0,
+                super::text::body(),
                 p.text,
             );
             if response.on_hover_text(&title).clicked() {
@@ -276,7 +289,7 @@ fn entry(ui: &mut egui::Ui, page: Page, selected: bool, enabled: bool, mark: Opt
         rect.left_center() + Vec2::new(34.0, 0.0),
         rect.width() - 34.0 - right,
         page.label(),
-        13.0,
+        super::text::body(),
         fade(if enabled { p.text } else { p.text_secondary }),
     );
     let at = rect.right_center() - Vec2::new(12.0, 0.0);

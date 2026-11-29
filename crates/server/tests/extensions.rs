@@ -1,6 +1,7 @@
 //! Les extensions, de bout en bout : le vrai binaire en mode `--demo` (dont la météo est fictive :
-//! **aucun appel réseau**), dossier jetable, 127.0.0.1. Éteintes par défaut, activation, lieu,
-//! relevé, désactivation, droits, journal d'audit, fichier privé.
+//! **aucun appel réseau**), dossier jetable, 127.0.0.1. Éteintes par défaut ; réglées seulement sur
+//! le Mac (ici : `extensions.json` écrit avant le démarrage), montrées et pilotées par l'API, jamais
+//! réglées par elle ; aucun secret ni identifiant renvoyé, fichiers privés.
 
 mod common;
 
@@ -18,15 +19,46 @@ fn audit_text(dir: &std::path::Path) -> String {
     out
 }
 
+/// Écrit `serveur/extensions.json` avant le démarrage : ce qu'Ostal Server, sur le Mac, aurait réglé.
+fn seed(dir: &std::path::Path, extensions: serde_json::Value) {
+    std::fs::create_dir_all(dir.join("serveur")).unwrap();
+    std::fs::write(
+        dir.join("serveur/extensions.json"),
+        serde_json::to_vec(&json!({"version": 1, "extensions": extensions})).unwrap(),
+    )
+    .unwrap();
+}
+
+/// Les routes qui réglaient les extensions : refusées à tous, avec la phrase qui renvoie au Mac.
+async fn assert_settings_refused(client: &common::Client, token: &str, id: &str) {
+    for body in [
+        json!({}),
+        json!({"enabled": true}),
+        json!({"enabled": false}),
+        json!({"config": {}}),
+        json!({"secrets": {"password": "x"}}),
+        json!({"nope": 1}),
+    ] {
+        let r = client
+            .send_json("PUT", &format!("/api/extensions/{id}"), token, &body)
+            .await;
+        assert_eq!(r.status, 403, "{id} {body} {}", r.text());
+        assert!(
+            r.text().contains("Ostal Server, sur le Mac"),
+            "{}",
+            r.text()
+        );
+    }
+}
+
 #[test]
-fn weather_is_off_by_default_and_follows_the_switch() {
-    let dir = temp_dir("extensions-weather");
+fn weather_is_off_by_default_and_is_set_only_on_the_mac() {
+    // Éteinte par défaut ; rien ne la règle par l'API.
+    let dir = temp_dir("extensions-weather-off");
     let server = Server::start(&dir);
     let client = server.client();
     common::runtime().block_on(async {
         let token = client.login().await;
-
-        // Tout est éteint, la liste dit ce que sort l'extension.
         let list = client.get("/api/extensions", &token).await;
         assert_eq!(list.status, 200, "{}", list.text());
         let weather = &list.json()["extensions"][0];
@@ -40,123 +72,79 @@ fn weather_is_off_by_default_and_follows_the_switch() {
         assert_eq!(off["enabled"], false);
         assert!(off["reading"].is_null());
 
-        // Éteinte : pas de recherche de lieu (donc aucun appel).
+        assert_settings_refused(&client, &token, "weather").await;
+        // La recherche de lieu passe par le Mac : aucun appel d'ici.
         let r = client
             .get("/api/extensions/weather/search?q=Lyon", &token)
             .await;
-        assert_eq!(r.status, 400, "{}", r.text());
-
-        // Une extension inconnue, un corps de travers, un secret qui n'existe pas.
-        for (body, status) in [(json!({"enabled": true}), 404), (json!({"nope": 1}), 400)] {
-            let path = if status == 404 {
-                "/api/extensions/inconnue"
-            } else {
-                "/api/extensions/weather"
-            };
-            let r = client.send_json("PUT", path, &token, &body).await;
-            assert_eq!(r.status, status, "{path} {}", r.text());
-        }
+        assert_eq!(r.status, 403, "{}", r.text());
+        assert!(r.text().contains("Ostal Server, sur le Mac"));
+        // Une extension inconnue reste inconnue.
         let r = client
-            .send_json(
-                "PUT",
-                "/api/extensions/weather",
-                &token,
-                &json!({"secrets": {"mot-de-passe": "x"}}),
-            )
+            .send_json("PUT", "/api/extensions/inconnue", &token, &json!({}))
             .await;
-        assert_eq!(r.status, 400, "{}", r.text());
-        let r = client
-            .send_json(
-                "PUT",
-                "/api/extensions/weather",
-                &token,
-                &json!({"config": {"place": {"name": "X", "latitude": 99, "longitude": 0}}}),
-            )
-            .await;
-        assert_eq!(r.status, 400, "{}", r.text());
-
-        // Activation, recherche, choix du lieu : le premier relevé part tout de suite.
-        let on = client
-            .send_json(
-                "PUT",
-                "/api/extensions/weather",
-                &token,
-                &json!({"enabled": true}),
-            )
-            .await;
-        assert_eq!(on.status, 200, "{}", on.text());
-        assert_eq!(on.json()["enabled"], true);
-        let found = client
-            .get("/api/extensions/weather/search?q=Lyon", &token)
-            .await;
-        assert_eq!(found.status, 200, "{}", found.text());
-        let place = found.json()["places"][0].clone();
-        assert!(place["latitude"].is_number());
-        let chosen = client
-            .send_json(
-                "PUT",
-                "/api/extensions/weather",
-                &token,
-                &json!({"config": {"place": place}}),
-            )
-            .await;
-        assert_eq!(chosen.status, 200, "{}", chosen.text());
-        let now = client.get("/api/weather", &token).await.json();
-        assert_eq!(now["enabled"], true);
-        assert_eq!(now["place"], place["name"]);
-        assert!(now["reading"]["temperature"].is_number(), "{now}");
-        assert!(now["reading"]["humidity"].is_number());
-        assert!(now["reading"]["pressure"].is_number());
-        assert_eq!(now["failing"], false);
-
-        // Désactivation : plus de relevé affiché, la recherche est de nouveau refusée.
-        let off = client
-            .send_json(
-                "PUT",
-                "/api/extensions/weather",
-                &token,
-                &json!({"enabled": false}),
-            )
-            .await;
-        assert_eq!(off.status, 200, "{}", off.text());
-        let after = client.get("/api/weather", &token).await.json();
+        assert_eq!(r.status, 404, "{}", r.text());
+        let after = client.get("/api/extensions/weather", &token).await.json();
         assert_eq!(after["enabled"], false);
-        assert!(after["reading"].is_null() && after["place"].is_null());
-        let r = client
-            .get("/api/extensions/weather/search?q=Lyon", &token)
-            .await;
-        assert_eq!(r.status, 400);
 
         // Sans jeton : refusé.
         let r = client.request("GET", "/api/extensions", None, None).await;
         assert_eq!(r.status, 401);
     });
+    assert!(
+        !dir.join("serveur/extensions.json").exists(),
+        "rien d'écrit"
+    );
+    drop(server);
 
-    // Fichier privé, journal d'audit sans la moindre valeur.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(dir.join("serveur/extensions.json"))
-            .unwrap()
-            .permissions()
-            .mode();
-        assert_eq!(mode & 0o777, 0o600);
-    }
-    let audit = audit_text(&dir);
-    for detail in ["on", "config", "off"] {
-        assert!(
-            audit.contains("extension_setting") && audit.contains(&format!("\"{detail}\"")),
-            "ligne {detail} absente du journal :\n{audit}"
-        );
-    }
-    assert!(!audit.contains("latitude"), "aucune valeur au journal");
+    // Réglée sur le Mac (lieu choisi) : l'app web la montre, sans pouvoir la changer.
+    let dir = temp_dir("extensions-weather-on");
+    seed(
+        &dir,
+        json!({"weather": {"enabled": true,
+            "config": {"place": {"name": "Lyon", "latitude": 45.75, "longitude": 4.85}}}}),
+    );
+    let server = Server::start(&dir);
+    let client = server.client();
+    common::runtime().block_on(async {
+        let token = client.login().await;
+        let mut now = serde_json::Value::Null;
+        for _ in 0..100 {
+            now = client.get("/api/weather", &token).await.json();
+            if now["reading"]["temperature"].is_number() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert_eq!(now["enabled"], true);
+        assert_eq!(now["place"], "Lyon");
+        assert!(now["reading"]["temperature"].is_number(), "{now}");
+        assert!(now["reading"]["humidity"].is_number());
+        assert!(now["reading"]["pressure"].is_number());
+        assert_eq!(now["failing"], false);
+        assert_settings_refused(&client, &token, "weather").await;
+        let still = client.get("/api/weather", &token).await.json();
+        assert_eq!(still["enabled"], true);
+        assert_eq!(still["place"], "Lyon");
+    });
+    let file = std::fs::read_to_string(dir.join("serveur/extensions.json")).unwrap();
+    assert!(
+        file.contains("Lyon") && file.contains("\"enabled\":true"),
+        "{file}"
+    );
 }
 
-/// Les volets Somfy de bout en bout en démonstration (cloud fictif : **aucun appel réseau**) :
-/// éteinte par défaut, le compte, les volets dans Ostal, un ordre, le plan, puis tout disparaît.
+/// Les volets Somfy en démonstration (cloud fictif : **aucun appel réseau**) : réglés sur le Mac
+/// (compte gardé avant le démarrage), montrés et pilotés par l'API, jamais réglés par elle.
 #[test]
-fn somfy_shutters_follow_the_extension_in_demo() {
+fn somfy_shutters_are_shown_and_driven_but_set_only_on_the_mac() {
     let dir = temp_dir("extensions-somfy");
+    seed(
+        &dir,
+        json!({"somfy": {"enabled": true,
+            "config": {"email": "sam@example.org", "exposed": null},
+            "secrets": {"password": "a\"b\\c"}}}),
+    );
     let server = Server::start(&dir);
     let client = server.client();
     common::runtime().block_on(async {
@@ -171,62 +159,22 @@ fn somfy_shutters_follow_the_extension_in_demo() {
                 .collect()
         };
 
-        // Éteinte par défaut, avec son mot de passe déclaré, et aucun volet.
-        let list = client.get("/api/extensions", &token).await.json();
-        let somfy = list["extensions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|e| e["id"] == "somfy")
-            .unwrap()
-            .clone();
-        assert_eq!(somfy["enabled"], false);
-        assert_eq!(somfy["secrets"][0]["key"], "password");
-        assert_eq!(somfy["secrets"][0]["set"], false);
-        assert!(somfy["secrets"][0]["help"]
-            .as_str()
-            .unwrap()
-            .contains("TaHoma"));
-        assert!(somfy["disclosure"].as_str().unwrap().contains("Somfy"));
-        assert!(somfy_devices(&client.get("/api/state", &token).await.json()).is_empty());
-
-        // Allumée sans compte : rien ne part, rien n'apparaît.
-        let r = client
-            .send_json(
-                "PUT",
-                "/api/extensions/somfy",
-                &token,
-                &json!({"enabled": true}),
-            )
-            .await;
-        assert_eq!(r.status, 200, "{}", r.text());
-        assert_eq!(r.json()["status"]["state"], "unconfigured");
-
-        // Le compte (mot de passe avec des guillemets) : la liste est lue, les volets arrivent.
-        let r = client
-            .send_json(
-                "PUT",
-                "/api/extensions/somfy",
-                &token,
-                &json!({"config": {"email": "sam@example.org", "exposed": null},
-                        "secrets": {"password": "a\"b\\c"}}),
-            )
-            .await;
-        assert_eq!(r.status, 200, "{}", r.text());
-        assert!(
-            !r.text().contains("a\\\"b"),
-            "le mot de passe ne revient jamais"
-        );
-        assert_eq!(r.json()["status"]["state"], "ok");
-        assert_eq!(r.json()["status"]["devices"], 2);
-        let state = client.get("/api/state", &token).await.json();
-        common::assert_no_big_numbers(&state);
-        let shutters = somfy_devices(&state);
+        // La liste est lue au démarrage : les volets arrivent.
+        let mut shutters = Vec::new();
+        for _ in 0..100 {
+            shutters = somfy_devices(&client.get("/api/state", &token).await.json());
+            if shutters.len() == 2 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
         let names: Vec<_> = shutters
             .iter()
             .map(|d| d["device"]["name"].as_str().unwrap().to_string())
             .collect();
         assert_eq!(names, ["Volet de la véranda", "Volet du garage"]);
+        let state = client.get("/api/state", &token).await.json();
+        common::assert_no_big_numbers(&state);
         let first = &shutters[0];
         assert_eq!(first["device"]["caps"]["cover"], true);
         assert_eq!(first["device"]["caps"]["cover_position"], false);
@@ -239,17 +187,32 @@ fn somfy_shutters_follow_the_extension_in_demo() {
         let id_num: u64 = id.parse().unwrap();
         assert!(protocol::events::is_extension_id(id_num));
 
-        // Le choix des appareils (droit « extensions ») : trois appareils, le voyant non coché.
-        let choices = client
-            .get("/api/extensions/somfy/devices", &token)
-            .await
-            .json();
-        assert_eq!(choices["devices"].as_array().unwrap().len(), 3);
-        assert_eq!(choices["devices"][2]["commandable"], false);
-        assert_eq!(choices["devices"][2]["selected"], false);
-        // Le statut visible de tous ne contient ni l'identifiant ni une adresse.
-        let shown = client.get("/api/extensions/somfy", &token).await.text();
-        assert!(!shown.contains("rts://"), "{shown}");
+        // L'état, visible de tous ; ni l'identifiant, ni le choix, ni une adresse, ni le secret.
+        let list = client.get("/api/extensions", &token).await.text();
+        let shown = client.get("/api/extensions/somfy", &token).await;
+        assert_eq!(shown.json()["status"]["state"], "ok");
+        assert_eq!(shown.json()["status"]["devices"], 2);
+        assert_eq!(shown.json()["secrets"][0]["set"], true);
+        for text in [&list, &shown.text()] {
+            assert!(!text.contains("sam@example.org"), "{text}");
+            assert!(!text.contains("rts://"), "{text}");
+            assert!(!text.contains("a\\\"b"), "{text}");
+        }
+
+        // Rien ne la règle par l'API : ni PUT, ni la liste des appareils, ni « Actualiser ».
+        assert_settings_refused(&client, &token, "somfy").await;
+        for (method, path) in [
+            ("GET", "/api/extensions/somfy/devices"),
+            ("POST", "/api/extensions/somfy/refresh"),
+        ] {
+            let r = client.request(method, path, Some(&token), None).await;
+            assert_eq!(r.status, 403, "{path} {}", r.text());
+            assert!(r.text().contains("Ostal Server, sur le Mac"));
+        }
+        assert_eq!(
+            somfy_devices(&client.get("/api/state", &token).await.json()).len(),
+            2
+        );
 
         // Un ordre : fermer ; l'état montré est ce dernier ordre. Ni arrêt ni pourcentage.
         let r = client
@@ -328,60 +291,6 @@ fn somfy_shutters_follow_the_extension_in_demo() {
         bad["shutters"] = json!([{"id": "900", "node_id": "5"}]);
         let r = client.send_json("PUT", "/api/plan", &token, &bad).await;
         assert_eq!(r.status, 400, "{}", r.text());
-
-        // Mot de passe effacé : mêmes effets que l'extinction, les volets quittent Ostal.
-        let r = client
-            .send_json(
-                "PUT",
-                "/api/extensions/somfy",
-                &token,
-                &json!({"secrets": {"password": null}}),
-            )
-            .await;
-        assert_eq!(r.status, 200, "{}", r.text());
-        assert_eq!(r.json()["status"]["state"], "unconfigured");
-        assert!(somfy_devices(&client.get("/api/state", &token).await.json()).is_empty());
-        let r = client
-            .send_json(
-                "POST",
-                &format!("/api/devices/{id}/cover"),
-                &token,
-                &json!({"command": "Open"}),
-            )
-            .await;
-        assert_eq!(r.status, 404, "{}", r.text());
-        // Le plan, lui, garde le lien : rallumée, tout revient.
-        let plan = client.get("/api/plan", &token).await.json();
-        assert_eq!(plan["shutters"], json!([{"id": "900", "node_id": id}]));
-
-        // Mot de passe remis puis extension éteinte : les volets reviennent, puis repartent.
-        client
-            .send_json(
-                "PUT",
-                "/api/extensions/somfy",
-                &token,
-                &json!({"secrets": {"password": "autre"}}),
-            )
-            .await;
-        let state = client.get("/api/state", &token).await.json();
-        let again = somfy_devices(&state);
-        assert_eq!(again.len(), 2);
-        assert_eq!(
-            again[0]["device"]["node_id"],
-            id.as_str(),
-            "même identifiant"
-        );
-        let r = client
-            .send_json(
-                "PUT",
-                "/api/extensions/somfy",
-                &token,
-                &json!({"enabled": false}),
-            )
-            .await;
-        assert_eq!(r.status, 200, "{}", r.text());
-        assert_eq!(r.json()["status"]["state"], "off");
-        assert!(somfy_devices(&client.get("/api/state", &token).await.json()).is_empty());
     });
 
     // Fichiers privés ; le journal d'audit ne dit aucune valeur.
@@ -394,9 +303,10 @@ fn somfy_shutters_follow_the_extension_in_demo() {
             .mode();
         assert_eq!(mode & 0o777, 0o600);
     }
+    // Rien n'a été réglé par l'API : aucune ligne de réglage au journal d'audit, aucune valeur.
     let audit = audit_text(&dir);
-    assert!(audit.contains("extension_setting"));
-    for value in ["sam@example.org", "a\\\"b", "autre", "rts://"] {
+    assert!(!audit.contains("extension_setting"), "{audit}");
+    for value in ["sam@example.org", "a\\\"b", "rts://"] {
         assert!(!audit.contains(value), "{value} au journal :\n{audit}");
     }
     assert!(!server.log().contains("sam@example.org"));

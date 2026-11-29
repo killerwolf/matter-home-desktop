@@ -104,7 +104,7 @@ change pas : seul son rendu change.
 | 9 | On arrive toujours au bon endroit | Ajouté | Une destination = page + section + feuille éventuelle (`Dest`). Le menu, la Vue d'ensemble, les liens dans un texte et `--open` passent tous par la même fonction. |
 | 10 | Un sujet, un endroit, toujours visible, avec sa valeur | Ajouté | La barre latérale liste tous les sujets, avec une pastille quand l'un demande un coup d'œil. Chaque ligne de page montre sa valeur (« Éteints », « 2 comptes », « Pas reliée ») *(repris de C)*. Deux niveaux au plus : page, puis fiche. |
 | 11 | Une seule grammaire par geste | Ajouté | Saisir = feuille. Détruire ou révoquer = alerte native, avec Annuler par défaut. Boutons en bas à droite : [Annuler] [Action principale] ; Entrée déclenche l'action principale, Échap annule. Une erreur s'affiche sous le champ en faute. |
-| 12 | Le Mac ne fait que ce qui exige le Mac, et le dit | Ajouté | Une fonction reste dans la fenêtre si elle garde un secret du Mac, administre le foyer, sert serveur arrêté ou prépare le Mac *(repris de C)*. **Exception voulue** : la liste des appareils reste visible, car le Mac serveur n'a peut-être pas le client. Ce qui se règle ailleurs (Météo, Somfy, sauvegarde, pilotage, création d'agents) est dit en une ligne, avec un lien. |
+| 12 | Le Mac ne fait que ce qui exige le Mac, et le dit | Ajouté | Une fonction reste dans la fenêtre si elle garde un secret du Mac, administre le foyer, sert serveur arrêté ou prépare le Mac *(repris de C)*. **Exception voulue** : la liste des appareils reste visible, car le Mac serveur n'a peut-être pas le client. Ce qui se règle ailleurs (sauvegarde, pilotage, création d'agents) est dit en une ligne, avec un lien. Les extensions (Météo, Somfy, Bbox) se règlent sur le Mac (décision d'Hamdi du 29/11/2026, voir `ecarts.md`). |
 
 ---
 
@@ -360,6 +360,8 @@ L'accordéon exclusif de Connexion (E12) disparaît : chaque pli devient une pag
   débordement du tableau (capture 25).
 
 **P12 Extensions** (nouvelle ; inventaire § 4)
+- *Changé le 29/11/2026 (décision d'Hamdi) : toutes les extensions s'activent et se règlent ici,
+  sur le Mac ; l'app web ne fait que les montrer. Ce qui suit est la version d'origine.*
 - **Bbox** : l'état et « Elle se règle ici, sur ce Mac » → P10.
 - **Météo (Open-Meteo)** et **Somfy (cloud TaHoma)** : ce qui sort de la maison, en une phrase ;
   l'état, s'il est lu en interne sans HTTP (« Allumée, relevé à 14:00 », « Connexion expirée »), et
@@ -584,7 +586,7 @@ Le mode, Ajouter et Connecter en sont absents.
 | M02 | sous-menu Mode, avec l'effet de chaque mode | |
 | M03 (Blocked, Problem, NeedsSetup, Starting, Stopping) | M-f, M-g | titre unique pour l'arrêt |
 | C01 à C04 | § 3.7 | |
-| § 4 Météo, Somfy | P12 (état + lien vers l'app web), I1 « Ce qui sort de ce Mac » | restent réglées dans l'app web |
+| § 4 Météo, Somfy | P12 (interrupteur, état, feuilles de réglage), I1 « Ce qui sort de ce Mac » | réglées sur le Mac (changé le 29/11/2026) |
 | § 4 Bbox | P10 + F9 ; rappel dans P12 | seulement sur le Mac |
 | § 4 Sauvegarde, pilotage, création d'agents, abonnement push, raccourcis par personne | une ligne et un lien dans P13, P2, P11, P7, P8 | |
 | § 4 Mon téléphone | F8 (Mac) et app web | doublon assumé, dit en une ligne |
@@ -721,4 +723,6 @@ plus chère et moins proche des Réglages Système.
 2. Un code QR de l'adresse dans F4 : il faut une crate, absente de `Cargo.lock`.
 3. [Ouvrir l'app Ostal] dans F1 et P13 : une nouvelle entrée dans la liste fermée de
    `system::open_url`.
-4. Garder Météo et Somfy réglées dans l'app web, le Mac ne faisant que les montrer.
+4. ~~Garder Météo et Somfy réglées dans l'app web, le Mac ne faisant que les montrer.~~
+   **Inversé** (décision d'Hamdi, 29/11/2026) : toutes les extensions s'activent et se règlent
+   dans Ostal Server, sur le Mac ; l'app web ne fait que les montrer (voir `ecarts.md`).

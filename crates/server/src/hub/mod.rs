@@ -25,6 +25,7 @@ use protocol::wire::{
 };
 
 mod cameras;
+mod extensions;
 mod wifi;
 
 pub use wifi::{People, WifiReport};
@@ -209,7 +210,7 @@ fn refuse_extension_device(node_id: u64) -> ApiResult<()> {
     if protocol::events::is_extension_id(node_id) {
         return Err(ApiError::with_detail(
             ErrorCode::BadRequest,
-            "cet appareil vient d'une extension : réglez-le dans Réglages › Extensions",
+            "cet appareil vient d'une extension : réglez-le dans Ostal Server, sur le Mac (Extensions)",
         ));
     }
     Ok(())
@@ -314,7 +315,7 @@ impl Hub {
                 aside.display()
             );
             notes.push(format!(
-                "extensions.json était illisible, il a été mis de côté sous {} dans le dossier serveur/ : les extensions sont éteintes, réactivez la Bbox dans Réglages › Extensions (ou remettez ce fichier)",
+                "extensions.json était illisible, il a été mis de côté sous {} dans le dossier serveur/ : les extensions sont éteintes, reliez de nouveau la box dans Ostal Server, sur le Mac (ou remettez ce fichier)",
                 aside.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
             ));
         }
@@ -1299,7 +1300,7 @@ impl Hub {
             OrderError::Unknown => ApiError::new(ErrorCode::NotFound),
             OrderError::Rejected => ApiError::with_detail(
                 ErrorCode::Unavailable,
-                "Somfy refuse l'identifiant ou le mot de passe : corrigez-les dans Réglages › Extensions",
+                "Somfy refuse l'identifiant ou le mot de passe : corrigez-les dans Ostal Server, sur le Mac",
             ),
             OrderError::Offline => ApiError::with_detail(
                 ErrorCode::Unavailable,

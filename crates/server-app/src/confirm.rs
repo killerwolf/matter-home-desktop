@@ -32,6 +32,10 @@ pub enum Confirmation {
     CutConnection { name: String },
     /// Délier la box de la maison (présence par le Wi-Fi).
     UnlinkBox,
+    /// Délier le compte Somfy (extension « Volets Somfy »).
+    UnlinkSomfy,
+    /// Activer une extension qui sort de la maison : le texte dit ce qui sort.
+    EnableExtension { name: String, disclosure: String },
     /// Révoquer un agent d'IA (son jeton ne sert plus).
     RevokeAgent { label: String },
     /// « Tout couper » : éteindre l'accès des agents et révoquer tous les agents.
@@ -117,6 +121,16 @@ impl Confirmation {
                 "Délier la box ?".into(),
                 "Ostal Server oublie le mot de passe de la box et n'interroge plus le Wi-Fi. La maison ne change plus de mode toute seule ; les téléphones choisis restent enregistrés.".into(),
                 "Délier",
+            ),
+            Confirmation::UnlinkSomfy => (
+                "Délier le compte Somfy ?".into(),
+                "Ostal Server oublie l'identifiant et le mot de passe TaHoma, ainsi que la liste des appareils du compte, et n'appelle plus Somfy. Les volets quittent Ostal ; le plan garde leur place pour le jour où vous reliez de nouveau le compte.".into(),
+                "Délier",
+            ),
+            Confirmation::EnableExtension { name, disclosure } => (
+                format!("Activer « {name} » ?"),
+                disclosure.clone(),
+                "Activer",
             ),
             Confirmation::ReplaceModeCode => (
                 "Remplacer le code secret ?".into(),
@@ -246,6 +260,11 @@ mod tests {
                 name: "iPhone de Sam".into(),
             },
             Confirmation::UnlinkBox,
+            Confirmation::UnlinkSomfy,
+            Confirmation::EnableExtension {
+                name: "Météo extérieure".into(),
+                disclosure: "Une fois activée, Ostal appelle Open-Meteo.".into(),
+            },
             Confirmation::RevokeAgent {
                 label: "Claude Code".into(),
             },

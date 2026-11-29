@@ -300,7 +300,7 @@ impl Hub {
     /// Relie la box : l'adresse est contrôlée, le mot de passe est **essayé** (une liste doit revenir)
     /// avant d'être gardé, puis l'extension Bbox est réglée et activée : c'est elle qui garde
     /// l'adresse et le mot de passe (`extensions.json`). Rien n'est enregistré si la box refuse ou ne
-    /// répond pas. Les mêmes réglages se font dans Réglages › Extensions › Bbox de l'app web.
+    /// répond pas. La box se règle seulement là, dans Ostal Server (l'app web la montre en lecture seule).
     pub fn wifi_link(&self, url: &str, password: &str, who: &Who) -> Result<(), LinkError> {
         use crate::extensions::{bbox, Update};
         use crate::wifi::connector::BoxError;

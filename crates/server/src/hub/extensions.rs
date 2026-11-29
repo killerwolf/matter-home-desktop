@@ -1,0 +1,304 @@
+//! Les réglages des extensions, faits **seulement sur le Mac**, dans Ostal Server : l'interrupteur,
+//! le lieu de la météo, le compte Somfy et le choix de ses volets, « Actualiser », « Délier ».
+//! L'API HTTP ne les change plus (`net/extensions.rs` refuse tout `PUT`) : elle ne sert qu'à
+//! **montrer** (météo, état des volets) et à piloter les volets.
+//!
+//! Tout ici peut bloquer (un premier relevé, la liste des appareils de Somfy) : la fenêtre
+//! l'appelle hors de son fil de dessin.
+
+use crate::audit::{Action, Entry, Who};
+use crate::extensions::somfy::{self, Choices, RefreshError};
+use crate::extensions::weather::{self, Place};
+use crate::extensions::{bbox, Changes, SearchError, Update, UpdateError, View};
+
+use super::Hub;
+
+/// Les lignes du journal d'audit d'un changement : jamais une valeur.
+fn audit_entries(id: &str, changes: &Changes, who: &Who) -> Vec<Entry> {
+    let line = |detail: &str| {
+        Entry::new(Action::ExtensionSetting, who)
+            .target(id)
+            .detail(detail)
+    };
+    let mut out = Vec::new();
+    if let Some(on) = changes.switched {
+        out.push(line(if on { "on" } else { "off" }));
+    }
+    if changes.config {
+        out.push(line("config"));
+    }
+    if changes.secrets {
+        out.push(line("secret"));
+    }
+    out
+}
+
+impl Hub {
+    /// Change une extension (Météo, Somfy) depuis Ostal Server : écrit le réglage, lance aussitôt
+    /// un premier relevé de **cette** extension s'il a changé (aucun appel si elle est éteinte),
+    /// met les volets d'accord et note chaque changement au journal d'audit, sans valeur. La box se
+    /// règle par [`Hub::wifi_link`] et [`Hub::wifi_unlink`] (le mot de passe y est essayé d'abord).
+    pub fn extension_update(
+        &self,
+        id: &str,
+        update: Update,
+        who: &Who,
+    ) -> Result<View, UpdateError> {
+        if id == bbox::ID {
+            return Err(UpdateError::Invalid(
+                "La box se règle dans Présence et box.",
+            ));
+        }
+        let (view, changes) = self.extensions.update(id, update)?;
+        if changes != Changes::default() {
+            self.extensions.tick_one(view.id, crate::security::now());
+        }
+        self.sync_extension_devices();
+        for entry in audit_entries(view.id, &changes, who) {
+            self.audit.record(entry);
+        }
+        Ok(self.extensions.get(view.id, true).unwrap_or(view))
+    }
+
+    /// Cherche un lieu chez Open-Meteo (ville, code postal). Refusé tant que la météo est éteinte :
+    /// aucun appel ne part.
+    pub fn weather_search(&self, query: &str) -> Result<Vec<Place>, SearchError> {
+        self.extensions.weather_search(query)
+    }
+
+    /// Choisit le lieu de la météo (`None` : aucun lieu).
+    pub fn weather_set_place(&self, place: Option<&Place>, who: &Who) -> Result<View, UpdateError> {
+        let place = place.map(|p| {
+            serde_json::json!({"name": p.name, "latitude": p.latitude, "longitude": p.longitude})
+        });
+        self.extension_update(
+            weather::ID,
+            Update {
+                config: Some(serde_json::json!({ "place": place })),
+                ..Update::default()
+            },
+            who,
+        )
+    }
+
+    /// Le compte TaHoma et le choix des volets. `password` : `None` garde celui qui est gardé (mais
+    /// un autre identifiant sans mot de passe l'efface, voir `somfy::guard_email_change`).
+    pub fn somfy_set_account(
+        &self,
+        email: &str,
+        password: Option<&str>,
+        exposed: Option<Vec<String>>,
+        who: &Who,
+    ) -> Result<View, UpdateError> {
+        let mut update = Update {
+            config: Some(serde_json::json!({ "email": email.trim(), "exposed": exposed })),
+            ..Update::default()
+        };
+        if let Some(p) = password.filter(|p| !p.is_empty()) {
+            update
+                .secrets
+                .insert(somfy::PASSWORD.to_string(), Some(p.to_string()));
+        }
+        self.extension_update(somfy::ID, update, who)
+    }
+
+    /// « Actualiser » : relit la liste des appareils chez Somfy (au plus une fois toutes les 20 s,
+    /// refusé tant que l'extension est éteinte ou que le compte est refusé). Bloquant.
+    pub fn somfy_refresh(&self) -> Result<Choices, RefreshError> {
+        let now = crate::security::now();
+        self.extensions.somfy().request_refresh(now)?;
+        self.extensions.tick_one(somfy::ID, now);
+        self.sync_extension_devices();
+        Ok(self.extensions.somfy().choices())
+    }
+
+    /// Les appareils du compte Somfy (dernière liste connue), sans appeler Somfy.
+    pub fn somfy_choices(&self) -> Choices {
+        self.extensions.somfy().choices()
+    }
+
+    /// « Délier » le compte Somfy : extension éteinte, identifiant et mot de passe effacés, choix
+    /// des volets oublié, et ce que le compte a appris (`somfy.json` : liste des appareils et leurs
+    /// adresses) retiré. Les identifiants d'Ostal des volets restent (les liens du plan).
+    pub fn somfy_unlink(&self, who: &Who) -> Result<(), UpdateError> {
+        let mut update = Update {
+            enabled: Some(false),
+            config: Some(serde_json::json!({"email": "", "exposed": null})),
+            ..Update::default()
+        };
+        update.secrets.insert(somfy::PASSWORD.to_string(), None);
+        self.extension_update(somfy::ID, update, who)?;
+        self.extensions.somfy().forget_account();
+        self.sync_extension_devices();
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::{hub_with, temp};
+    use super::*;
+    use crate::audit::Filter;
+
+    fn audit_details(hub: &Hub) -> Vec<String> {
+        hub.audit()
+            .read(&Filter::default())
+            .into_iter()
+            .filter(|e| e.action == Action::ExtensionSetting)
+            .map(|e| {
+                format!(
+                    "{}:{}",
+                    e.target.unwrap_or_default(),
+                    e.detail.unwrap_or_default()
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_weather_is_set_on_the_mac_and_journaled_without_values() {
+        let dir = temp("ext-weather-mac");
+        let (hub, _rx) = hub_with(&dir, 16);
+        let who = Who::server_app();
+        // Éteinte : aucune recherche ne part.
+        assert_eq!(hub.weather_search("Lyon"), Err(SearchError::Disabled));
+        hub.extension_update(
+            weather::ID,
+            Update {
+                enabled: Some(true),
+                ..Update::default()
+            },
+            &who,
+        )
+        .unwrap();
+        let places = hub.weather_search("Lyon").unwrap();
+        let view = hub.weather_set_place(places.first(), &who).unwrap();
+        assert!(view.enabled);
+        let (enabled, status) = hub.extensions().weather_status();
+        assert!(enabled);
+        assert!(status.place.is_some() && status.reading.is_some());
+        // La box ne passe pas par ici.
+        assert!(hub
+            .extension_update(bbox::ID, Update::default(), &who)
+            .is_err());
+        let lines = audit_details(&hub);
+        assert!(lines.contains(&"weather:on".to_string()), "{lines:?}");
+        assert!(lines.contains(&"weather:config".to_string()), "{lines:?}");
+        let text = format!("{:?}", hub.audit().read(&Filter::default()));
+        assert!(!text.contains("latitude"));
+    }
+
+    #[test]
+    fn a_new_somfy_email_without_the_password_erases_it_but_choosing_shutters_keeps_it() {
+        let dir = temp("ext-somfy-mac");
+        let (hub, _rx) = hub_with(&dir, 16);
+        let who = Who::server_app();
+        hub.extension_update(
+            somfy::ID,
+            Update {
+                enabled: Some(true),
+                ..Update::default()
+            },
+            &who,
+        )
+        .unwrap();
+        hub.somfy_set_account("sam@example.org", Some("secret-1"), None, &who)
+            .unwrap();
+        assert!(hub
+            .extensions()
+            .secret(somfy::ID, somfy::PASSWORD)
+            .is_some());
+        // La liste est lue tout de suite (Somfy fictif) : deux volets dans Ostal.
+        assert_eq!(hub.extensions().somfy().exposed().len(), 2);
+        // Décocher un volet : le mot de passe reste.
+        let first = hub.somfy_choices().devices[0].key.clone();
+        hub.somfy_set_account("sam@example.org", None, Some(vec![first]), &who)
+            .unwrap();
+        assert!(hub
+            .extensions()
+            .secret(somfy::ID, somfy::PASSWORD)
+            .is_some());
+        assert_eq!(hub.extensions().somfy().exposed().len(), 1);
+        // Un autre identifiant sans le mot de passe : il est effacé, rien ne part pour ce compte.
+        let view = hub
+            .somfy_set_account("autre@example.org", None, None, &who)
+            .unwrap();
+        assert!(hub
+            .extensions()
+            .secret(somfy::ID, somfy::PASSWORD)
+            .is_none());
+        assert_eq!(view.status["state"], "unconfigured");
+        assert!(hub.extensions().somfy().exposed().is_empty());
+    }
+
+    #[test]
+    fn unlinking_somfy_forgets_the_account_but_keeps_the_shutter_ids() {
+        let dir = temp("ext-somfy-unlink");
+        let (hub, _rx) = hub_with(&dir, 16);
+        let who = Who::server_app();
+        hub.extension_update(
+            somfy::ID,
+            Update {
+                enabled: Some(true),
+                ..Update::default()
+            },
+            &who,
+        )
+        .unwrap();
+        hub.somfy_set_account("sam@example.org", Some("secret-1"), None, &who)
+            .unwrap();
+        let ids: Vec<u64> = hub
+            .extensions()
+            .somfy()
+            .exposed()
+            .iter()
+            .map(|e| e.id)
+            .collect();
+        assert_eq!(ids.len(), 2);
+        // « Actualiser » trop tôt après la première lecture : refusé, sans appel.
+        assert_eq!(hub.somfy_refresh(), Err(RefreshError::TooSoon));
+
+        hub.somfy_unlink(&who).unwrap();
+        assert!(!hub.extensions().is_enabled(somfy::ID));
+        assert!(hub
+            .extensions()
+            .secret(somfy::ID, somfy::PASSWORD)
+            .is_none());
+        assert_eq!(hub.extensions().config(somfy::ID)["email"], "");
+        assert!(hub.somfy_choices().devices.is_empty());
+        assert!(hub.somfy_choices().synced_at.is_none());
+        let file = std::fs::read_to_string(
+            crate::security::server_dir(&dir)
+                .unwrap()
+                .join(somfy::STATE_FILE),
+        )
+        .unwrap();
+        assert!(!file.contains("rts://"), "adresses oubliées : {file}");
+        assert_eq!(hub.somfy_refresh(), Err(RefreshError::Disabled));
+
+        // Le compte revient : mêmes identifiants pour les mêmes volets.
+        hub.extension_update(
+            somfy::ID,
+            Update {
+                enabled: Some(true),
+                ..Update::default()
+            },
+            &who,
+        )
+        .unwrap();
+        hub.somfy_set_account("sam@example.org", Some("secret-1"), None, &who)
+            .unwrap();
+        let again: Vec<u64> = hub
+            .extensions()
+            .somfy()
+            .exposed()
+            .iter()
+            .map(|e| e.id)
+            .collect();
+        assert_eq!(again, ids);
+        let lines = audit_details(&hub);
+        assert!(lines.contains(&"somfy:off".to_string()), "{lines:?}");
+        let text = format!("{:?}", hub.audit().read(&Filter::default()));
+        assert!(!text.contains("sam@example.org") && !text.contains("secret-1"));
+    }
+}

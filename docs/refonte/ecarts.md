@@ -17,7 +17,7 @@ Quand une maquette contredisait le code, le code a fait foi.
 - Appairage : le bouton de l'app Ostal s'appelle toujours « Appairer ».
 - Ordinateurs connectés : les connexions ouvertes « App Mac », pas un historique.
 - Relais de confiance : confirmation pour un réseau de plus d'une adresse ; le sous-réseau du Mac n'est pas détecté.
-- Extensions : état « Active / Inactive » et échec de la météo ; pas d'heure de dernière vérification, pas d'alerte Somfy dans « À faire » ni le menu. Les textes sur ce qui sort viennent du serveur (ils disent encore « cloud »).
+- Extensions : **inverse l'architecture** (§ 8, « À valider aussi », point 4, et P12) sur décision d'Hamdi du 29/11/2026 : Météo extérieure, Volets Somfy et Bbox s'activent et se règlent **sur le Mac** (interrupteur, feuilles « Météo extérieure » et « Volets Somfy », « Délier » par alerte native), plus dans l'app web, qui ne fait que les montrer ; le serveur refuse tout réglage par l'API. L'échec de la météo et un compte Somfy refusé restent visibles sur la page ; pas d'alerte Somfy dans « À faire » ni le menu. Les textes sur ce qui sort viennent du serveur (ils disent encore « cloud »).
 - Installation : le premier compte n'a pas de nom affiché (la commande ne le prend pas).
 - Caméra injoignable : pas de « Réessayer » dans la liste, « Tester » est dans la fiche.
 - Icônes de la barre latérale : dessinées au peintre (Lucide n'est pas dans `ostal-theme`).

@@ -1679,12 +1679,13 @@ function renderConnections() {
 }
 
 // ---------------------------------------------------------------------------
-// Extensions : fonctions facultatives du serveur, toutes éteintes par défaut (GET /api/extensions,
-// PUT /api/extensions/{id}). La liste avec un interrupteur par extension, puis une page de réglages
-// par extension. Un secret n'est jamais relu : le serveur dit seulement « défini » ; le champ reste
-// vide et n'envoie que ce qu'on y tape. Tout est écrit en `textContent`.
+// Extensions : fonctions facultatives du serveur, toutes éteintes par défaut (GET /api/extensions).
+// **En lecture seule** : elles s'activent et se règlent seulement dans Ostal Server, sur le Mac (le
+// serveur refuse tout réglage par l'API). La liste avec l'état de chaque extension, puis une page
+// par extension : ce qui sort, l'état en une phrase et la ligne qui renvoie au Mac. Tout est écrit
+// en `textContent`.
 // ---------------------------------------------------------------------------
-const extUi = { open: false, list: null, error: "", busy: false, page: null, q: "", places: null, searching: false, message: "", somfy: null, somfyBusy: false };
+const extUi = { open: false, list: null, error: "", page: null };
 
 async function openExtensions() {
   closeSheet();
@@ -1692,10 +1693,6 @@ async function openExtensions() {
   extUi.list = null;
   extUi.error = "";
   extUi.page = null;
-  extUi.places = null;
-  extUi.q = "";
-  extUi.message = "";
-  extUi.somfy = null;
   renderExtensions();
   showSheet("tall");
   await loadExtensions();
@@ -1711,266 +1708,21 @@ async function loadExtensions() {
   if (extUi.open) renderExtensions();
 }
 
-/** La liste des appareils du compte Somfy (droit « extensions »), lue sans appeler Somfy. */
-async function loadSomfyDevices() {
-  try {
-    extUi.somfy = await api.request("GET", "/api/extensions/somfy/devices");
-  } catch (error) {
-    extUi.somfy = null;
-    if (!ext.isMissingRoute(error)) extUi.error = ext.errorText(error);
-  }
-  if (extUi.open) renderExtensions();
-}
-
-/** « Actualiser » : relire la liste chez Somfy (au plus une fois toutes les 20 s). */
-async function refreshSomfy() {
-  if (extUi.somfyBusy) return;
-  extUi.somfyBusy = true;
-  extUi.error = "";
-  extUi.message = "";
-  renderExtensions();
-  try {
-    extUi.somfy = await api.request("POST", "/api/extensions/somfy/refresh");
-    extUi.message = "Liste actualisée.";
-    await loadExtensions();
-  } catch (error) {
-    extUi.error = ext.errorText(error);
-  } finally {
-    extUi.somfyBusy = false;
-    if (extUi.open) renderExtensions();
-  }
-}
-
-/** Coche ou décoche un appareil : le choix part tout de suite (la configuration est remplacée). */
-async function chooseSomfyDevice(view, key, checked) {
-  const email = view.config?.email ?? "";
-  const exposed = ext.somfyExposedAfter(extUi.somfy, key, checked);
-  await updateExtension("somfy", { config: ext.somfyConfig(email, exposed) });
-}
-
-async function saveSomfyAccount(view, email) {
-  const exposed = view.config?.exposed ?? null;
-  if (await updateExtension("somfy", { config: ext.somfyConfig(email, exposed) })) {
-    extUi.message = "Identifiant enregistré.";
-    renderExtensions();
-  }
-}
-
-/** Envoie une modification, remplace l'extension par la réponse du serveur et la météo de l'accueil. */
-async function updateExtension(id, body) {
-  if (extUi.busy) return false;
-  extUi.busy = true;
-  extUi.error = "";
-  extUi.message = "";
-  renderExtensions();
-  let done = false;
-  try {
-    const view = await api.request("PUT", `/api/extensions/${encodeURIComponent(id)}`, body);
-    extUi.list = (extUi.list ?? []).map((e) => (e.id === id ? view : e));
-    done = true;
-    if (id === "weather") loadWeather();
-    if (id === "somfy") {
-      if (view.enabled) await loadSomfyDevices();
-      else extUi.somfy = null;
-    }
-  } catch (error) {
-    extUi.error = ext.errorText(error);
-  } finally {
-    extUi.busy = false;
-    if (extUi.open) renderExtensions();
-  }
-  return done;
-}
-
-async function switchExtension(view, on) {
-  if (on) {
-    const ok = await askConfirm({ title: `Activer « ${view.name} » ?`, text: view.disclosure, action: "Activer", plain: true });
-    if (!ok) { renderExtensions(); return; }
-  }
-  await updateExtension(view.id, { enabled: on });
-}
-
-async function searchPlaces() {
-  if (!ext.searchable(extUi.q)) { extUi.error = "Tapez au moins deux caractères : une ville ou un code postal."; renderExtensions(); return; }
-  extUi.searching = true;
-  extUi.error = "";
-  extUi.places = null;
-  renderExtensions();
-  try {
-    extUi.places = (await api.request("GET", `/api/extensions/weather/search?q=${encodeURIComponent(extUi.q.trim())}`)).places;
-  } catch (error) {
-    extUi.error = ext.errorText(error);
-  } finally {
-    extUi.searching = false;
-    if (extUi.open) renderExtensions();
-  }
-}
-
-async function choosePlace(place) {
-  if (await updateExtension("weather", { config: ext.placeConfig(place) })) { extUi.places = null; extUi.q = ""; extUi.message = `Lieu enregistré : ${place.name}.`; renderExtensions(); }
-}
-
-function extensionSwitch(view, labelId) {
-  // La box se règle sur le Mac : ici, seulement son état.
-  if (view.id === "bbox") return make("span", "w-note", view.enabled ? "Activée" : "Éteinte");
-  const toggle = make("button", "switch");
-  toggle.type = "button";
-  toggle.setAttribute("role", "switch");
-  toggle.setAttribute("aria-checked", String(view.enabled));
-  toggle.setAttribute("aria-labelledby", labelId);
-  toggle.disabled = extUi.busy;
-  toggle.addEventListener("click", () => switchExtension(view, !view.enabled));
-  return toggle;
-}
-
-/** Les champs secrets d'une extension (mot de passe, clé) : jamais préremplis, « défini » seulement.
- *  Chaque champ a son libellé et son aide (donnés par le serveur) ; « Effacer » retire un secret. */
-function secretFields(view) {
-  const fields = view.secrets ?? [];
-  if (!fields.length) return null;
-  const box = make("div", "ext-secrets");
-  const inputs = new Map();
-  for (const field of fields) {
-    const name = field.label || field.key;
-    const label = make("label", "ext-field");
-    label.appendChild(make("span", "", name));
-    const input = make("input");
-    input.type = "password";
-    input.autocomplete = "new-password"; // jamais proposé ni rempli par le navigateur
-    input.spellcheck = false;
-    input.placeholder = field.set ? "Défini : laissez vide pour le garder" : "Pas encore défini";
-    label.appendChild(input);
-    if (field.help) label.appendChild(make("small", "w-note", field.help));
-    inputs.set(field.key, input);
-    box.appendChild(label);
-    if (field.set) {
-      const clear = make("button", "btn danger-btn", "Effacer");
-      clear.type = "button";
-      clear.setAttribute("aria-label", `Effacer : ${name}`);
-      clear.disabled = extUi.busy;
-      clear.addEventListener("click", async () => {
-        const ok = await askConfirm({ title: "Effacer ce secret ?", text: `« ${name} » sera retiré d'Ostal. L'extension ne pourra plus s'en servir.`, action: "Effacer" });
-        if (ok && await updateExtension(view.id, { secrets: { [field.key]: null } })) { extUi.message = "Secret effacé."; renderExtensions(); }
-      });
-      box.appendChild(clear);
-    }
-  }
-  const save = make("button", "btn", "Enregistrer");
-  save.type = "button";
-  save.disabled = extUi.busy;
-  save.addEventListener("click", async () => {
-    const secrets = {};
-    for (const [key, input] of inputs) if (input.value) secrets[key] = input.value;
-    if (!Object.keys(secrets).length) return;
-    if (await updateExtension(view.id, { secrets })) extUi.message = "Enregistré.";
-    for (const input of inputs.values()) input.value = "";
-    if (extUi.open) renderExtensions();
-  });
-  box.appendChild(save);
-  return box;
-}
-
 function renderWeatherPage(body, view) {
-  const note = (text, cls = "w-note") => body.appendChild(make("p", cls, text));
-  const place = view.config?.place;
-  body.appendChild(make("h3", "", "Lieu"));
-  note(place ? place.name : "Aucun lieu choisi.", place ? "ext-place" : "w-note");
-  note(ext.weatherStatusText(view));
-  if (!view.enabled) { note("Activez l'extension pour chercher un lieu."); return; }
-  const row = make("div", "ext-search");
-  const input = make("input");
-  input.type = "search";
-  input.placeholder = "Ville ou code postal";
-  input.setAttribute("aria-label", "Ville ou code postal");
-  input.autocomplete = "off";
-  input.maxLength = 100;
-  input.value = extUi.q;
-  input.addEventListener("input", () => { extUi.q = input.value; });
-  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); searchPlaces(); } });
-  const go = make("button", "btn", extUi.searching ? "Recherche…" : "Chercher");
-  go.type = "button";
-  go.disabled = extUi.busy || extUi.searching;
-  go.addEventListener("click", searchPlaces);
-  row.append(input, go);
-  body.appendChild(row);
-  note("Le texte tapé part chez Open-Meteo (géocodage) pour trouver les lieux. Une ville ou un code postal : une adresse précise n'est pas reconnue.");
-  if (extUi.places) {
-    if (!extUi.places.length) note("Aucun lieu trouvé : essayez le code postal ou l'orthographe complète.");
-    const ul = make("ul", "ext-places");
-    for (const p of extUi.places) {
-      const li = make("li");
-      const choose = make("button", "btn", p.name);
-      choose.type = "button";
-      choose.disabled = extUi.busy;
-      choose.addEventListener("click", () => choosePlace(p));
-      li.appendChild(choose);
-      ul.appendChild(li);
-    }
-    body.appendChild(ul);
-  }
+  body.appendChild(make("p", "", ext.weatherStatusText(view)));
 }
 
 function renderSomfyPage(body, view) {
   const note = (text, cls = "w-note") => body.appendChild(make("p", cls, text));
-  note(ext.somfyStatusText(view));
+  body.appendChild(make("p", "", ext.somfyStatusText(view)));
   const lastError = ext.somfyLastError(view);
   if (lastError) note(`Dernier ordre non transmis : ${lastError}`, "error");
-  note("Ouvrir et fermer seulement. Un volet RTS ne renvoie pas son état : Ostal affiche le dernier ordre qu'il lui a donné (d'après le dernier ordre d'Ostal), pas l'état réel. Si vous bougez le volet à la télécommande, Ostal ne le sait pas.");
-
-  body.appendChild(make("h3", "", "Compte TaHoma"));
-  const label = make("label", "ext-field");
-  label.appendChild(make("span", "", "Identifiant TaHoma (e-mail)"));
-  const email = make("input");
-  email.type = "email";
-  email.autocomplete = "off";
-  email.spellcheck = false;
-  email.maxLength = 254;
-  email.value = view.config?.email ?? "";
-  label.appendChild(email);
-  body.appendChild(label);
-  const save = make("button", "btn", "Enregistrer l'identifiant");
-  save.type = "button";
-  save.disabled = extUi.busy;
-  save.addEventListener("click", () => saveSomfyAccount(view, email.value));
-  body.appendChild(save);
+  note("Les volets se pilotent depuis leurs tuiles et le plan : ouvrir et fermer seulement. Un volet RTS ne renvoie pas son état : Ostal affiche le dernier ordre qu'il lui a donné, pas l'état réel. Si vous bougez le volet à la télécommande, Ostal ne le sait pas.");
 }
 
-/** La page de la Bbox : en lecture seule. L'adresse, le mot de passe et l'interrupteur de la box se
- *  règlent seulement dans Ostal Server, sur le Mac (le serveur refuse tout changement par l'API). */
 function renderBboxPage(body, view) {
-  const note = (text, cls = "w-note") => body.appendChild(make("p", cls, text));
-  note(ext.bboxStatusText(view));
-  note("Ostal lit seulement la liste des appareils connectés à la box (leurs noms, jamais leurs adresses) : c'est ce qui dit quels téléphones sont à la maison. Il ne modifie rien sur la box. Chaque personne associe ensuite son téléphone dans « Mon téléphone ».");
-  note(ext.BOX_ON_THE_MAC + " (Réglages › Présence).", "ev-note");
-}
-
-function renderSomfyDevices(body, view) {
-  if (!view.enabled || !["ok", "offline"].includes(view.status?.state)) return;
-  body.appendChild(make("h3", "", "Appareils à montrer dans Ostal"));
-  const synced = ext.somfySyncedText(extUi.somfy);
-  if (synced) body.appendChild(make("p", "w-note", synced));
-  const refresh = make("button", "btn", extUi.somfyBusy ? "Actualisation…" : "Actualiser");
-  refresh.type = "button";
-  refresh.disabled = extUi.busy || extUi.somfyBusy;
-  refresh.addEventListener("click", refreshSomfy);
-  body.appendChild(refresh);
-  if (!extUi.somfy) { body.appendChild(make("p", "w-note", "Chargement…")); return; }
-  if (!extUi.somfy.devices.length) { body.appendChild(make("p", "w-note", "Aucun appareil dans ce compte pour l'instant.")); return; }
-  body.appendChild(make("p", "w-note", "Les volets roulants sont cochés d'office. Les appareils qui ne savent pas s'ouvrir et se fermer (le voyant du Kit, par exemple) ne peuvent pas être choisis."));
-  const ul = make("ul", "ext-devices");
-  for (const device of ext.somfyChoices(extUi.somfy)) {
-    const li = make("li");
-    const row = make("label", "ext-device");
-    const box = make("input");
-    box.type = "checkbox";
-    box.checked = device.selected;
-    box.disabled = extUi.busy || !device.commandable;
-    box.addEventListener("change", () => chooseSomfyDevice(view, device.key, box.checked));
-    row.append(box, make("span", "", device.name), make("small", "w-note", ext.somfyKindLabel(device.kind)));
-    li.appendChild(row);
-    ul.appendChild(li);
-  }
-  body.appendChild(ul);
+  body.appendChild(make("p", "", ext.bboxStatusText(view)));
+  body.appendChild(make("p", "w-note", "Ostal lit seulement la liste des appareils connectés à la box (leurs noms, jamais leurs adresses) : c'est ce qui dit quels téléphones sont à la maison. Il ne modifie rien sur la box. Chaque personne associe ensuite son téléphone dans « Mon téléphone »."));
 }
 
 function renderExtensions() {
@@ -1985,7 +1737,7 @@ function renderExtensions() {
   if (!extUi.list) { if (!extUi.error) note("Chargement…"); return; }
 
   if (!page) {
-    note("Des fonctions en plus, intégrées à Ostal Server. Toutes sont éteintes tant que vous ne les activez pas, et certaines sortent sur Internet : leur page le dit.", "ev-note");
+    note(`Des fonctions en plus, intégrées à Ostal Server. Toutes sont inactives tant qu'on ne les active pas, et certaines sortent sur Internet : leur page le dit. ${ext.ON_THE_MAC}.`, "ev-note");
     const ul = make("ul", "ext-list");
     for (const view of extUi.list) {
       const li = make("li", "ext-item");
@@ -1993,12 +1745,8 @@ function renderExtensions() {
       open.type = "button";
       open.id = `ext-${view.id}`;
       open.append(make("strong", "", view.name), make("span", "w-note", view.description));
-      open.addEventListener("click", () => {
-        extUi.page = view.id; extUi.error = ""; extUi.message = ""; extUi.places = null; extUi.q = ""; extUi.somfy = null;
-        renderExtensions();
-        if (view.id === "somfy" && view.enabled) loadSomfyDevices();
-      });
-      li.append(open, extensionSwitch(view, open.id));
+      open.addEventListener("click", () => { extUi.page = view.id; extUi.error = ""; renderExtensions(); });
+      li.append(open, make("span", "w-note", ext.stateLabel(view)));
       ul.appendChild(li);
     }
     body.appendChild(ul);
@@ -2007,23 +1755,18 @@ function renderExtensions() {
 
   const back = make("button", "ghost", "‹ Extensions");
   back.type = "button";
-  back.addEventListener("click", () => { extUi.page = null; extUi.error = ""; extUi.message = ""; renderExtensions(); });
+  back.addEventListener("click", () => { extUi.page = null; extUi.error = ""; renderExtensions(); });
   body.appendChild(back);
   const callout = make("div", "callout");
   callout.appendChild(make("p", "", page.disclosure));
   body.appendChild(callout);
   const row = make("div", "switch-row");
-  const label = make("span", "", `${page.name} activée`);
-  label.id = "ext-page-switch";
-  row.append(label, extensionSwitch(page, label.id));
+  row.append(make("span", "", page.name), make("strong", "", ext.stateLabel(page)));
   body.appendChild(row);
-  if (extUi.message) note(extUi.message);
   if (page.id === "weather") renderWeatherPage(body, page);
   if (page.id === "somfy") renderSomfyPage(body, page);
   if (page.id === "bbox") renderBboxPage(body, page);
-  const secrets = page.id === "bbox" ? null : secretFields(page); // jamais de champ de mot de passe pour la box
-  if (secrets) body.appendChild(secrets);
-  if (page.id === "somfy") renderSomfyDevices(body, page);
+  note(`${ext.ON_THE_MAC}.`, "ev-note");
 }
 
 // ---------------------------------------------------------------------------

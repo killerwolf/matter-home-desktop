@@ -12,6 +12,7 @@ pub mod confirm;
 pub mod controller;
 pub mod descriptions;
 pub mod dest;
+pub mod extensions;
 pub mod icon;
 pub mod journal;
 pub mod labels;

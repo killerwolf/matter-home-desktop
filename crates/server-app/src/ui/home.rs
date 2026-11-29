@@ -279,10 +279,10 @@ fn todo_row(ui: &mut egui::Ui, t: &Todo) -> bool {
         let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(14.0), egui::Sense::hover());
         widgets::paint_state(ui.painter(), rect, level, color);
         ui.allocate_ui_with_layout(
-            egui::vec2(72.0, 16.0),
+            egui::vec2(84.0, 16.0),
             egui::Layout::top_down(egui::Align::Min),
             |ui| {
-                ui.set_min_width(72.0);
+                ui.set_min_width(84.0);
                 ui.label(RichText::new(word).small().color(p.text_secondary));
             },
         );

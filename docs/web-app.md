@@ -29,6 +29,14 @@
   Tailscale (`.ts.net`, 100.64.0.0/10), Mac en veille ou Tailscale inactif et « Réessayer » ; les cartes restent à 0,55 d'opacité avec « Dernières valeurs
   connues. Lu à HH:MM. » ; la pastille de mode passe en gris. Le texte vient de `api.js`
   (`HOUSE_SILENT`, `houseHint()`), repris par l'écran de connexion.
+- **Extensions** (bouton en bas de l'accueil) : **en lecture seule**. La liste dit l'état de chaque
+  extension (Active / Inactive) ; sa page dit ce qui sort de la maison, l'état en une phrase (lieu et
+  heure du dernier relevé de la météo, nombre de volets Somfy, box reliée…) et « Se règle dans Ostal
+  Server, sur le Mac ». Ni interrupteur, ni recherche de lieu, ni compte, ni choix des volets : le
+  serveur refuse tout réglage par l'API (`PUT /api/extensions/{id}`, recherche de lieu, liste des
+  appareils Somfy, « Actualiser » : 403). Elle n'affiche ni identifiant, ni adresse, ni secret. La
+  météo reste sur la carte « Dehors » et sur le plan, les volets se pilotent depuis leurs tuiles et
+  le plan. Logique pure dans `extensions.js`, essayée par `node crates/server/web/extensions.test.mjs`.
 - **Confirmations** : un dialogue `[Annuler][Révoquer]` dans la page (`askConfirm`) remplace
   `confirm()` pour supprimer un événement, révoquer un jeton ou un abonnement.
 - **Vocabulaire** : « injoignable » partout (jamais « hors ligne » ni « en ligne »), un seul nom : « Ostal ».
