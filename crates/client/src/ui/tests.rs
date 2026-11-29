@@ -1499,7 +1499,7 @@ fn the_draft_widgets_draw_without_a_window() {
                 }
                 View::Temperatures => f.app.temperatures_page(ui, 400.0),
                 View::Cameras => {
-                    cameras::show(ui, &f.app.model, f.app.plan.plan(), false);
+                    cameras::show(ui, &f.app.model, f.app.plan.plan());
                 }
                 View::Devices => {}
             }
@@ -2656,7 +2656,7 @@ fn every_view_draws_in_the_default_and_minimum_windows() {
                         let _ = f.app.plan.show_view(ui, &f.app.model, &f.app.expect, None);
                     }
                     View::Cameras => {
-                        cameras::show(ui, &f.app.model, f.app.plan.plan(), false);
+                        cameras::show(ui, &f.app.model, f.app.plan.plan());
                     }
                     View::Temperatures => f.app.temperatures_page(ui, h - 70.0),
                 });
@@ -3383,4 +3383,41 @@ fn the_plan_view_acts_like_the_tiles() {
     assert!(!f.app.camera_from_plan);
     f.app.apply_plan(&ctx, plan::PlanAction::Edit);
     assert!(f.app.plan_window.is_some());
+}
+
+/// La caméra en grand et les événements (fenêtre étroite) ont leur « ‹ » dans la barre ; Échap fait
+/// pareil, et « ‹ Plan » ramène au plan.
+#[test]
+fn the_camera_page_says_where_it_came_from_and_goes_back() {
+    let mut f = lamp_and_shutter_fixture();
+    let ctx = egui::Context::default();
+    let id = protocol::wire::CAMERA_ID_MIN + 1;
+    f.app.model.cameras = vec![protocol::wire::CameraView {
+        id,
+        name: "Entrée".into(),
+        status: protocol::wire::CameraStatus::Online,
+        has_sub_stream: true,
+        stream: None,
+        emplacement: Default::default(),
+        modes: Default::default(),
+    }];
+    f.app.view = View::Cameras;
+    assert_eq!(f.app.camera_in_bar(&ctx), None);
+    cameras::open(&ctx, id);
+    assert_eq!(
+        f.app.camera_in_bar(&ctx),
+        Some((View::Cameras, "Entrée".into()))
+    );
+    f.app.camera_back(&ctx);
+    assert_eq!(f.app.camera_in_bar(&ctx), None);
+    // Depuis le plan, en qualité haute : le retour ramène au plan.
+    f.app.view = View::Plan;
+    f.app.apply_plan(&ctx, plan::PlanAction::CameraHigh(id));
+    assert_eq!(cameras::quality(&ctx, &f.app.model), Some((true, true)));
+    assert_eq!(
+        f.app.camera_in_bar(&ctx),
+        Some((View::Plan, "Entrée".into()))
+    );
+    f.app.camera_back(&ctx);
+    assert!(f.app.view == View::Plan && cameras::opened(&ctx, &f.app.model).is_none());
 }

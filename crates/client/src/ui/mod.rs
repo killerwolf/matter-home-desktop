@@ -994,6 +994,11 @@ impl MatterApp {
                 self.go_to(ctx, shell::Target::Camera(id));
                 self.camera_from_plan = true;
             }
+            A::CameraHigh(id) => {
+                self.go_to(ctx, shell::Target::Camera(id));
+                cameras::open_high(ctx, id);
+                self.camera_from_plan = true;
+            }
             A::Events => {
                 self.set_view(View::Cameras);
                 self.events_shown = true;
@@ -1786,6 +1791,8 @@ impl MatterApp {
         for s in self.temp_series.values_mut() {
             s.invalidate();
         }
+        // Les événements aussi : une coupure a vidé la liste.
+        self.events_view.refresh();
         // Le panneau de détail ne s'ouvre jamais tout seul ; il se ferme si son appareil a disparu.
         if !self
             .selected
@@ -2751,6 +2758,7 @@ impl eframe::App for MatterApp {
         }
 
         self.sheets(&ui.ctx().clone());
+        self.camera_escape(&ui.ctx().clone());
         if let Some(filter) = &self.open_camera_on_arrival {
             if let Some(c) = self
                 .model
@@ -2812,20 +2820,21 @@ impl eframe::App for MatterApp {
                 View::Cameras => {
                     // Étroite : les événements à la place de la mosaïque ; large : à sa droite.
                     if self.events_shown && Self::detail_is_narrow(ui.ctx()) {
-                        self.events_view.show(ui, &self.model);
+                        self.events_view.show(ui, &self.model, false);
                         return;
                     }
                     if self.events_shown {
                         egui::Panel::right("events-panel")
                             .resizable(false)
                             .exact_size(280.0)
-                            .show(ui, |ui| self.events_view.show(ui, &self.model));
+                            .show(ui, |ui| self.events_view.show(ui, &self.model, true));
                     }
                     if cameras::quality(ui.ctx(), &self.model).is_none() {
                         self.camera_from_plan = false;
                     }
-                    if cameras::show(ui, &self.model, self.plan.plan(), self.camera_from_plan) {
-                        self.set_view(View::Plan);
+                    if cameras::show(ui, &self.model, self.plan.plan()) {
+                        self.events_shown = true;
+                        ui.ctx().request_repaint();
                     }
                 }
             }
@@ -2836,6 +2845,21 @@ impl eframe::App for MatterApp {
 }
 
 impl MatterApp {
+    /// Échap quitte les événements ou la caméra en grand, sauf si un menu, une feuille ou une
+    /// question l'attend.
+    fn camera_escape(&mut self, ctx: &egui::Context) {
+        let busy = egui::Popup::is_any_open(ctx)
+            || self.sheet_open()
+            || self.data_dialog.is_some()
+            || self.close_prompt.is_some();
+        if !busy
+            && self.camera_in_bar(ctx).is_some()
+            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+        {
+            self.camera_back(ctx);
+        }
+    }
+
     /// Un passage de logique : envois en attente, lecture d'historique. « Souris enfoncée » est
     /// relu ici à chaque passage (jamais gardé d'un dessin à l'autre) : un clic sur un onglet
     /// pendant le délai de calme ne doit pas bloquer l'envoi pour toujours.

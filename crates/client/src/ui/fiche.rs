@@ -187,8 +187,12 @@ fn card(ui: &egui::Ui) -> egui::Frame {
     theme::card_frame(ui).inner_margin(Margin::same(8))
 }
 
-/// Les périodes en un seul contrôle : « 15 min · 1 h · 24 h · 7 j ».
-pub(super) fn periods(ui: &mut egui::Ui, window: &mut TimeWindow) -> egui::Response {
+/// Les périodes en un seul contrôle : « 1 h · 24 h · 7 j » (la fiche ajoute « 15 min »).
+pub(super) fn periods(
+    ui: &mut egui::Ui,
+    window: &mut TimeWindow,
+    choices: &[TimeWindow],
+) -> egui::Response {
     let p = *theme::palette(ui);
     egui::Frame::new()
         .stroke(Stroke::new(1.0, p.line))
@@ -197,7 +201,7 @@ pub(super) fn periods(ui: &mut egui::Ui, window: &mut TimeWindow) -> egui::Respo
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
-                for w in TimeWindow::ALL {
+                for &w in choices {
                     let on = *window == w;
                     let fill = if on {
                         p.surface_alt
@@ -669,7 +673,7 @@ impl MatterApp {
                 let curve = devices::has_curve(&device);
                 let start = window.start(now);
                 if curve {
-                    periods(ui, &mut window);
+                    periods(ui, &mut window, &TimeWindow::ALL);
                 }
                 if caps.temperature {
                     let values = series

@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use eframe::egui::{self, RichText};
+use eframe::egui;
 use egui_plot::{GridMark, Line, Plot, PlotPoints, Points, Polygon, VLine};
 
 use super::fiche::local_time;
@@ -32,6 +32,9 @@ pub struct Curve {
     /// Capteur injoignable : sa dernière valeur ne vaut plus rien (affichée « — » en gris).
     pub stale: bool,
 }
+
+/// Largeur du contrôle des trois périodes, avec son écart.
+const PERIODS_W: f32 = 160.0;
 
 /// Ce que la page rend à l'application.
 #[derive(Default)]
@@ -84,57 +87,38 @@ pub fn show(
         );
     }
 
-    // En-tête : une colonne par thermomètre (pièce, valeur actuelle en grand, minimum et
-    // maximum de la période), les périodes à droite. Un clic sur le nom masque la courbe.
-    let sizes = theme::tokens().font.size;
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = theme::tokens().space.xl;
-        for c in curves {
-            let off = hidden.contains(&c.node_id);
-            let color = if off { p.text_secondary } else { color_of(c) };
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                let mut name = RichText::new(&c.label).color(color);
-                if off {
-                    name = name.strikethrough();
-                }
-                let clicked = ui
-                    .add(egui::Button::new(name).frame(false))
-                    .on_hover_text("Cliquer pour masquer ou afficher cette courbe.")
-                    .clicked();
-                if clicked && !hidden.remove(&c.node_id) {
-                    hidden.insert(c.node_id);
-                }
-                let value = match c.current {
-                    Some(v) if !c.stale => one_decimal(v),
-                    _ => "—".to_string(),
-                };
-                let grey = off || c.stale || c.current.is_none();
-                ui.label(RichText::new(value).size(sizes.display).color(if grey {
-                    p.text_secondary
-                } else {
-                    p.text
-                }));
-                if let Some((lo, hi)) = period_range(&c.points) {
-                    ui.label(
-                        RichText::new(format!("min {} · max {}", one_decimal(lo), one_decimal(hi)))
-                            .size(sizes.caption)
-                            .color(p.text_secondary),
-                    );
-                }
-            });
-        }
-        // Les périodes suivent les thermomètres ; elles passent à la ligne si la place manque.
-        for w in TimeWindow::OVERVIEW {
-            ui.selectable_value(window, w, w.label());
-        }
+    // Une ligne : les puces des thermomètres (un clic masque la courbe, minimum et maximum au
+    // survol), les périodes à droite.
+    ui.horizontal(|ui| {
+        let spinner = if status.loading > 0 { 24.0 } else { 0.0 };
+        let chips = (ui.available_width() - PERIODS_W - spinner).max(60.0);
+        ui.allocate_ui_with_layout(
+            egui::vec2(chips, 28.0),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.set_min_width(chips);
+                egui::ScrollArea::horizontal()
+                    .id_salt("temperature-chips")
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                    .show(ui, |ui| {
+                        for c in curves {
+                            let off = hidden.contains(&c.node_id);
+                            if chip(ui, c, off, color_of(c)).clicked() && !hidden.remove(&c.node_id)
+                            {
+                                hidden.insert(c.node_id);
+                            }
+                        }
+                    });
+            },
+        );
         if status.loading > 0 {
             ui.spinner();
         }
+        super::fiche::periods(ui, window, &TimeWindow::OVERVIEW);
     });
     if curves.is_empty() {
         ui.add_space(theme::tokens().space.md);
-        ui.label("Aucun thermomètre sur ce serveur.");
+        ui.label("Aucun thermomètre");
         return outcome;
     }
     ui.add_space(theme::tokens().space.sm);
@@ -224,9 +208,7 @@ pub fn show(
         response.response.on_hover_ui_at_pointer(|ui| {
             ui.strong(full_time(x));
             if *window == TimeWindow::All {
-                ui.small(
-                    "Sur 1 semaine, une valeur peut être le minimum ou le maximum de sa tranche.",
-                );
+                ui.small("Sur 7 j, une valeur peut être le minimum ou le maximum de sa tranche.");
             }
             let mut rows: Vec<(&Curve, Option<f64>)> = visible
                 .iter()
@@ -253,6 +235,75 @@ pub fn show(
         });
     }
     outcome
+}
+
+/// La puce d'un thermomètre : point de la couleur de sa courbe, nom, valeur actuelle. Masquée :
+/// point creux et texte grisé. Au survol : minimum et maximum de la période.
+fn chip(ui: &mut egui::Ui, c: &Curve, off: bool, color: egui::Color32) -> egui::Response {
+    let p = *theme::palette(ui);
+    let value = match c.current {
+        Some(v) if !c.stale => one_decimal(v),
+        _ => "—".to_string(),
+    };
+    let size = theme::tokens().font.size.body - 1.0;
+    let font = egui::FontId::proportional(size);
+    let name_color = if off { p.text_faint } else { p.text_secondary };
+    let value_color = if off || c.stale || c.current.is_none() {
+        p.text_faint
+    } else {
+        p.text
+    };
+    let name = ui
+        .painter()
+        .layout_no_wrap(c.label.clone(), font.clone(), name_color);
+    let number = ui
+        .painter()
+        .layout_no_wrap(value.clone(), font, value_color);
+    let width = 22.0 + name.size().x + 6.0 + number.size().x + 10.0;
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 28.0), egui::Sense::click());
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(
+            egui::Role::Button,
+            true,
+            !off,
+            format!("{} {value}", c.label),
+        )
+    });
+    let stroke = if response.hovered() || response.has_focus() {
+        p.accent_text
+    } else {
+        p.line
+    };
+    ui.painter().rect(
+        rect,
+        14.0,
+        p.surface,
+        egui::Stroke::new(1.0, stroke),
+        egui::StrokeKind::Inside,
+    );
+    let dot = egui::pos2(rect.left() + 13.0, rect.center().y);
+    if off {
+        ui.painter()
+            .circle_stroke(dot, 3.5, egui::Stroke::new(1.5, color));
+    } else {
+        ui.painter().circle_filled(dot, 4.0, color);
+    }
+    let x = rect.left() + 22.0;
+    let after = x + name.size().x + 6.0;
+    for (galley, left, ink) in [(name, x, name_color), (number, after, value_color)] {
+        let y = rect.center().y - galley.size().y / 2.0;
+        ui.painter().galley(egui::pos2(left, y), galley, ink);
+    }
+    let mut hover = match period_range(&c.points) {
+        Some((lo, hi)) => format!("min {} · max {}\n", one_decimal(lo), one_decimal(hi)),
+        None => String::new(),
+    };
+    hover.push_str(if off {
+        "Cliquer pour afficher la courbe"
+    } else {
+        "Cliquer pour masquer la courbe"
+    });
+    response.on_hover_text(hover)
 }
 
 /// « 19,8 °C ».

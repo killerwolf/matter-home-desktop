@@ -167,3 +167,30 @@ en bas de ce fichier).
 - **Levés depuis les lots 1 à 3** : « Modifier le plan » et « Automatismes » ont leur fenêtre,
   ⌘Z agit sur le plan, la colonne rétrécie et la barre du plan ont disparu, les confirmations du
   plan et des automatismes sont des alertes (la pièce et l'objet se retirent sans alerte : ⌘Z).
+
+### Lot 5 : essais dans l'app (29/11/2026, démonstration sur 127.0.0.1:18443, 600 × 520)
+
+- Mosaïque, événements (⌥⌘E, clip lu d'un clic), Échap vers la mosaïque, caméra en grand en
+  panne, températures ; 1000 × 600 (colonne de 280 px) et 440 × 400 en clair.
+- La démonstration n'a ni direct ni détection : la caméra en grand reste « Connexion à la
+  caméra… », et les passages montrés sont des fiches factices déposées dans son dossier
+  `events-demo` (clip d'essai du dépôt).
+- Pas essayé dans l'app : menus au clic droit, QuickTime, caméra arrêtée par un mode.
+
+### Lot 5 : écarts
+
+- **Clip** : la case « Boucle » est retirée, « Lire en boucle » est au clic droit (capture, rangée,
+  vidéo) ; un clip ouvert se ferme par « × » (la maquette n'a rien). Le menu au clic droit n'existe
+  que pour un passage avec clip ; il n'a pas d'équivalent dans la barre (`archi.md` § 5).
+- **« Qualité haute »** : grisée et cochée quand la caméra n'a qu'une vidéo (maquette « états »),
+  au lieu d'être absente. « À distance, la qualité haute est lourde. » : sous la vidéo et au survol
+  de l'élément. « Événements » est aussi au clic droit de la caméra en grand.
+- **Au survol du direct** : format de la vidéo et motif de la panne (la vidéo ne dit que « Ne
+  répond plus depuis … »).
+- **Colonne des événements** (grande fenêtre) : le titre « Événements » reste. « Actualiser » est
+  remplacé par ⌘R et la liste est relue à chaque reconnexion.
+- **Températures** : les puces défilent de côté quand elles ne tiennent pas. Les traits fins
+  obliques du graphique existaient déjà au lot 4 (non traités).
+- **Levés** : « ‹ Plan » est dans la barre ; « Qualité haute » est au clic droit d'une caméra du
+  plan ; la page Caméras et le lecteur disent « ne répond plus » et « vidéo ». `player()` (choix de
+  la vidéo) reste, pour les essais du contrat de lecture.

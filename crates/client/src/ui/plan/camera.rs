@@ -91,7 +91,8 @@ pub fn tooltip(camera: Option<&CameraView>) -> String {
                 since: Some(since), ..
             } = &c.status
             {
-                let since = offline_since_now(*since).replacen("Injoignable depuis", "Depuis", 1);
+                let since =
+                    offline_since_now(*since).replacen("Ne répond plus depuis", "Depuis", 1);
                 text.push_str(&format!("\n{since}"));
             }
             text

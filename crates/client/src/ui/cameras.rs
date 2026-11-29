@@ -8,17 +8,18 @@
 //! - une caméra qui n'est pas « joignable » n'ouvre aucun flux : on ne harcèle pas une caméra
 //!   injoignable.
 //!
-//! L'état de la page (caméra ouverte, flux principal demandé) vit dans la mémoire d'egui, pour ne
-//! rien ajouter à l'application : il disparaît avec la caméra (supprimée) ou la session.
+//! L'état de la page (caméra ouverte, qualité haute demandée) vit dans la mémoire d'egui, pour ne
+//! rien ajouter à l'application : il disparaît avec la caméra (supprimée) ou la session. Le retour
+//! (« ‹ Caméras », Échap) et le nom de la caméra en grand sont dans la barre de la fenêtre.
 
 use eframe::egui::{self, RichText};
 use protocol::home::HomePlan;
 use protocol::mode::HomeMode;
 use protocol::wire::{CameraStatus, CameraView, StreamKind};
 
-use super::camera_text::{offline_since_now, problem_text};
+use super::camera_text::{off_text, offline_since_now, problem_text, since_now};
 use super::player::{is_active, player_compact};
-use super::theme::{self, Severity, Thumb};
+use super::theme;
 use ostal_client::model::Model;
 
 /// Nombre maximal de tuiles qui lisent un flux en même temps (le décodage se fait sur le client,
@@ -41,17 +42,38 @@ struct PageState {
     main: bool,
 }
 
-/// Ouvre une caméra en grand (option `--camera`).
+/// Ouvre une caméra en grand (plan, ligne d'alerte, option `--camera`).
 pub fn open(ctx: &egui::Context, id: u64) {
+    open_as(ctx, id, false);
+}
+
+/// La même, en qualité haute (menu au clic droit).
+pub fn open_high(ctx: &egui::Context, id: u64) {
+    open_as(ctx, id, true);
+}
+
+fn open_as(ctx: &egui::Context, id: u64, main: bool) {
     ctx.data_mut(|d| {
         d.insert_temp(
             page_id(),
             PageState {
                 open: Some(id),
-                main: false,
+                main,
             },
         )
     });
+}
+
+/// La caméra ouverte en grand : (identifiant, nom), tant qu'elle existe.
+pub fn opened(ctx: &egui::Context, model: &Model) -> Option<(u64, String)> {
+    let state: PageState = ctx.data_mut(|d| d.get_temp(page_id()))?;
+    let camera = model.camera(state.open?)?;
+    Some((camera.id, camera.name.clone()))
+}
+
+/// Retour à la mosaïque.
+pub fn close(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.insert_temp(page_id(), PageState::default()));
 }
 
 /// La caméra ouverte en grand : (qualité haute, elle a aussi une vidéo allégée).
@@ -202,16 +224,17 @@ fn repeats(detail: &str, problem: &str) -> bool {
             .contains(&lead.join(" ").to_lowercase())
 }
 
-/// Phrase d'état d'une caméra : (état, détail éventuel, gravité si anormal).
-pub fn status_text(status: &CameraStatus) -> (&'static str, Option<String>, Option<Severity>) {
+/// État d'une caméra : (mot, détail éventuel montré au survol du direct).
+pub fn status_text(status: &CameraStatus) -> (&'static str, Option<String>) {
     match status {
-        CameraStatus::Online => ("Joignable", None, None),
+        CameraStatus::Online => ("Répond", None),
         CameraStatus::Unreachable {
             problem,
             detail,
             since,
         } => {
-            let mut text = format!("Injoignable : {}", problem_text(*problem));
+            let mut text = since.map_or_else(|| "Ne répond plus".to_string(), offline_since_now);
+            text.push_str(&format!(" : {}", problem_text(*problem)));
             // Le détail du serveur répète souvent le motif : on ne le dit qu'une fois.
             if let Some(detail) = detail
                 .as_deref()
@@ -219,17 +242,14 @@ pub fn status_text(status: &CameraStatus) -> (&'static str, Option<String>, Opti
             {
                 text.push_str(&format!(" ({detail})"));
             }
-            if let Some(since) = since {
-                text.push_str(&format!(" · {}", offline_since_now(*since)));
-            }
-            ("Injoignable", Some(text), Some(Severity::Warn))
+            ("Ne répond plus", Some(text))
         }
-        CameraStatus::Off => ("Éteinte", None, None),
-        CameraStatus::Unknown => ("Inconnu", Some("Pas encore vérifiée.".to_string()), None),
+        CameraStatus::Off => ("Arrêtée", None),
+        CameraStatus::Unknown => ("Inconnu", None),
     }
 }
 
-/// « h264 · 1920×1080 », ou « h264 », ou rien.
+/// « H264 · 1920×1080 », ou « H264 », ou rien (au survol du direct).
 pub fn stream_summary(camera: &CameraView) -> Option<String> {
     let info = camera.stream.as_ref()?;
     let codec = info.codec.to_uppercase();
@@ -239,109 +259,124 @@ pub fn stream_summary(camera: &CameraView) -> Option<String> {
     })
 }
 
-/// Ce que dit la zone vidéo d'une caméra éteinte dans le mode actuel.
-pub fn off_text(mode: HomeMode) -> String {
-    format!("Éteinte en mode {}", mode.label())
-}
-
 /// Texte de la zone vidéo quand rien n'est lu.
 fn placeholder_text(video: TileVideo, camera: &CameraView, capped: bool) -> String {
     match video {
-        TileVideo::NoSubStream => {
-            "Pas de flux réduit : ouvrez la caméra pour voir le direct".into()
-        }
+        TileVideo::NoSubStream => "Ouvrez la caméra pour voir le direct".into(),
         TileVideo::NotOnline => match &camera.status {
-            CameraStatus::Off => "Éteinte dans ce mode".into(),
+            CameraStatus::Off => "Arrêtée dans ce mode".into(),
             CameraStatus::Unknown => "Vérification en cours…".into(),
-            CameraStatus::Unreachable {
-                since: Some(since), ..
-            } => offline_since_now(*since),
-            _ => "Caméra injoignable".into(),
+            _ => "Ne répond plus".into(),
         },
         TileVideo::Live(_) if capped => {
-            format!("Trop de flux en même temps (maximum {MAX_LIVE_TILES}) : ouvrez la caméra")
+            format!("{MAX_LIVE_TILES} directs au maximum : ouvrez la caméra")
         }
         TileVideo::Live(_) => "Hors de l'écran".into(),
     }
 }
 
-/// Dessine la page. `plan` donne la pièce de chaque caméra. `from_plan` : la caméra en grand a
-/// été ouverte depuis le plan ; rend `true` quand « ‹ Plan » (ou Échap) y ramène.
-pub fn show(ui: &mut egui::Ui, model: &Model, plan: &HomePlan, from_plan: bool) -> bool {
+/// Ce que choisit le menu d'une caméra.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Choice {
+    Open,
+    Quality,
+    Events,
+}
+
+/// Le menu au clic droit (`archi.md` § 5) : « Voir en grand » (mosaïque), « Qualité haute »,
+/// « Événements ». `high` : coché ; une caméra sans vidéo allégée n'a que la qualité haute.
+fn camera_menu(
+    response: &egui::Response,
+    camera: &CameraView,
+    high: bool,
+    tile: bool,
+) -> Option<Choice> {
+    let mut choice = None;
+    response.context_menu(|ui| {
+        ui.set_min_width(190.0);
+        if tile && ui.button("Voir en grand").clicked() {
+            choice = Some(Choice::Open);
+        }
+        let mut item = ui
+            .add_enabled(
+                camera.has_sub_stream,
+                egui::Button::selectable(high || !camera.has_sub_stream, "Qualité haute"),
+            )
+            .on_disabled_hover_text("Cette caméra n'a qu'une vidéo, en haute qualité.");
+        if ostal_client::net::stream::is_remote() {
+            item = item.on_hover_text("À distance, la qualité haute est lourde.");
+        }
+        if item.clicked() {
+            choice = Some(Choice::Quality);
+        }
+        if ui.button("Événements").clicked() {
+            choice = Some(Choice::Events);
+        }
+        if choice.is_some() {
+            ui.close();
+        }
+    });
+    choice
+}
+
+/// Dessine la page. `plan` donne l'ordre des caméras (par pièce). Rend `true` quand le menu d'une
+/// caméra demande les événements.
+pub fn show(ui: &mut egui::Ui, model: &Model, plan: &HomePlan) -> bool {
     let id = page_id();
     let mut state: PageState = ui.data_mut(|d| d.get_temp(id)).unwrap_or_default();
     // Une caméra supprimée pendant qu'on la regarde : retour à la mosaïque.
     if state.open.is_some_and(|c| model.camera(c).is_none()) {
         state = PageState::default();
     }
-    let mut back_to_plan = false;
-    match state.open.and_then(|c| model.camera(c)) {
-        Some(camera) => {
-            back_to_plan = detail(ui, model, camera, plan, &mut state, from_plan);
-        }
+    let before = state;
+    let events = match state.open.and_then(|c| model.camera(c)) {
+        Some(camera) => detail(ui, model, camera, &mut state),
         None => mosaic(ui, model, plan, &mut state),
-    }
-    if back_to_plan {
-        state = PageState::default();
-    }
+    };
     ui.data_mut(|d| d.insert_temp(id, state));
-    back_to_plan
+    // La barre (nom, « ‹ Caméras ») est dessinée avant la page : elle suit à l'image suivante.
+    if state != before {
+        ui.ctx().request_repaint();
+    }
+    events
 }
 
 fn empty_state(ui: &mut egui::Ui) {
-    ui.add_space(24.0);
+    ui.add_space((ui.available_height() / 2.0 - 30.0).max(24.0));
     ui.vertical_centered(|ui| {
-        ui.label(RichText::new("Aucune caméra").heading());
+        ui.label(RichText::new("Aucune caméra").strong());
         ui.add_space(6.0);
         ui.label(
-            "Les caméras s'ajoutent depuis Ostal Server, dans l'onglet « Caméras » : \
-             adresse de la caméra, identifiant et mot de passe.",
+            RichText::new("Elles s'ajoutent dans Ostal Server.")
+                .color(theme::palette(ui).text_secondary),
         );
-        ui.label("Elles apparaîtront ici dès qu'elles seront enregistrées.");
     });
 }
 
-/// Le mot d'une caméra qui ne répond pas : « injoignable » (la maquette), alors que les appareils
-/// disent « injoignable ».
-pub const CAMERA_OFFLINE: &str = "injoignable";
-
-/// Une caméra injoignable : « injoignable » en orange et un nom grisé.
-fn is_offline(camera: &CameraView) -> bool {
-    matches!(camera.status, CameraStatus::Unreachable { .. })
-}
-
-/// Anomalie à signaler sur une vignette : seulement « injoignable ».
-fn badge_of(camera: &CameraView) -> Option<(Severity, &'static str)> {
-    is_offline(camera).then_some((Severity::Warn, CAMERA_OFFLINE))
-}
-
-/// Les caméras dans l'ordre des pièces, avec leur pièce (vide si elle n'est posée nulle part).
-fn flatten<'a>(groups: &'a [Group<'a>]) -> Vec<(&'a CameraView, &'a str)> {
+/// Les caméras dans l'ordre des pièces.
+fn flatten<'a>(groups: &[Group<'a>]) -> Vec<&'a CameraView> {
     groups
         .iter()
-        .flat_map(|g| {
-            let room = g.room.as_deref().unwrap_or("");
-            g.cameras.iter().map(move |c| (*c, room))
-        })
+        .flat_map(|g| g.cameras.iter().copied())
         .collect()
 }
 
-fn mosaic(ui: &mut egui::Ui, model: &Model, plan: &HomePlan, state: &mut PageState) {
+fn mosaic(ui: &mut egui::Ui, model: &Model, plan: &HomePlan, state: &mut PageState) -> bool {
     if model.cameras.is_empty() {
         empty_state(ui);
-        return;
+        return false;
     }
     let groups = group_cameras(&model.cameras, plan);
     let cameras = flatten(&groups);
-    let caption_h = theme::tokens().size.caption_row;
+    let mut events = false;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = TILE_GAP;
             let width = ui.available_width();
             let columns = columns_for(width);
             let tile_w = ((width - TILE_GAP * (columns as f32 - 1.0)) / columns as f32).floor();
-            let video_h = (tile_w * 9.0 / 16.0).round();
-            let tile_h = video_h + caption_h + 4.0;
+            let tile_h = (tile_w * 9.0 / 16.0).round();
             let clip = ui.clip_rect();
             let mut live_budget = MAX_LIVE_TILES;
             for row in cameras.chunks(columns) {
@@ -359,7 +394,7 @@ fn mosaic(ui: &mut egui::Ui, model: &Model, plan: &HomePlan, state: &mut PageSta
                 let wants: Vec<(bool, bool)> = row
                     .iter()
                     .zip(&rects)
-                    .map(|((c, _), r)| {
+                    .map(|(c, r)| {
                         (
                             tile_wants_stream(ui.ctx(), c, model.camera_is_off(c.id)),
                             tile_visible(clip, *r),
@@ -368,198 +403,210 @@ fn mosaic(ui: &mut egui::Ui, model: &Model, plan: &HomePlan, state: &mut PageSta
                     .collect();
                 let live = live_slots(&wants, live_budget);
                 live_budget -= live.iter().filter(|l| **l).count();
-                for (i, (camera, room)) in row.iter().enumerate() {
-                    if tile(ui, model, camera, room, rects[i], live[i], wants[i].1) {
-                        *state = PageState {
-                            open: Some(camera.id),
-                            main: false,
-                        };
+                for (i, camera) in row.iter().enumerate() {
+                    // « Qualité haute » ouvre la caméra : la mosaïque ne lit jamais la
+                    // vidéo principale.
+                    match tile(ui, model, camera, rects[i], live[i], wants[i].1) {
+                        Some(choice @ (Choice::Open | Choice::Quality)) => {
+                            *state = PageState {
+                                open: Some(camera.id),
+                                main: choice == Choice::Quality,
+                            };
+                        }
+                        Some(Choice::Events) => events = true,
+                        None => {}
                     }
                 }
             }
         });
+    events
 }
 
-/// Une tuile : l'image, le nom, la pièce en légende, et « injoignable » seulement si besoin.
-/// Rend `true` si on a cliqué dessus.
+/// Les lignes écrites au milieu d'une tuile : (texte, en orange). Rien quand une image est là.
+fn tile_lines(
+    mode: HomeMode,
+    camera: &CameraView,
+    off: bool,
+    picture: bool,
+    still_notice: Option<String>,
+) -> Vec<(String, bool)> {
+    if off {
+        return vec![(off_text(mode), false)];
+    }
+    if picture {
+        return Vec::new();
+    }
+    if let CameraStatus::Unreachable { since, .. } = &camera.status {
+        let mut lines = vec![("Ne répond plus".to_string(), true)];
+        lines.extend(since.map(|s| (since_now(s), false)));
+        return lines;
+    }
+    let video = tile_video(camera);
+    let capped = matches!(video, TileVideo::Live(_));
+    let text = still_notice.unwrap_or_else(|| placeholder_text(video, camera, capped));
+    vec![(text, false)]
+}
+
+/// Une tuile : l'image, et le nom posé dessus. Une caméra qui ne répond plus est cernée d'orange.
 fn tile(
     ui: &mut egui::Ui,
     model: &Model,
     camera: &CameraView,
-    room: &str,
     rect: egui::Rect,
     live: bool,
     visible: bool,
-) -> bool {
+) -> Option<Choice> {
     if !visible {
         // Hors de l'écran : on ne dessine rien et on n'appelle pas `player`.
-        return false;
+        return None;
     }
     let response = ui.interact(
         rect,
         ui.scope_id().with(("camera-tile", camera.id)),
         egui::Sense::click(),
     );
-    let video = tile_video(camera);
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(
+            egui::Role::Button,
+            true,
+            format!("{} : {}", camera.name, status_text(&camera.status).0),
+        )
+    });
     // Éteinte dans le mode actuel : ni flux ni image fixe (le serveur les refuserait).
     let off = model.camera_is_off(camera.id);
     let stream = tile_stream(camera).filter(|_| live && !off);
-    let capped = matches!(video, TileVideo::Live(_));
     // Pas de flux lu dans cette tuile (pas de flux réduit, ou au-delà de `MAX_LIVE_TILES`) mais la
     // caméra répond : image fixe du serveur, rafraîchie toutes les 20 s (ticket n° 12).
     let still = !off && stream.is_none() && matches!(camera.status, CameraStatus::Online);
     let has_still = still && super::snapshot::poll(ui.ctx(), camera.id);
-    let text = if off {
-        off_text(model.mode)
-    } else if stream.is_some() || has_still {
-        String::new()
-    } else if still {
-        super::snapshot::notice(ui.ctx(), camera.id)
-            .unwrap_or_else(|| placeholder_text(video, camera, capped))
-    } else {
-        placeholder_text(video, camera, capped)
-    };
-    let image = ui
-        .scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-            theme::thumbnail(
-                ui,
-                rect.width(),
-                &Thumb {
-                    fill: theme::palette(ui).video_bg,
-                    inside: &text,
-                    inside_color: theme::palette(ui).video_text,
-                    name: &camera.name,
-                    caption: room,
-                    badge: badge_of(camera),
-                    dim: is_offline(camera),
-                },
-            )
-        })
-        .inner;
+    let notice = still
+        .then(|| super::snapshot::notice(ui.ctx(), camera.id))
+        .flatten();
+    let picture = stream.is_some() || has_still;
+    let lines = tile_lines(model.mode, camera, off, picture, notice);
+
+    let t = theme::tokens();
+    let p = *theme::palette(ui);
+    // Sur le fond sombre des vidéos, l'orange du thème sombre, quel que soit le thème.
+    let warn = t.palette(true).warn;
+    let radius = egui::CornerRadius::same(t.radius.md);
+    ui.painter().rect_filled(rect, radius, p.video_bg);
+    let mut y = rect.center().y - 9.0 * lines.len() as f32;
+    for (text, orange) in &lines {
+        let color = if *orange { warn } else { p.video_text };
+        let mut job = egui::text::LayoutJob::single_section(
+            text.clone(),
+            egui::TextFormat::simple(egui::FontId::proportional(t.font.size.body - 1.0), color),
+        );
+        job.wrap.max_width = rect.width() - 2.0 * t.space.md;
+        job.halign = egui::Align::Center;
+        let galley = ui.painter().layout_job(job);
+        let height = galley.size().y;
+        ui.painter()
+            .galley(egui::pos2(rect.center().x, y), galley, color);
+        y += height + 2.0;
+    }
     if let Some(kind) = stream {
-        ui.scope_builder(egui::UiBuilder::new().max_rect(image), |ui| {
+        ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
             player_compact(ui, model, camera.id, kind);
         });
     } else if has_still {
-        super::snapshot::paint(
-            ui,
-            camera.id,
-            image,
-            egui::CornerRadius::same(theme::tokens().radius.md),
-        );
+        super::snapshot::paint(ui, camera.id, rect, radius);
     }
-    if response.hovered() {
-        ui.painter().rect_stroke(
-            image,
-            theme::tokens().radius.md,
-            egui::Stroke::new(1.5, theme::palette(ui).accent_text),
-            egui::StrokeKind::Outside,
-        );
+    name_badge(ui, rect, &camera.name);
+    let outline = if response.hovered() || response.has_focus() {
+        Some(egui::Stroke::new(1.5, p.accent_text))
+    } else {
+        matches!(camera.status, CameraStatus::Unreachable { .. })
+            .then(|| egui::Stroke::new(1.0, warn))
+    };
+    if let Some(stroke) = outline {
+        ui.painter()
+            .rect_stroke(rect, radius, stroke, egui::StrokeKind::Inside);
     }
-    response
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .clicked()
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let chosen = camera_menu(&response, camera, false, true);
+    chosen.or_else(|| response.clicked().then_some(Choice::Open))
+}
+
+/// Le nom de la caméra, en bas à gauche de l'image, sur un fond sombre.
+fn name_badge(ui: &egui::Ui, rect: egui::Rect, name: &str) {
+    let mut job = egui::text::LayoutJob::single_section(
+        name.to_owned(),
+        egui::TextFormat::simple(
+            egui::FontId::proportional(theme::tokens().font.size.body),
+            egui::Color32::WHITE,
+        ),
+    );
+    job.wrap.max_width = (rect.width() - 32.0).max(20.0);
+    job.wrap.max_rows = 1;
+    job.wrap.break_anywhere = true;
+    let galley = ui.painter().layout_job(job);
+    let size = galley.size() + egui::vec2(16.0, 4.0);
+    let badge = egui::Rect::from_min_size(
+        egui::pos2(rect.left() + 8.0, rect.bottom() - 8.0 - size.y),
+        size,
+    );
+    ui.painter()
+        .rect_filled(badge, 5.0, egui::Color32::from_black_alpha(180));
+    ui.painter().galley(
+        badge.min + egui::vec2(8.0, 2.0),
+        galley,
+        egui::Color32::WHITE,
+    );
 }
 
 /// Zone vidéo du lecteur (16:9), en px.
 pub const PLAYER_W: f32 = 832.0;
 pub const PLAYER_H: f32 = 468.0;
 
-/// Les deux réglages de qualité du direct : « Fluide » (flux réduit) et « Haute » (principal).
-pub const QUALITY_SMOOTH: &str = "Fluide";
-pub const QUALITY_HIGH: &str = "Haute";
-
-fn detail(
-    ui: &mut egui::Ui,
-    model: &Model,
-    camera: &CameraView,
-    plan: &HomePlan,
-    state: &mut PageState,
-    from_plan: bool,
-) -> bool {
+/// La caméra en grand : la vidéo seule, au milieu. Rend `true` si le menu demande les événements.
+fn detail(ui: &mut egui::Ui, model: &Model, camera: &CameraView, state: &mut PageState) -> bool {
     let p = theme::palette(ui);
-    let room = plan.camera_room(camera.id).map(|r| r.name.clone());
-    let mut back_to_plan = from_plan
-        && !egui::Popup::is_any_open(ui.ctx())
-        && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
-    // Une seule ligne d'en-tête : retour, nom, pièce, et le réglage de qualité à droite.
-    ui.horizontal(|ui| {
-        let back = if from_plan {
-            "‹ Plan"
-        } else {
-            "‹ Mosaïque"
-        };
-        if ui.button(back).clicked() {
-            back_to_plan = from_plan;
-            *state = PageState::default();
-        }
-        ui.label(
-            RichText::new(&camera.name)
-                .size(theme::tokens().font.size.heading)
-                .strong(),
-        );
-        if let Some(room) = room {
-            ui.label(RichText::new(room).color(p.text_secondary));
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let high = detail_stream(camera, state.main) == StreamKind::Main;
-            let label_after = |ui: &mut egui::Ui| {
-                ui.label(RichText::new("Qualité").color(theme::palette(ui).text_secondary));
-            };
-            // Ajoutés de droite à gauche : « Fluide » puis « Haute » à l'écran.
-            if ui.selectable_label(high, QUALITY_HIGH).clicked() {
-                state.main = true;
-            }
-            ui.add_enabled_ui(camera.has_sub_stream, |ui| {
-                if ui
-                    .selectable_label(!high, QUALITY_SMOOTH)
-                    .on_disabled_hover_text("Cette caméra n'a qu'un flux : la qualité haute.")
-                    .clicked()
-                {
-                    state.main = false;
-                }
-            });
-            label_after(ui);
-        });
-    });
     let kind = detail_stream(camera, state.main);
-    if remote_warning(kind, camera, ostal_client::net::stream::is_remote()) {
-        ui.label(
-            RichText::new(
-                "Connexion à distance : le flux principal est lourd, « Fluide » est conseillé.",
-            )
-            .small()
-            .color(p.text_secondary),
-        );
-    }
-    ui.add_space(4.0);
-    // Zone vidéo de 832 × 468 au plus (16:9, Bureau-Camera-Lecteur) : l'image y est centrée, avec
-    // des bandes noires si elle n'est pas en 16:9. Fenêtre plus étroite ou plus basse, la zone
-    // rétrécit en gardant son rapport (22 px restent à la barre d'état en dessous).
-    let high = (ui.available_height() - 22.0).max(120.0);
-    let w = PLAYER_W
-        .min(ui.available_width())
-        .min(high * PLAYER_W / PLAYER_H);
-    let (rect, _) =
-        ui.allocate_exact_size(egui::vec2(w, w * PLAYER_H / PLAYER_W), egui::Sense::hover());
-    ui.painter()
-        .rect_filled(rect, 4.0, theme::palette(ui).video_bg);
-    // Toujours appelé, même injoignable : le lecteur dit l'état (injoignable, reprise…) et le
-    // serveur reprend la caméra tout seul. Le seul choix du flux est le réglage de l'en-tête.
+    let warning = remote_warning(kind, camera, ostal_client::net::stream::is_remote());
+    // 832 × 468 au plus (16:9) : l'image y est centrée, avec des bandes noires si elle n'est pas
+    // en 16:9. Fenêtre plus étroite ou plus basse, la zone rétrécit en gardant son rapport.
+    let area = ui.available_rect_before_wrap();
+    let high = (area.height() - if warning { 22.0 } else { 0.0 }).max(120.0);
+    let w = PLAYER_W.min(area.width()).min(high * PLAYER_W / PLAYER_H);
+    let size = egui::vec2(w, w * PLAYER_H / PLAYER_W);
+    let rect =
+        egui::Rect::from_center_size(egui::pos2(area.center().x, area.top() + high / 2.0), size);
+    // Posé avant le lecteur : son bouton « Réessayer » garde ses clics.
+    let mut response = ui.interact(
+        rect,
+        ui.scope_id().with(("camera-detail", camera.id)),
+        egui::Sense::click(),
+    );
+    ui.painter().rect_filled(rect, 4.0, p.video_bg);
+    // Toujours appelé, même sans réponse : le lecteur dit l'état une fois, et le serveur reprend
+    // la caméra tout seul.
     ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
         player_compact(ui, model, camera.id, kind);
     });
-    // Barre d'état : codec et résolution, et ce qui ne va pas.
-    ui.horizontal(|ui| {
-        if let Some(s) = stream_summary(camera) {
-            ui.label(RichText::new(s).small().color(p.text_secondary));
-        }
-        if let (_, Some(text), severity) = status_text(&camera.status) {
-            let color = severity.map_or(p.text_secondary, |s| s.color(p));
-            ui.label(RichText::new(text).small().color(color));
-        }
-    });
-    back_to_plan
+    if warning {
+        ui.painter().text(
+            egui::pos2(rect.center().x, rect.bottom() + 12.0),
+            egui::Align2::CENTER_CENTER,
+            "À distance, la qualité haute est lourde.",
+            egui::FontId::proportional(theme::tokens().font.size.caption),
+            p.text_secondary,
+        );
+    }
+    // Au survol : le format de la vidéo et, s'il y en a un, le motif de la panne.
+    let hover: Vec<String> = [stream_summary(camera), status_text(&camera.status).1]
+        .into_iter()
+        .flatten()
+        .collect();
+    if !hover.is_empty() {
+        response = response.on_hover_text(hover.join("\n"));
+    }
+    let choice = camera_menu(&response, camera, kind == StreamKind::Main, false);
+    if choice == Some(Choice::Quality) {
+        state.main = kind != StreamKind::Main;
+    }
+    choice == Some(Choice::Events)
 }
 
 /// Hors du réseau de la maison, l'ouverture d'une caméra reste sur le flux réduit (`Fluide`) ;
@@ -767,13 +814,13 @@ mod tests {
 
     #[test]
     fn statuses_read_in_french_with_the_reason() {
-        assert_eq!(status_text(&CameraStatus::Online).0, "Joignable");
-        let (label, text, _) = status_text(&CameraStatus::Unreachable {
+        assert_eq!(status_text(&CameraStatus::Online).0, "Répond");
+        let (label, text) = status_text(&CameraStatus::Unreachable {
             problem: CameraProblem::Unauthorized,
             detail: Some("401".into()),
             since: None,
         });
-        assert_eq!(label, "Injoignable");
+        assert_eq!(label, "Ne répond plus");
         let text = text.unwrap();
         assert!(
             text.contains("mot de passe refusé") && text.contains("401"),
@@ -781,12 +828,12 @@ mod tests {
         );
         assert_eq!(status_text(&CameraStatus::Unknown).0, "Inconnu");
         // Avec l'heure de la panne, la vignette et le détail disent depuis quand.
-        let (_, text, _) = status_text(&CameraStatus::Unreachable {
+        let (_, text) = status_text(&CameraStatus::Unreachable {
             problem: CameraProblem::Unreachable,
             detail: None,
             since: Some(1_700_000_000),
         });
-        assert!(text.unwrap().contains("Injoignable depuis"));
+        assert!(text.unwrap().contains("Ne répond plus depuis"));
     }
 
     #[test]
@@ -823,7 +870,7 @@ mod tests {
         let mut model = Model::default();
         let run = |model: &Model| {
             let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
-                assert!(!show(ui, model, &plan(), false));
+                assert!(!show(ui, model, &plan()));
             });
             out.textures_delta.clear();
         };

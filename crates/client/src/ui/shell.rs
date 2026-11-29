@@ -248,8 +248,11 @@ impl MatterApp {
         let connected = self.connected();
         // La fiche à la place de la page : « ‹ vue d'origine », son nom et « ⋯ ».
         let sheet = self.fiche_in_bar(&ctx);
-        let segmented = View::SEGMENTS.contains(&self.view) && sheet.is_none();
+        // De même la caméra en grand et, sur une fenêtre étroite, les événements.
+        let camera = self.camera_in_bar(&ctx);
+        let segmented = View::SEGMENTS.contains(&self.view) && sheet.is_none() && camera.is_none();
         let mut close_sheet = false;
+        let mut camera_back = false;
         let mut chosen_command = None;
         let mut chosen_mode = None;
         let mut chosen_view = None;
@@ -286,7 +289,7 @@ impl MatterApp {
                         chosen_command = Some((command, *id));
                     }
                 }
-                if connected && self.view == View::Cameras {
+                if connected && self.view == View::Cameras && camera.is_none() {
                     // Sans la place du mot (petite fenêtre) : un signe, le mot au survol.
                     let free = right.available_width() - (left - rect.left() - SIDE);
                     let word = text_width(&right, "Événements", 13.0) + 22.0;
@@ -323,23 +326,27 @@ impl MatterApp {
                     } else {
                         p.text_faint
                     };
-                    let origin = if sheet.is_some() {
-                        self.view
-                    } else {
-                        self.back
+                    let origin = match (&sheet, &camera) {
+                        (Some(_), _) => self.view,
+                        (None, Some((origin, _))) => *origin,
+                        (None, None) => self.back,
                     };
                     let label = format!("‹ {}", origin.title());
                     let button = egui::Button::new(RichText::new(label).color(color)).frame(false);
                     if back.add_enabled(connected, button).clicked() {
                         if sheet.is_some() {
                             close_sheet = true;
+                        } else if camera.is_some() {
+                            camera_back = true;
                         } else {
                             chosen_view = Some(self.back);
                         }
                     }
-                    let title = sheet
-                        .as_ref()
-                        .map_or_else(|| self.view.title().to_owned(), |(_, name, _)| name.clone());
+                    let title = match (&sheet, &camera) {
+                        (Some((_, name, _)), _) => name.clone(),
+                        (None, Some((_, title))) => title.clone(),
+                        (None, None) => self.view.title().to_owned(),
+                    };
                     // Entre « ‹ » et la droite : un nom trop long est coupé.
                     let from = back.min_rect().right() + 8.0;
                     let mut job = egui::text::LayoutJob::single_section(
@@ -366,6 +373,9 @@ impl MatterApp {
         if close_sheet {
             self.close_detail();
         }
+        if camera_back {
+            self.camera_back(&ctx);
+        }
         if let Some(chosen) = chosen_command {
             self.queued.push(chosen);
         }
@@ -375,6 +385,36 @@ impl MatterApp {
         if let Some(mode) = chosen_mode.filter(|m| *m != self.model.mode) {
             self.set_mode(mode);
         }
+    }
+
+    /// La caméra en grand, ou les événements à la place de la mosaïque : (vue d'origine, titre).
+    pub(super) fn camera_in_bar(&self, ctx: &egui::Context) -> Option<(View, String)> {
+        if self.view != View::Cameras || !self.connected() {
+            return None;
+        }
+        if self.events_shown && Self::detail_is_narrow(ctx) {
+            return Some((View::Cameras, "Événements".into()));
+        }
+        let (_, name) = cameras::opened(ctx, &self.model)?;
+        let origin = if self.camera_from_plan {
+            View::Plan
+        } else {
+            View::Cameras
+        };
+        Some((origin, name))
+    }
+
+    /// « ‹ vue d'origine » (ou Échap) depuis les événements ou la caméra en grand.
+    pub(super) fn camera_back(&mut self, ctx: &egui::Context) {
+        if self.events_shown && Self::detail_is_narrow(ctx) {
+            self.events_shown = false;
+        } else if cameras::opened(ctx, &self.model).is_some() {
+            cameras::close(ctx);
+            if self.camera_from_plan {
+                self.set_view(View::Plan);
+            }
+        }
+        ctx.request_repaint();
     }
 
     /// La fiche qui remplace la page : (appareil, nom, ce que ses menus savent de lui).

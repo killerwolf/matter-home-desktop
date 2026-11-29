@@ -375,7 +375,7 @@ fn run(live: &Arc<Live>, camera_id: u64, kind: StreamKind) {
                     Duration::from_secs(u64::from(attempt.min(5))).min(MAX_RETRY_WAIT)
                 };
                 log::info!(
-                    "flux de la caméra {camera_id:#x} interrompu ({reason}) : nouvel essai dans {} ms",
+                    "vidéo de la caméra {camera_id:#x} interrompue ({reason}) : nouvel essai dans {} ms",
                     wait.as_millis()
                 );
                 live.set_conn(Conn::Interrupted {
@@ -538,7 +538,7 @@ fn session(
             }
             Err(_) => {
                 return Ended::Retry {
-                    reason: "flux vidéo invalide".into(),
+                    reason: "vidéo illisible".into(),
                     quick: false,
                 }
             }
@@ -550,7 +550,7 @@ fn session(
                     Ok(packet) => packet,
                     Err(_) => {
                         return Ended::Retry {
-                            reason: "flux vidéo invalide".into(),
+                            reason: "vidéo illisible".into(),
                             quick: false,
                         }
                     }
@@ -581,7 +581,7 @@ fn session(
                     Some(CloseCode::Policy) => Ended::Final(StreamState::SessionEnded),
                     // Caméra modifiée, arrêt du serveur : on rouvre vite.
                     Some(CloseCode::Away) | Some(CloseCode::Normal) | None => Ended::Retry {
-                        reason: "le serveur a fermé le flux".into(),
+                        reason: "le serveur a arrêté la vidéo".into(),
                         quick: true,
                     },
                     _ => Ended::Retry {
@@ -629,7 +629,7 @@ fn classify_refusal(status: u16, detail: Option<&str>, kind: StreamKind) -> Ende
         400 => Ended::Final(StreamState::NoSuchStream),
         401 => Ended::Final(StreamState::SessionEnded),
         _ => Ended::Retry {
-            reason: format!("le serveur a refusé le flux (code {status})"),
+            reason: format!("le serveur a refusé la vidéo (code {status})"),
             quick: false,
         },
     }

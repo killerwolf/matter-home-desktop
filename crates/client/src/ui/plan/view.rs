@@ -28,6 +28,8 @@ pub enum PlanAction {
     Command(MenuCommand, u64),
     /// La caméra en grand, dans la vue Caméras.
     Camera(u64),
+    /// La même, en qualité haute.
+    CameraHigh(u64),
     /// La vue Caméras, avec les événements.
     Events,
     /// La fenêtre « Modifier le plan ».
@@ -109,6 +111,14 @@ impl PlanView {
                 ui.set_min_width(190.0);
                 if ui.button("Voir en grand").clicked() {
                     action = PlanAction::Camera(id);
+                    ui.close();
+                }
+                let sub = model.camera(id).is_some_and(|c| c.has_sub_stream);
+                let high = ui
+                    .add_enabled(sub, egui::Button::selectable(!sub, "Qualité haute"))
+                    .on_disabled_hover_text("Cette caméra n'a qu'une vidéo, en haute qualité.");
+                if high.clicked() {
+                    action = PlanAction::CameraHigh(id);
                     ui.close();
                 }
                 if ui.button("Événements").clicked() {

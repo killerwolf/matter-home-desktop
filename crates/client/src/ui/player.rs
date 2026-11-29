@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 use protocol::wire::{CameraStatus, StreamKind};
 
-use super::camera_text::{offline_since_now, problem_text};
+use super::camera_text::{off_text, offline_since_now};
 use ostal_client::model::Model;
 use ostal_client::net::stream::{StreamHandle, StreamState};
 
@@ -100,12 +100,12 @@ fn show(ui: &mut egui::Ui, model: &Model, camera_id: u64, requested: StreamKind,
     // Éteinte dans le mode actuel : on n'ouvre rien (ne plus appeler le lecteur coupe la liaison
     // en cours) et on le dit, au lieu de laisser le serveur refuser en boucle.
     if model.camera_is_off(camera_id) {
-        ui.label(format!("Caméra éteinte en mode {}.", model.mode.label()));
+        ui.label(off_text(model.mode));
         return;
     }
     let kind = effective_kind(ui, camera_id, requested, camera.has_sub_stream, toggle);
     if kind == StreamKind::Sub && !camera.has_sub_stream {
-        ui.label("Cette caméra n'a pas de flux réduit.");
+        ui.label("Cette caméra n'a pas de vidéo allégée.");
         return;
     }
     let shared = state(ui.ctx(), camera_id, kind);
@@ -256,7 +256,9 @@ fn paint_notice(
     inner.vertical_centered(|ui| {
         ui.add_space((rect.height() / 2.0 - 36.0).max(0.0));
         if notice.busy {
-            ui.spinner();
+            // Sur le fond sombre de la vidéo, même en thème clair.
+            let color = super::theme::palette(ui).video_text;
+            ui.add(egui::Spinner::new().color(color));
             ui.add_space(6.0);
         }
         ui.label(
@@ -285,55 +287,52 @@ fn notice(state: &StreamState, status: &CameraStatus) -> Option<Notice> {
         StreamState::Live => None,
         StreamState::Connecting => say("Connexion au serveur…", true),
         StreamState::Waiting => match status {
-            CameraStatus::Unreachable { problem, since, .. } => Some(Notice {
-                text: format!(
-                    "Caméra injoignable : {}. {}Nouvelle tentative automatique…",
-                    problem_text(*problem),
-                    since.map_or_else(String::new, |s| format!("{}. ", offline_since_now(s)))
-                ),
+            CameraStatus::Unreachable { since, .. } => Some(Notice {
+                text: offline_notice(*since),
                 busy: true,
             }),
             _ => say("Connexion à la caméra…", true),
         },
-        StreamState::CameraRetrying { problem } => Some(Notice {
-            text: format!(
-                "Flux interrompu : {}. Reprise automatique…",
-                problem_text(*problem)
-            ),
-            busy: true,
-        }),
+        StreamState::CameraRetrying { .. } => match status {
+            CameraStatus::Unreachable { since, .. } => Some(Notice {
+                text: offline_notice(*since),
+                busy: true,
+            }),
+            _ => say("Vidéo interrompue : reprise automatique…", true),
+        },
         StreamState::Interrupted { reason, .. } => Some(Notice {
             text: format!(
-                "Flux interrompu : {}. Reprise automatique…",
+                "Vidéo interrompue : {}. Reprise automatique…",
                 reason.trim_end_matches('.').to_lowercase()
             ),
             busy: true,
         }),
         StreamState::Unsupported { codec } => Some(Notice {
             text: format!(
-                "Cette caméra envoie du {}, que l'application ne sait pas lire (seul le H.264 \
-                 l'est). Choisissez un flux H.264 dans la configuration de la caméra.",
+                "Format {} non lu : choisissez H.264 dans les réglages de la caméra.",
                 codec_name(codec)
             ),
             busy: false,
         }),
         StreamState::ServerTooOld => say(
-            "Le serveur est trop ancien pour la lecture vidéo : mettez à jour Ostal Server.",
+            "Le serveur est trop ancien pour la vidéo : mettez à jour Ostal Server.",
             false,
         ),
         StreamState::CameraGone => say("Cette caméra n'existe plus sur le serveur.", false),
-        StreamState::NoSuchStream => say("Cette caméra n'a pas ce flux.", false),
-        StreamState::BadRequest => say(
-            "Le serveur a refusé cette demande de flux : mettez à jour l'application et le serveur.",
-            false,
-        ),
+        StreamState::NoSuchStream => say("Cette caméra n'a pas cette vidéo.", false),
+        StreamState::BadRequest => say("Le serveur a refusé cette vidéo.", false),
         StreamState::SessionEnded => say("Votre session a expiré : reconnectez-vous.", false),
         StreamState::NoConnection => say("Pas de connexion avec le serveur.", false),
         StreamState::DecoderUnavailable(why) => Some(Notice {
-            text: format!("Le décodage vidéo n'est pas disponible sur ce Mac ({why})."),
+            text: format!("La vidéo ne peut pas être lue sur ce Mac ({why})."),
             busy: false,
         }),
     }
+}
+
+/// La caméra ne répond plus : une fois, en court (le motif est au survol du direct).
+fn offline_notice(since: Option<u64>) -> String {
+    since.map_or_else(|| "Ne répond plus".to_string(), offline_since_now)
 }
 
 fn codec_name(codec: &str) -> String {
@@ -445,12 +444,14 @@ mod tests {
             detail: None,
             since: Some(1_700_000_000),
         };
-        assert!(text(StreamState::Waiting, &down).contains("Injoignable depuis"));
-        assert!(text(
-            StreamState::Waiting,
-            &unreachable(CameraProblem::Unreachable)
-        )
-        .starts_with("Caméra injoignable"));
+        assert!(text(StreamState::Waiting, &down).starts_with("Ne répond plus depuis"));
+        assert_eq!(
+            text(
+                StreamState::Waiting,
+                &unreachable(CameraProblem::Unreachable)
+            ),
+            "Ne répond plus"
+        );
         let interrupted = text(
             StreamState::CameraRetrying {
                 problem: CameraProblem::Unreachable,
@@ -458,7 +459,8 @@ mod tests {
             &online,
         );
         assert!(
-            interrupted.contains("Flux interrompu") && interrupted.contains("Reprise automatique")
+            interrupted.contains("Vidéo interrompue")
+                && interrupted.contains("reprise automatique")
         );
         assert!(text(
             StreamState::Interrupted {
@@ -479,7 +481,7 @@ mod tests {
         assert!(text(StreamState::CameraGone, &online).contains("n'existe plus"));
         assert!(text(StreamState::SessionEnded, &online).contains("session"));
         assert!(text(StreamState::NoConnection, &online).contains("Pas de connexion"));
-        assert!(text(StreamState::DecoderUnavailable("x".into()), &online).contains("décodage"));
+        assert!(text(StreamState::DecoderUnavailable("x".into()), &online).contains("ne peut pas"));
         // Seuls les chargements ont une roue.
         assert!(notice(&StreamState::Waiting, &online).unwrap().busy);
         assert!(!notice(&StreamState::ServerTooOld, &online).unwrap().busy);
