@@ -177,15 +177,7 @@ impl TimeWindow {
             TimeWindow::Min15 => "15 min",
             TimeWindow::Hour1 => "1 h",
             TimeWindow::Hour24 => "24 h",
-            TimeWindow::All => "7 jours",
-        }
-    }
-
-    /// Libellé du sélecteur de la page Températures.
-    pub fn overview_label(self) -> &'static str {
-        match self {
-            TimeWindow::All => "1 semaine",
-            other => other.label(),
+            TimeWindow::All => "7 j",
         }
     }
 
@@ -392,8 +384,8 @@ mod tests {
         assert!(!needs_fetch(Some(day), TimeWindow::Hour1, now));
         assert!(needs_fetch(Some(day), TimeWindow::All, now));
         assert_eq!(TimeWindow::Hour24.length_s(), 86_400.0);
-        assert_eq!(TimeWindow::All.overview_label(), "1 semaine");
-        assert_eq!(TimeWindow::Hour24.overview_label(), "24 h");
+        assert_eq!(TimeWindow::All.label(), "7 j");
+        assert_eq!(TimeWindow::Hour24.label(), "24 h");
         let all = TimeWindow::All.fetch_start(now);
         assert!(!needs_fetch(Some(all), TimeWindow::All, now + 200.0));
         assert!(!needs_fetch(Some(all), TimeWindow::Hour1, now));

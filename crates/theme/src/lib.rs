@@ -197,10 +197,7 @@ pub struct Size {
 pub struct TileTokens {
     /// Largeur d'une tuile.
     pub width: f32,
-    /// Largeur d'une tuile dans l'app de bureau (6 colonnes de 192 et 16 d'écart : 1232 px).
-    pub desktop_width: f32,
-    /// Largeur minimale (la web app, qui étire ses tuiles ; le client garde `width`).
-    #[allow(dead_code)]
+    /// Largeur minimale d'une tuile : les colonnes se partagent la place (web et bureau).
     pub min_width: f32,
     pub height: f32,
     pub radius: u8,
@@ -1149,7 +1146,7 @@ mod tests {
     fn refonte_tokens_are_there() {
         let t = tokens();
         assert_eq!(t.radius.card, 10);
-        assert_eq!(t.tile.desktop_width, 192.0);
+        assert_eq!((t.tile.min_width, t.tile.height), (170.0, 52.0));
         assert_eq!(t.tile.width, 180.0);
         assert_eq!(
             (t.size.window_desktop_w, t.size.window_desktop_h),
@@ -1167,7 +1164,7 @@ mod tests {
         assert_eq!(parse_hex("#9aa8ae"), Some(t.palette(false).text_faint));
         assert_eq!(parse_hex("#08506f"), Some(t.palette(false).accent_hover));
         // Au minimum de la fenêtre (marges de 14 px), deux colonnes de tuiles tiennent.
-        assert!(2.0 * t.tile.desktop_width + t.space.lg <= t.size.window_desktop_min_w - 28.0);
+        assert!(2.0 * t.tile.min_width + t.space.sm <= t.size.window_desktop_min_w - 28.0);
         for dark in [false, true] {
             let p = t.palette(dark);
             // text_faint : ⋯ et texte désactivé, jamais du texte à lire. En clair, #9aa8ae est

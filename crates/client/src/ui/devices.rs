@@ -1,15 +1,16 @@
-//! Onglet « Appareils » : des tuiles de 192 × 112 rangées par pièce, sur 6 colonnes fixes (4 quand
-//! la fiche de 360 px est ouverte). Chaque tuile a une icône, le nom et une valeur ; le clic
-//! bascule une lumière ou un volet, et ouvre la fiche pour tout le reste, **prises comprises** (une
-//! prise peut alimenter un frigo : pas de bouton d'état sur la tuile, on allume depuis la fiche).
-//! Le « ⋯ », toujours visible en `text_faint`, et le clic droit ouvrent la fiche de toutes les
-//! tuiles. Les ponts sont à la fin, en tuiles discrètes de 192 × 56. On ne signale que l'anormal :
-//! pile faible, injoignable (à contraste plein, avec l'heure depuis laquelle).
+//! Vue « Appareils » : des rangées-tuiles de 52 px rangées par pièce, en colonnes d'au moins
+//! 170 px ; les pièces se suivent et se mettent côte à côte quand elles tiennent. Chaque tuile a
+//! une icône, le nom et une valeur. Une lampe bascule au clic sur sa rangée ; une prise ne se
+//! commande que par son interrupteur (elle peut alimenter un frigo), le reste de la rangée ouvre
+//! la fiche ; un volet ouvre, ferme ou arrête ; un capteur, une porte ou un bouton ouvre la fiche.
+//! « ⋯ » (au survol et au focus) et clic droit ouvrent le même menu. Les ponts ne sont pas dans
+//! la grille (Présentation › Ponts). On ne signale que l'anormal : pile faible, ne répond plus.
 //!
-//! La partie « quoi afficher » (`tile_of`, `groups`, `columns_for`) est pure et testée ; le
-//! dessin (`show`) n'en dépend que par ces résultats.
+//! La partie « quoi afficher » (`tile_of`, `groups`, `place_rooms`, `neighbor`) est pure et
+//! testée ; le dessin (`show`) n'en dépend que par ces résultats.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, FontId, Rect, RichText, Sense, Stroke, Ui, Vec2};
@@ -19,12 +20,13 @@ use protocol::events::CoverMotion;
 use protocol::home::{HomePlan, OpeningKind, Symbol};
 use protocol::wire::WireStatus;
 
+use super::commands::{self, MenuCommand, MenuContext, Subject};
 use super::plan::{self, opening};
 use super::theme::{self, Severity};
 use super::tile_icons::{self, IconKind};
 
 /// Le mot de l'état anormal d'un appareil, le même sur la liste, le plan et le détail.
-pub const UNREACHABLE: &str = "injoignable";
+pub const UNREACHABLE: &str = "ne répond plus";
 
 /// Un groupe de tuiles : un titre (la pièce) et ses appareils.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,12 +153,12 @@ pub fn clock(unix: f64) -> String {
 pub const NO_VALUE: &str = "—";
 
 /// « 19,8 °C ».
-fn one_decimal(celsius: f64) -> String {
+pub(super) fn one_decimal(celsius: f64) -> String {
     format!("{celsius:.1} °C").replace('.', ",")
 }
 
 /// « 86 W » (une décimale sous 10 W).
-fn watts(w: f64) -> String {
+pub(super) fn watts(w: f64) -> String {
     if w.abs() >= 1000.0 {
         format!("{:.2} kW", w / 1000.0).replace('.', ",")
     } else if w.abs() >= 10.0 {
@@ -168,7 +170,7 @@ fn watts(w: f64) -> String {
 
 /// Valeur d'un volet : son pourcentage (« 35 % »), « Ouvert » ou « Fermé », avec une flèche
 /// quand il bouge. Un volet sans retour de position (RTS) montre son dernier mouvement connu,
-/// ou « ▲ ▼ » (les deux commandes possibles) : jamais un « — » en grand.
+/// ou « Volet » (▲ ▼ au survol et au clic droit) : jamais un « — » en grand.
 fn cover_value(d: &Device, expected: Option<CoverMotion>) -> String {
     if is_assumed_cover(d) {
         // Le dernier ordre d'Ostal, pas un mouvement : ni flèche ni pourcentage.
@@ -190,7 +192,7 @@ fn cover_value(d: &Device, expected: Option<CoverMotion>) -> String {
         Some(p) if p.value >= 100.0 => "Ouvert".to_string(),
         Some(p) => format!("{:.0} %", p.value),
         None if d.info.caps.cover_position => NO_VALUE.to_string(),
-        None if arrow.is_empty() => "▲ ▼".to_string(),
+        None if arrow.is_empty() => "Volet".to_string(),
         None => String::new(),
     };
     format!("{base}{arrow}").trim().to_string()
@@ -261,7 +263,7 @@ impl Expect {
     }
 }
 
-/// Ce que fait le clic sur une tuile.
+/// Ce que fait le clic sur la rangée d'une tuile.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum TileAction {
     /// Allumer ou éteindre (lumière, prise).
@@ -282,7 +284,9 @@ pub struct Tile {
     pub value_warn: bool,
     /// Le petit texte : l'humidité, « Bouton », « injoignable », « pile faible ».
     pub small: Option<(Option<Severity>, String)>,
-    /// « depuis 18:02 » : depuis quand un appareil est injoignable (d'après `last_seen`).
+    /// Une prise : son interrupteur (allumée ou non), le seul moyen de la commander d'ici.
+    pub switch: Option<bool>,
+    /// « depuis 18:02 » : depuis quand un appareil ne répond plus (d'après `last_seen`).
     pub since: Option<String>,
     /// Vraiment injoignable (et pas seulement « connexion… ») : bordure orange, contraste plein.
     pub unreachable: bool,
@@ -352,6 +356,13 @@ fn cover_is_moving(d: &Device, expect: Option<&Expect>) -> bool {
             d.cover_motion,
             Some(CoverMotion::Opening | CoverMotion::Closing)
         )
+}
+
+impl Tile {
+    /// Le petit texte demande une action (pile faible).
+    fn small_is_warning(&self) -> bool {
+        self.small.as_ref().is_some_and(|(s, _)| s.is_some())
+    }
 }
 
 /// La tuile d'un appareil. `expect` : une commande qui vient de partir (retour immédiat).
@@ -427,7 +438,11 @@ pub fn tile_of(d: &Device, expect: Option<&Expect>) -> Tile {
         .last_seen
         .filter(|_| unreachable)
         .map(|t| format!("depuis {}", clock(t)));
+    // Tout ce qui a un marche/arrêt et que la rangée ne bascule pas a son interrupteur.
+    let switch = (caps.on_off && !stale && !caps.cover && action != TileAction::Toggle)
+        .then(|| on.unwrap_or(false));
     Tile {
+        switch,
         icon,
         value,
         value_warn,
@@ -441,103 +456,178 @@ pub fn tile_of(d: &Device, expect: Option<&Expect>) -> Tile {
     }
 }
 
-/// Une section de la fenêtre de détail est-elle à montrer ? Une courbe, seulement si l'appareil
-/// en a une : température, ouverture, consommation ou volet. Une lumière ou une télécommande n'a
-/// pas de section vide.
+/// La fiche a-t-elle une courbe (et donc des périodes) ? Température, puissance ou position d'un
+/// volet. Une porte montre ses derniers changements, un compteur seul sa valeur : pas de section
+/// vide.
 pub fn has_curve(d: &Device) -> bool {
     let c = d.info.caps;
-    c.temperature || c.contact || c.power || c.energy || c.cover
+    c.temperature || c.power || (c.cover && c.cover_position)
 }
 
-/// Écart entre deux tuiles.
-const GAP: f32 = 16.0;
-/// Colonnes de la grille sans la fiche : 6 tuiles de 192 px et 16 d'écart tiennent dans 1 232 px.
-pub const GRID_COLUMNS: usize = 6;
-/// Hauteur de l'en-tête d'une pièce (titre de 15 px, puis 8 px d'écart).
-const HEAD_H: f32 = 30.0;
-/// Écarts entre deux pièces qui se suivent, de gauche à droite puis à la ligne : ceux de la grille.
-const BLOCK_GAP_X: f32 = GAP;
-const BLOCK_GAP_Y: f32 = GAP;
-/// Hauteur d'une tuile de pont (plus basse).
-const BRIDGE_H: f32 = 56.0;
+/// Écart entre deux tuiles et entre deux colonnes.
+const GAP: f32 = 8.0;
+/// Hauteur de l'en-tête d'une pièce (20 px, puis 4 px d'écart).
+const HEAD_H: f32 = 24.0;
+/// Écart entre deux rangées de pièces.
+const ROOM_GAP: f32 = 10.0;
+/// Les boutons posés sur une tuile (« ⋯ », ▲, ▼).
+const KEY: Vec2 = Vec2::new(24.0, 28.0);
+const SWITCH: Vec2 = Vec2::new(32.0, 18.0);
+/// Début du texte d'une tuile, après l'icône.
+const TEXT_X: f32 = 44.0;
 
-/// Nombre de colonnes de tuiles qui tiennent dans `width` (au moins une) : 6 dans 1 232 px, 4
-/// quand la fiche de 360 px prend sa place.
+/// Nombre de colonnes d'au moins `tile.min_width` qui tiennent dans `width` (au moins une).
 pub fn columns_for(width: f32) -> usize {
-    let tile = theme::tokens().tile.desktop_width;
-    // Une demi-pixel de tolérance : la largeur d'egui est arrondie au pixel physique.
-    (((width + GAP + 0.5) / (tile + GAP)).floor() as usize).max(1)
+    let min = theme::tokens().tile.min_width;
+    // Un demi-pixel de tolérance : la largeur d'egui est arrondie au pixel physique.
+    (((width + GAP + 0.5) / (min + GAP)).floor() as usize).max(1)
 }
 
-/// Colonnes d'une pièce de `count` appareils : au plus celles de la grille, et ce qui tient.
-pub fn block_columns(count: usize, width: f32) -> usize {
-    count.clamp(1, GRID_COLUMNS).min(columns_for(width))
+/// Les tuiles se partagent la largeur.
+pub fn tile_width(width: f32, columns: usize) -> f32 {
+    let columns = columns.max(1) as f32;
+    ((width - (columns - 1.0) * GAP) / columns).floor()
 }
 
-/// Taille d'une pièce : son en-tête (absent pour les ponts, `head` vaut 0), puis ses tuiles sur
-/// `columns` colonnes.
-pub fn block_size(count: usize, columns: usize, head: f32, tile_h: f32) -> Vec2 {
-    let tile_w = theme::tokens().tile.desktop_width;
-    let rows = count.div_ceil(columns.max(1)).max(1);
-    Vec2::new(
-        columns as f32 * (tile_w + GAP) - GAP,
-        head + rows as f32 * (tile_h + GAP) - GAP,
-    )
-}
-
-/// Pose des pièces de gauche à droite, à la ligne quand la suivante ne tient plus, avec un
-/// espacement régulier. Rend la position de chacune et la hauteur totale.
-pub fn place_blocks(sizes: &[Vec2], width: f32) -> (Vec<egui::Pos2>, f32) {
-    let (mut x, mut y, mut line_h) = (0.0_f32, 0.0_f32, 0.0_f32);
-    let mut positions = Vec::with_capacity(sizes.len());
-    for size in sizes {
-        if x > 0.0 && x + size.x > width + 0.5 {
-            y += line_h + BLOCK_GAP_Y;
-            x = 0.0;
+/// Pose les pièces de `counts` appareils dans une grille de `columns` colonnes : la suivante se
+/// met à côté si elle tient, sinon à la ligne. Rend pour chacune (colonne, haut), puis la
+/// hauteur totale.
+pub fn place_rooms(counts: &[usize], columns: usize, tile_h: f32) -> (Vec<(usize, f32)>, f32) {
+    let columns = columns.max(1);
+    let (mut col, mut y, mut line_h) = (0usize, 0.0_f32, 0.0_f32);
+    let mut positions = Vec::with_capacity(counts.len());
+    for &count in counts {
+        let span = count.clamp(1, columns);
+        if col > 0 && col + span > columns {
+            y += line_h + ROOM_GAP;
+            col = 0;
             line_h = 0.0;
         }
-        positions.push(egui::pos2(x, y));
-        x += size.x + BLOCK_GAP_X;
-        line_h = line_h.max(size.y);
+        positions.push((col, y));
+        col += span;
+        let rows = count.max(1).div_ceil(columns) as f32;
+        line_h = line_h.max(HEAD_H + rows * (tile_h + GAP) - GAP);
     }
     (positions, y + line_h)
 }
 
-/// Ce que le clic sur une tuile demande à l'application.
+/// Sens d'une flèche du clavier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+/// La tuile voisine de `current` dans `direction`, d'après leurs places à l'écran. Gauche et
+/// droite suivent l'ordre de lecture au bout d'une ligne ; `None` : on reste.
+pub fn neighbor(tiles: &[(u64, Rect)], current: u64, direction: Direction) -> Option<u64> {
+    let index = tiles.iter().position(|(id, _)| *id == current)?;
+    let from = tiles[index].1.center();
+    let same_line = |r: &Rect| (r.center().y - from.y).abs() < 1.0;
+    let nearest = |keep: &dyn Fn(&Rect) -> bool| {
+        tiles
+            .iter()
+            .filter(|(_, r)| keep(r))
+            .min_by(|(_, a), (_, b)| {
+                let key = |r: &Rect| ((r.center().y - from.y).abs(), (r.center().x - from.x).abs());
+                let (a, b) = (key(a), key(b));
+                a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1))
+            })
+            .map(|(id, _)| *id)
+    };
+    match direction {
+        Direction::Left => nearest(&|r| same_line(r) && r.center().x < from.x - 1.0)
+            .or_else(|| index.checked_sub(1).map(|i| tiles[i].0)),
+        Direction::Right => nearest(&|r| same_line(r) && r.center().x > from.x + 1.0)
+            .or_else(|| tiles.get(index + 1).map(|(id, _)| *id)),
+        Direction::Up => nearest(&|r| r.center().y < from.y - 1.0),
+        Direction::Down => nearest(&|r| r.center().y > from.y + 1.0),
+    }
+}
+
+/// L'appareil `id` tel que les menus le voient (barre de menus, clic droit, « ⋯ »).
+pub(super) fn subject_of(
+    devices: &BTreeMap<u64, Device>,
+    id: u64,
+    expect: &HashMap<u64, Expect>,
+    sheet_open: bool,
+) -> Option<Subject> {
+    let d = devices.get(&id)?;
+    let pending = expect.get(&id).filter(|e| e.pending(d, Instant::now()));
+    let on = pending.and_then(|e| e.on).or_else(|| d.on_off());
+    Some(Subject {
+        on: (d.info.caps.on_off && !is_stale(d)).then(|| on.unwrap_or(false)),
+        cover: d.info.caps.cover,
+        can_stop: !is_assumed_cover(d),
+        temperature: d.info.caps.temperature,
+        bridged: d.info.bridge.is_some(),
+        bridge: bridge_ids(devices).contains(&id),
+        extension: protocol::events::is_extension_id(id),
+        unreachable: matches!(d.status, WireStatus::Unreachable { .. }),
+        sheet_open,
+    })
+}
+
+/// Dessine les éléments d'un menu d'appareil ; rend la commande choisie.
+pub(super) fn menu_ui(
+    ui: &mut Ui,
+    items: &[Option<(MenuCommand, &'static str)>],
+) -> Option<MenuCommand> {
+    let mut chosen = None;
+    ui.set_min_width(190.0);
+    for item in items {
+        match item {
+            Some((command, title)) => {
+                if ui.button(*title).clicked() {
+                    chosen = Some(*command);
+                    ui.close();
+                }
+            }
+            None => {
+                ui.separator();
+            }
+        }
+    }
+    chosen
+}
+
+/// Le menu d'un appareil, tel qu'au clic droit.
+pub(super) fn context_items(subject: Subject) -> Vec<Option<(MenuCommand, &'static str)>> {
+    commands::context_menu(&MenuContext {
+        session_open: true,
+        connected: true,
+        subject: Some(subject),
+        ..Default::default()
+    })
+}
+
+/// Ce que le clic sur la page demande à l'application.
 #[derive(Debug, Default, PartialEq)]
 pub struct Outcome {
     /// Allumer ou éteindre cet appareil.
     pub toggle: Option<u64>,
     pub cover: Option<(u64, CoverCommand)>,
-    /// Ouvrir le détail.
+    /// Ouvrir la fiche.
     pub detail: Option<u64>,
+    /// Une commande choisie au clic droit ou par « ⋯ ».
+    pub command: Option<(MenuCommand, u64)>,
     /// « Ajouter un appareil… » (état vide).
     pub add: bool,
-    /// Une température de pièce a été cliquée.
+    /// Voir les températures (pastille ou menu d'une pièce).
     pub temperatures: bool,
+    /// « Voir sur le plan » : l'étage à montrer.
+    pub plan_floor: Option<u64>,
     /// La tuile qui a le focus du clavier.
     pub focused: Option<u64>,
 }
 
-/// Texte de la valeur d'un pont : combien d'appareils il expose.
-fn bridge_note(devices: &BTreeMap<u64, Device>, id: u64) -> String {
-    let n = devices
-        .values()
-        .filter(|d| d.info.bridge.is_some_and(|b| b.node_id == id))
-        .count();
-    format!("{n} appareil{}", if n > 1 { "s" } else { "" })
+pub(super) fn tile_id(id: u64) -> egui::Id {
+    egui::Id::unique(("tile", id))
 }
 
-/// Une pièce à dessiner : son en-tête et ses tuiles.
-struct Block<'a> {
-    title: &'a str,
-    floor: Option<&'a str>,
-    average: Option<f64>,
-    ids: &'a [u64],
-    bridges: bool,
-}
-
-/// Dessine les pièces côte à côte, puis les ponts. Rend ce que le clic demande.
+/// Dessine les pièces. Rend ce que les clics demandent.
 pub fn show(
     ui: &mut Ui,
     devices: &BTreeMap<u64, Device>,
@@ -546,7 +636,7 @@ pub fn show(
     selected: Option<u64>,
 ) -> Outcome {
     let mut out = Outcome::default();
-    if devices.is_empty() {
+    if layout.groups.is_empty() {
         ui.add_space(theme::tokens().space.xl);
         ui.vertical_centered(|ui| {
             let secondary = theme::palette(ui).text_secondary;
@@ -557,254 +647,317 @@ pub fn show(
         return out;
     }
     let now = Instant::now();
-    let tokens = theme::tokens().tile;
-    let mut blocks: Vec<Block<'_>> = layout
-        .groups
-        .iter()
-        .map(|g| Block {
-            title: &g.title,
-            floor: g.note.as_deref(),
-            average: g.key.and_then(|k| layout.averages.get(&k)).copied(),
-            ids: &g.ids,
-            bridges: false,
-        })
-        .collect();
-    // Les ponts n'ont pas de titre : leurs tuiles discrètes se rangent à la suite des pièces.
-    if !layout.bridges.is_empty() {
-        blocks.push(Block {
-            title: "",
-            floor: None,
-            average: None,
-            ids: &layout.bridges,
-            bridges: true,
-        });
-    }
+    let tile_h = theme::tokens().tile.height;
+    let mut drawn: Vec<(u64, Rect)> = Vec::new();
     egui::ScrollArea::vertical()
         .auto_shrink(false)
         .show(ui, |ui| {
             let width = ui.available_width();
-            let sizes: Vec<(usize, Vec2)> = blocks
-                .iter()
-                .map(|b| {
-                    let columns = block_columns(b.ids.len(), width);
-                    let (head, h) = if b.bridges {
-                        (0.0, BRIDGE_H)
-                    } else {
-                        (HEAD_H, tokens.height)
-                    };
-                    (columns, block_size(b.ids.len(), columns, head, h))
-                })
-                .collect();
-            let sizes_only: Vec<Vec2> = sizes.iter().map(|s| s.1).collect();
-            let (positions, total) = place_blocks(&sizes_only, width);
-            // De la marge en bas : la dernière pièce n'est pas collée au journal.
-            let (area, _) = ui.allocate_exact_size(
-                Vec2::new(width, total + theme::tokens().space.lg),
-                Sense::hover(),
-            );
-            for ((block, (columns, size)), pos) in blocks.iter().zip(&sizes).zip(positions) {
-                let rect = Rect::from_min_size(area.min + pos.to_vec2(), *size);
-                if !ui.is_rect_visible(rect) {
-                    continue;
-                }
-                let (head, tile_h) = if block.bridges {
-                    (0.0, BRIDGE_H)
-                } else {
-                    (HEAD_H, tokens.height)
-                };
-                if !block.bridges {
-                    ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-                        let pill = theme::room_heading(ui, block.title, block.floor, block.average);
-                        if let Some(pill) = pill {
-                            out.temperatures |= pill
-                                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                .on_hover_text("Voir les températures")
-                                .clicked();
-                        }
-                    });
-                }
-                for (i, id) in block.ids.iter().enumerate() {
-                    let (col, row) = (i % columns, i / columns);
-                    let tile_rect = Rect::from_min_size(
-                        rect.min
+            let columns = columns_for(width);
+            let tile_w = tile_width(width, columns);
+            let counts: Vec<usize> = layout.groups.iter().map(|g| g.ids.len()).collect();
+            let (positions, total) = place_rooms(&counts, columns, tile_h);
+            let (area, _) = ui.allocate_exact_size(Vec2::new(width, total + 4.0), Sense::hover());
+            for (group, (col, y)) in layout.groups.iter().zip(positions) {
+                let span = group.ids.len().clamp(1, columns);
+                let origin = area.min + Vec2::new(col as f32 * (tile_w + GAP), y);
+                let head = Rect::from_min_size(
+                    origin,
+                    Vec2::new(span as f32 * (tile_w + GAP) - GAP, 20.0),
+                );
+                room_head(ui, devices, layout, group, head, &mut out);
+                for (i, id) in group.ids.iter().enumerate() {
+                    let rect = Rect::from_min_size(
+                        origin
                             + Vec2::new(
-                                col as f32 * (tokens.desktop_width + GAP),
-                                head + row as f32 * (tile_h + GAP),
+                                (i % columns) as f32 * (tile_w + GAP),
+                                HEAD_H + (i / columns) as f32 * (tile_h + GAP),
                             ),
-                        Vec2::new(tokens.desktop_width, tile_h),
+                        Vec2::new(tile_w, tile_h),
                     );
-                    if !ui.is_rect_visible(tile_rect) {
-                        continue;
-                    }
+                    drawn.push((*id, rect));
                     let d = &devices[id];
-                    if block.bridges {
-                        bridge_card(
-                            ui,
-                            *id,
-                            &d.info.name,
-                            &bridge_note(devices, *id),
-                            tile_rect,
-                            selected == Some(*id),
-                            &mut out,
-                        );
-                        continue;
-                    }
                     let pending = expect.get(id).filter(|e| e.pending(d, now));
                     let busy = pending.is_some_and(|e| e.blocks_click(now));
                     let tile = tile_of(d, pending);
-                    card(
-                        ui,
-                        *id,
-                        &d.info.name,
-                        &bridge_via(devices, d),
-                        &tile,
-                        tile_rect,
-                        pending.is_some(),
+                    let subject = subject_of(devices, *id, expect, selected == Some(*id));
+                    let look = Look {
+                        expecting: pending.is_some(),
                         busy,
-                        selected == Some(*id),
-                        &mut out,
-                    );
+                        selected: selected == Some(*id),
+                    };
+                    card(ui, *id, d, &tile, subject, rect, look, &mut out);
                 }
             }
+            keyboard(ui, &drawn);
         });
     out
 }
 
-/// « via Passerelle TaHoma » : la troisième ligne d'un appareil exposé par un pont.
-fn bridge_via(devices: &BTreeMap<u64, Device>, d: &Device) -> String {
-    d.info
-        .bridge
-        .and_then(|link| devices.get(&link.node_id))
-        .filter(|_| d.info.caps.cover)
-        .map(|b| format!("via {}", b.info.name))
-        .unwrap_or_default()
+/// Les flèches passent d'une tuile à l'autre (et entrent dans la grille quand rien n'a le
+/// focus) ; une feuille ou un menu ouvert les garde.
+fn keyboard(ui: &mut Ui, drawn: &[(u64, Rect)]) {
+    let ctx = ui.ctx().clone();
+    if egui::Popup::is_any_open(&ctx) || ctx.memory(|m| m.top_modal_layer().is_some()) {
+        return;
+    }
+    let focused = ctx.memory(|m| m.focused());
+    let current = drawn
+        .iter()
+        .find(|(id, _)| focused == Some(tile_id(*id)))
+        .map(|(id, _)| *id);
+    if focused.is_some() && current.is_none() {
+        return;
+    }
+    let direction = ctx.input(|i| {
+        if i.modifiers.any() {
+            return None;
+        }
+        [
+            (egui::Key::ArrowLeft, Direction::Left),
+            (egui::Key::ArrowRight, Direction::Right),
+            (egui::Key::ArrowUp, Direction::Up),
+            (egui::Key::ArrowDown, Direction::Down),
+        ]
+        .into_iter()
+        .find(|(key, _)| i.key_pressed(*key))
+        .map(|(_, direction)| direction)
+    });
+    let Some(direction) = direction else {
+        return;
+    };
+    let next = match current {
+        Some(id) => neighbor(drawn, id, direction),
+        None => drawn.first().map(|(id, _)| *id),
+    };
+    if let Some(next) = next {
+        ctx.memory_mut(|m| {
+            m.request_focus(tile_id(next));
+            // Le déplacement est fait : egui ne doit pas en ajouter un depuis la tuile choisie.
+            m.move_focus(egui::FocusDirection::None);
+        });
+        if let Some((_, rect)) = drawn.iter().find(|(id, _)| *id == next) {
+            ui.scroll_to_rect(*rect, None);
+        }
+        ctx.request_repaint();
+    }
 }
 
-/// Pont : une tuile discrète de 192 × 56, sans bordure, qui ouvre sa fiche.
-fn bridge_card(
+/// En-tête d'une pièce : son nom (clic droit) et sa température, cliquable. L'étage, quand il y en
+/// a plusieurs, est au survol.
+fn room_head(
     ui: &mut Ui,
-    id: u64,
-    name: &str,
-    note: &str,
+    devices: &BTreeMap<u64, Device>,
+    layout: &Layout,
+    group: &Group,
     rect: Rect,
-    selected: bool,
     out: &mut Outcome,
 ) {
+    let p = theme::palette(ui);
+    let average = group.key.and_then(|k| layout.averages.get(&k)).copied();
+    let thermometers = group.ids.iter().any(|id| devices[id].info.caps.temperature);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+        ui.set_clip_rect(ui.clip_rect().intersect(rect.expand(2.0)));
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            let name = egui::Label::new(
+                RichText::new(&group.title)
+                    .size(theme::tokens().font.size.body)
+                    .strong()
+                    .color(p.text),
+            )
+            .sense(Sense::CLICK);
+            let mut name = ui.add(name);
+            if let Some(floor) = &group.note {
+                name = name.on_hover_text(floor);
+            }
+            if let Some((floor, _)) = group.key {
+                egui::Popup::context_menu(&name).show(|ui| {
+                    if thermometers && ui.button("Voir les températures").clicked() {
+                        out.temperatures = true;
+                        ui.close();
+                    }
+                    if ui.button("Voir sur le plan").clicked() {
+                        out.plan_floor = Some(floor);
+                        ui.close();
+                    }
+                });
+            }
+            if let Some(celsius) = average {
+                let pill = theme::temperature_pill(ui, celsius).interact(Sense::click());
+                out.temperatures |= pill
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text("Voir les températures")
+                    .clicked();
+            }
+        });
+    });
+}
+
+/// Comment une tuile se montre en ce moment.
+#[derive(Debug, Clone, Copy)]
+struct Look {
+    /// Une commande attend son effet.
+    expecting: bool,
+    /// Elle vient de partir : un clic de plus est ignoré.
+    busy: bool,
+    selected: bool,
+}
+
+/// La seconde ligne d'une tuile.
+pub fn tile_line(tile: &Tile) -> String {
+    if tile.unreachable {
+        return "Ne répond plus".into();
+    }
+    let mut parts: Vec<String> = Vec::new();
+    parts.extend(tile.value.clone());
+    // La note d'un volet Somfy ne tient pas dans la tuile : elle est au survol et sur la fiche.
+    if let Some((_, text)) = tile.small.as_ref().filter(|(_, t)| t != ASSUMED_NOTE) {
+        let mut text = text.clone();
+        if parts.is_empty() && text == "connexion…" {
+            text = "Connexion…".into();
+        }
+        parts.push(text);
+    }
+    parts.join(" · ")
+}
+
+/// Une ligne de texte coupée par « … » dans `width`.
+fn clipped(ui: &Ui, text: String, size: f32, color: Color32, width: f32) -> Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::single_section(
+        text,
+        egui::TextFormat::simple(FontId::proportional(size), color),
+    );
+    job.wrap.max_width = width.max(12.0);
+    job.wrap.max_rows = 1;
+    job.wrap.break_anywhere = true;
+    job.wrap.overflow_character = Some('…');
+    ui.painter().layout_job(job)
+}
+
+/// Ce que montre un petit bouton posé sur une tuile.
+#[derive(Debug, Clone, Copy)]
+enum Glyph {
+    Up,
+    Down,
+    More,
+}
+
+/// Un bouton de 24 × 28 sur la tuile. Il n'est pas dans la chaîne du clavier (Tab passe d'une
+/// tuile à l'autre) : la barre de menus a les mêmes commandes.
+fn key_button(
+    ui: &mut Ui,
+    id: egui::Id,
+    rect: Rect,
+    glyph: Glyph,
+    label: String,
+) -> egui::Response {
     let t = theme::tokens();
     let p = theme::palette(ui);
-    let response = ui
-        .interact(rect, ui.make_persistent_id(("tile", id)), Sense::click())
-        .on_hover_cursor(egui::CursorIcon::PointingHand);
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{name}, pont, {note}"))
-    });
+    let response = ui.interact(rect, id, Sense::CLICK);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
     let painter = ui.painter();
-    let fill = if selected {
-        p.accent_soft
-    } else if response.hovered() {
+    let fill = if response.hovered() {
         t.hover(p)
     } else {
         p.surface_alt
     };
-    painter.rect_filled(rect, t.tile.radius, fill);
-    if selected {
-        painter.rect_stroke(
-            rect,
-            t.tile.radius,
-            Stroke::new(2.0, p.accent),
-            egui::StrokeKind::Inside,
-        );
-    }
-    if response.has_focus() {
-        out.focused = Some(id);
-        painter.rect_stroke(
-            rect.expand(1.0),
-            t.tile.radius,
-            Stroke::new(2.0, p.accent_text),
-            egui::StrokeKind::Outside,
-        );
-    }
-    let icon_center = rect.left_center() + Vec2::new(14.0 + 10.0, 0.0);
-    tile_icons::paint(painter, icon_center, 20.0, IconKind::Generic, p, 1.0);
-    let x = rect.left() + 14.0 + 20.0 + 10.0;
-    let name_galley = painter.layout_no_wrap(
-        name.to_owned(),
-        FontId::proportional(t.font.size.body),
-        p.text,
+    painter.rect_filled(rect, 6.0, fill);
+    painter.rect_stroke(
+        rect,
+        6.0,
+        Stroke::new(1.0, p.line),
+        egui::StrokeKind::Inside,
     );
-    let note_galley = painter.layout_no_wrap(
-        note.to_owned(),
-        FontId::proportional(t.font.size.caption + 1.0),
-        p.text_secondary,
-    );
-    let total = name_galley.size().y + note_galley.size().y;
-    let top = rect.center().y - total / 2.0;
-    let note_y = top + name_galley.size().y;
-    painter.galley(egui::pos2(x, top), name_galley, p.text);
-    painter.galley(egui::pos2(x, note_y), note_galley, p.text_secondary);
-    if response.clicked() || response.secondary_clicked() {
-        out.detail = Some(id);
+    let c = rect.center();
+    let stroke = Stroke::new(1.5, p.text);
+    match glyph {
+        Glyph::More => tile_icons::paint_more(painter, rect, p.text),
+        Glyph::Up | Glyph::Down => {
+            let d = if matches!(glyph, Glyph::Up) {
+                -1.0
+            } else {
+                1.0
+            };
+            let tip = c + Vec2::new(0.0, 2.5 * d);
+            painter.line_segment([c + Vec2::new(-4.5, -2.0 * d), tip], stroke);
+            painter.line_segment([tip, c + Vec2::new(4.5, -2.0 * d)], stroke);
+        }
     }
+    response
 }
 
-/// Pose une ligne de texte dont le bas est à `y`, puis remonte `y` de sa hauteur.
-fn put_line(painter: &egui::Painter, x: f32, y: &mut f32, text: &str, size: f32, color: Color32) {
-    let galley = painter.layout_no_wrap(text.to_owned(), FontId::proportional(size), color);
-    *y -= galley.size().y;
-    painter.galley(egui::pos2(x, *y), galley, color);
+/// L'interrupteur d'une prise, sur la tuile.
+fn tile_switch(ui: &mut Ui, id: egui::Id, rect: Rect, on: bool, name: &str) -> egui::Response {
+    let p = theme::palette(ui);
+    let response = ui
+        .interact(rect, id, Sense::CLICK)
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, format!("{name}, allumée"))
+    });
+    let painter = ui.painter();
+    let h = rect.height();
+    painter.rect_filled(rect, h / 2.0, if on { p.ok } else { p.text_secondary });
+    let x = if on {
+        rect.right() - h / 2.0
+    } else {
+        rect.left() + h / 2.0
+    };
+    painter.circle_filled(egui::pos2(x, rect.center().y), h / 2.0 - 2.0, p.surface);
+    response
 }
 
-/// Une carte de 192 × 112. `via` : la troisième ligne d'un volet exposé par un pont (vide sinon).
-/// `busy` : une commande vient de partir, un clic de plus est ignoré.
+/// Une rangée-tuile.
 #[allow(clippy::too_many_arguments)]
 fn card(
     ui: &mut Ui,
     id: u64,
-    name: &str,
-    via: &str,
+    d: &Device,
     tile: &Tile,
+    subject: Option<Subject>,
     rect: Rect,
-    expecting: bool,
-    busy: bool,
-    selected: bool,
+    look: Look,
     out: &mut Outcome,
 ) {
     let t = theme::tokens();
     let p = theme::palette(ui);
-    let base = ui.make_persistent_id(("tile", id));
+    let name = d.info.name.as_str();
+    let base = tile_id(id);
     let response = ui
         .interact(rect, base, Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let line = tile_line(tile);
     // Annoncée comme un bouton : le nom et la valeur.
     response.widget_info(|| {
-        let value = tile.value.as_deref().unwrap_or("");
-        egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{name}, {value}"))
+        egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{name}, {line}"))
     });
-    // Le « ⋯ » : 28 × 28, dans le coin haut droit de la marge, toujours visible.
-    let more_rect = Rect::from_min_size(
-        rect.right_top() + Vec2::new(-14.0 - 28.0, 12.0),
-        Vec2::splat(28.0),
-    );
-    let more = ui.interact(more_rect, base.with("more"), Sense::click());
-    more.widget_info(|| {
-        egui::WidgetInfo::labeled(
-            egui::Role::Button,
-            true,
-            format!("Plus d'options pour {name}"),
-        )
-    });
-    let radius = t.tile.radius;
-
-    let painter = ui.painter();
-    let hovered = response.hovered() || more.hovered();
-    let focused = response.has_focus() || more.has_focus();
+    let focused = response.has_focus();
     if focused {
         out.focused = Some(id);
+        // Les flèches restent à la grille (voir `keyboard`).
+        ui.memory_mut(|m| {
+            m.set_focus_lock_filter(
+                base,
+                egui::EventFilter {
+                    horizontal_arrows: true,
+                    vertical_arrows: true,
+                    ..Default::default()
+                },
+            )
+        });
     }
+    let more_id = base.with("more");
+    let menu_open = egui::Popup::is_id_open(ui.ctx(), more_id.with("popup"));
+    let hovered = ui.rect_contains_pointer(rect);
+    let tools = hovered || focused || menu_open;
+
+    let painter = ui.painter();
+    let radius = t.tile.radius;
     painter.rect_filled(
         rect,
         radius,
-        if selected && !tile.lit {
+        if look.selected && !tile.lit {
             p.accent_soft
         } else if hovered && !tile.lit {
             t.hover(p)
@@ -815,9 +968,9 @@ fn card(
     if tile.lit {
         painter.rect_filled(rect, radius, p.lueur.gamma_multiply(t.tile.on_tint_alpha));
     }
-    let border = if selected {
+    let border = if look.selected {
         Stroke::new(2.0, p.accent)
-    } else if expecting {
+    } else if look.expecting {
         Stroke::new(1.5, p.accent_text)
     } else if tile.unreachable {
         Stroke::new(1.5, p.warn)
@@ -835,125 +988,114 @@ fn card(
             egui::StrokeKind::Outside,
         );
     }
-
-    let (pad_x, pad_y) = (14.0, 12.0);
-    let icon_size = t.tile.icon;
-    let icon_center = rect.left_top() + Vec2::new(pad_x + icon_size / 2.0, pad_y + icon_size / 2.0);
-    tile_icons::paint(painter, icon_center, icon_size, tile.icon, p, 1.0);
-    if tile.low_battery {
-        painter.circle_filled(
-            icon_center + Vec2::new(icon_size * 0.5, -icon_size * 0.5),
-            4.0,
-            p.warn,
-        );
-    }
-    if more.hovered() {
-        painter.rect_filled(more_rect, 6.0, t.hover(p));
-    }
-    tile_icons::paint_more(
+    tile_icons::paint(
         painter,
-        more_rect,
-        if more.hovered() { p.text } else { p.text_faint },
+        rect.left_center() + Vec2::new(12.0 + t.tile.icon / 2.0, 0.0),
+        t.tile.icon,
+        tile.icon,
+        p,
+        if tile.dim { 0.6 } else { 1.0 },
     );
 
-    // Du bas vers le haut : la troisième ligne éventuelle, la valeur, puis le nom au-dessus.
-    let width = rect.width() - 2.0 * pad_x;
-    let mut y = rect.bottom() - pad_y;
-    let left = rect.left() + pad_x;
-    if let Some(since) = tile.since.as_deref().filter(|_| tile.unreachable) {
-        put_line(
-            painter,
-            left,
-            &mut y,
-            since,
-            t.font.size.body,
-            p.text_secondary,
+    // Les boutons, de droite à gauche : posés après la rangée, ils prennent leur clic.
+    let mut right = rect.right() - 8.0;
+    let place = |right: &mut f32, size: Vec2| {
+        let r = Rect::from_min_size(
+            egui::pos2(*right - size.x, rect.center().y - size.y / 2.0),
+            size,
         );
-    } else if !via.is_empty() {
-        put_line(
-            painter,
-            left,
-            &mut y,
-            via,
-            t.font.size.caption + 1.0,
-            p.text_secondary,
-        );
-    }
-    // La valeur : en Lueur pour « Allumée », en orange pour une porte ouverte, sinon secondaire ;
-    // l'humidité suit la température (« 20,1 °C · 48 % »).
-    let mut value_x = 0.0;
-    if tile.unreachable {
-        // Cercle barré et le mot : la couleur ne porte jamais seule l'information.
-        let height = t.font.size.body + 2.0;
-        let c = egui::pos2(rect.left() + pad_x + 7.0, y - height / 2.0 + 1.0);
-        painter.circle_stroke(c, 5.2, Stroke::new(1.5, p.warn));
-        painter.line_segment(
-            [c + Vec2::new(-3.7, 3.7), c + Vec2::new(3.7, -3.7)],
-            Stroke::new(1.5, p.warn),
-        );
-        value_x = 19.0;
-        put_line(
-            painter,
-            left + value_x,
-            &mut y,
-            UNREACHABLE,
-            t.font.size.body,
-            p.warn,
-        );
-    } else {
-        let mut parts: Vec<String> = Vec::new();
-        parts.extend(tile.value.clone());
-        if let Some((severity, text)) = &tile.small {
-            let _ = severity;
-            parts.push(text.clone());
+        *right -= size.x + 4.0;
+        r
+    };
+    let mut switched = false;
+    if let Some(on) = tile.switch {
+        let r = place(&mut right, SWITCH);
+        let switch = tile_switch(ui, base.with("switch"), r, on, name);
+        if switch.clicked() && !look.busy {
+            out.toggle = Some(id);
         }
-        let text = parts.join(" · ");
-        if !text.is_empty() {
-            let color = if tile.value_warn {
-                p.warn
-            } else if tile.lit {
-                p.lueur_text
-            } else if tile.small.as_ref().is_some_and(|(s, _)| s.is_some()) {
-                p.warn
-            } else {
-                p.text_secondary
-            };
-            if tile.lit {
-                painter.circle_filled(
-                    egui::pos2(rect.left() + pad_x + 3.5, y - 8.0),
-                    t.size.dot / 2.0,
-                    p.lueur,
-                );
-                value_x = 12.0;
+        switched = switch.clicked();
+    }
+    let mut chosen = None;
+    if tools {
+        let r = place(&mut right, KEY);
+        let more = key_button(
+            ui,
+            more_id,
+            r,
+            Glyph::More,
+            format!("Plus d'options pour {name}"),
+        );
+        if let Some(subject) = subject {
+            egui::Popup::menu(&more).show(|ui| chosen = menu_ui(ui, &context_items(subject)));
+        }
+        if d.info.caps.cover && !is_stale(d) {
+            let r = place(&mut right, KEY);
+            if key_button(
+                ui,
+                base.with("down"),
+                r,
+                Glyph::Down,
+                format!("Fermer {name}"),
+            )
+            .clicked()
+            {
+                out.cover = Some((id, CoverCommand::Close));
             }
-            let mut job = egui::text::LayoutJob::single_section(
-                text,
-                egui::TextFormat::simple(FontId::proportional(t.font.size.body), color),
-            );
-            job.wrap.max_width = (width - value_x).max(20.0);
-            job.wrap.max_rows = 1;
-            job.wrap.break_anywhere = true;
-            let galley = painter.layout_job(job);
-            y -= galley.size().y;
-            painter.galley(egui::pos2(rect.left() + pad_x + value_x, y), galley, color);
+            let r = place(&mut right, KEY);
+            if key_button(ui, base.with("up"), r, Glyph::Up, format!("Ouvrir {name}")).clicked() {
+                out.cover = Some((id, CoverCommand::Open));
+            }
         }
     }
-    // Le nom : une ligne, « … » s'il est trop long.
-    let mut job = egui::text::LayoutJob::single_section(
-        name.to_owned(),
-        egui::TextFormat::simple(FontId::proportional(t.font.size.title), p.text),
-    );
-    job.wrap.max_width = width;
-    job.wrap.max_rows = 1;
-    job.wrap.break_anywhere = false;
-    job.wrap.overflow_character = Some('…');
-    let galley = painter.layout_job(job);
-    y -= galley.size().y + 1.0;
-    painter.galley(egui::pos2(rect.left() + pad_x, y), galley, p.text);
+    if let Some(subject) = subject {
+        egui::Popup::context_menu(&response)
+            .show(|ui| chosen = menu_ui(ui, &context_items(subject)));
+    }
+    if let Some(command) = chosen {
+        out.command = Some((command, id));
+    }
 
-    if more.clicked() || more.secondary_clicked() || response.secondary_clicked() {
-        out.detail = Some(id);
-    } else if response.clicked() && !response.double_clicked() && !busy {
+    // Le nom et, dessous, une valeur : une ligne chacun, « … » au-delà.
+    let width = right - (rect.left() + TEXT_X) - 2.0;
+    let color = if tile.unreachable || tile.value_warn || tile.small_is_warning() {
+        p.warn
+    } else if tile.lit {
+        p.lueur_text
+    } else {
+        p.text_secondary
+    };
+    let title = clipped(ui, name.to_owned(), t.font.size.body, p.text, width);
+    let value = clipped(ui, line.clone(), t.font.size.caption + 1.0, color, width);
+    let cut = title.elided || value.elided;
+    let x = rect.left() + TEXT_X;
+    if line.is_empty() {
+        let y = rect.center().y - title.size().y / 2.0;
+        ui.painter().galley(egui::pos2(x, y), title, p.text);
+    } else {
+        let top = rect.center().y - (title.size().y + value.size().y + 2.0) / 2.0;
+        let second = top + title.size().y + 2.0;
+        ui.painter().galley(egui::pos2(x, top), title, p.text);
+        ui.painter().galley(egui::pos2(x, second), value, color);
+    }
+
+    // Au survol, ce que la tuile ne dit pas en entier.
+    let mut more_text: Vec<String> = Vec::new();
+    if cut {
+        more_text.push(name.to_owned());
+        more_text.push(line);
+    }
+    more_text.extend(tile.since.clone().map(|s| format!("Ne répond plus {s}")));
+    if tile.small.as_ref().is_some_and(|(_, t)| t == ASSUMED_NOTE) {
+        more_text.push("État d'après le dernier ordre d'Ostal.".into());
+    }
+    let response = if more_text.is_empty() {
+        response
+    } else {
+        response.on_hover_text(more_text.join("\n"))
+    };
+
+    if response.clicked() && !switched && !response.double_clicked() && !look.busy {
         match tile.action {
             TileAction::Toggle => out.toggle = Some(id),
             TileAction::Cover(command) => out.cover = Some((id, command)),
@@ -1204,11 +1346,15 @@ mod tests {
         let tile = tile_of(&plug, None);
         assert_eq!(tile.icon, IconKind::Plug { on: true });
         assert_eq!(tile.value.as_deref(), Some("86 W"));
-        // Une prise peut alimenter un frigo : son clic ouvre le détail, il ne la bascule pas.
+        // Une prise peut alimenter un frigo : la rangée ouvre la fiche, seul l'interrupteur la
+        // commande.
         assert_eq!(tile.action, TileAction::Detail);
+        assert_eq!(tile.switch, Some(true));
+        assert_eq!(tile_of(&lamp(true), None).switch, None, "la rangée bascule");
         plug.apply_reading(Metric::OnOff, 0.0, 2.0);
         let off = tile_of(&plug, None);
         assert_eq!(off.icon, IconKind::Plug { on: false });
+        assert_eq!(off.switch, Some(false));
         assert_eq!(off.value.as_deref(), Some("Éteinte"));
     }
 
@@ -1283,14 +1429,14 @@ mod tests {
             tile_of(&s, Some(&Expect::motion(CoverMotion::Closing))).action,
             TileAction::Cover(CoverCommand::Stop)
         );
-        // Volet RTS : le dernier mouvement décide, et « ▲ ▼ » quand on ne sait rien (jamais
+        // Volet RTS : le dernier mouvement décide, et « Volet » quand on ne sait rien (jamais
         // un tiret en grand).
         let rts = Capabilities {
             cover: true,
             ..Default::default()
         };
         let mut r = online(device(5, "Volet RTS", rts));
-        assert_eq!(tile_of(&r, None).value.as_deref(), Some("▲ ▼"));
+        assert_eq!(tile_of(&r, None).value.as_deref(), Some("Volet"));
         assert_eq!(
             tile_of(&r, None).action,
             TileAction::Cover(CoverCommand::Open)
@@ -1422,7 +1568,7 @@ mod tests {
         assert!(tile.dim);
         assert_eq!(
             tile.small,
-            Some((Some(Severity::Warn), "injoignable".to_string()))
+            Some((Some(Severity::Warn), "ne répond plus".to_string()))
         );
         // Contraste plein, bordure orange, et depuis quand (d'après `last_seen`).
         assert!(tile.unreachable);
@@ -1449,11 +1595,21 @@ mod tests {
         for caps in [
             temp_caps(),
             Capabilities {
-                contact: true,
+                power: true,
                 ..Default::default()
             },
             Capabilities {
-                power: true,
+                cover: true,
+                cover_position: true,
+                ..Default::default()
+            },
+        ] {
+            assert!(has_curve(&device(1, "x", caps)));
+        }
+        // Une porte (ses derniers changements) ou un volet sans position n'en a pas.
+        for caps in [
+            Capabilities {
+                contact: true,
                 ..Default::default()
             },
             Capabilities {
@@ -1461,7 +1617,7 @@ mod tests {
                 ..Default::default()
             },
         ] {
-            assert!(has_curve(&device(1, "x", caps)));
+            assert!(!has_curve(&device(1, "x", caps)));
         }
     }
 
@@ -1494,63 +1650,86 @@ mod tests {
     }
 
     #[test]
-    fn rooms_flow_side_by_side_with_regular_gaps_and_wrap() {
-        let tile = theme::tokens().tile;
-        let three = block_size(3, 3, HEAD_H, tile.height);
-        let two = block_size(2, 2, HEAD_H, tile.height);
-        // Largeur d'une pièce de trois colonnes : trois tuiles de 192 px et deux écarts de 16.
-        assert_eq!(three.x, 3.0 * tile.desktop_width + 2.0 * GAP);
-        assert_eq!(three.y, HEAD_H + tile.height);
-        // 1 232 px (6 colonnes) : deux pièces de trois colonnes se suivent, la troisième passe à
-        // la ligne, et la quatrième (deux colonnes) la suit avec le même écart.
-        let sizes = [three, three, three, two];
-        let (pos, total) = place_blocks(&sizes, 1232.0);
-        assert_eq!(pos[0], egui::pos2(0.0, 0.0));
-        assert_eq!(
-            pos[1],
-            egui::pos2(three.x + BLOCK_GAP_X, 0.0),
-            "écart régulier"
-        );
-        assert_eq!(pos[2], egui::pos2(0.0, three.y + BLOCK_GAP_Y));
-        assert_eq!(pos[3], egui::pos2(three.x + BLOCK_GAP_X, pos[2].y));
-        assert_eq!(total, pos[2].y + three.y);
-        // Avec la fiche de 360 px (872 px, 4 colonnes) : une pièce de trois colonnes par ligne.
-        let (pos, _) = place_blocks(&sizes, 872.0);
-        assert_eq!(pos[1].y, three.y + BLOCK_GAP_Y);
-        // Plus étroit qu'une pièce : une par ligne, sans boucle ni position négative.
-        let (pos, total) = place_blocks(&sizes, 100.0);
-        assert!(pos.windows(2).all(|w| w[1].y > w[0].y));
-        assert!(total > 0.0);
+    fn rooms_flow_side_by_side_in_columns_and_wrap() {
+        let h = theme::tokens().tile.height;
+        let room = |rows: f32| HEAD_H + rows * (h + GAP) - GAP;
+        // La maquette à 600 px : Salon (3), puis Cuisine (2) et Entrée (1) côte à côte, puis la
+        // Chambre (2).
+        let (pos, total) = place_rooms(&[3, 2, 1, 2], 3, h);
+        assert_eq!(pos[0], (0, 0.0));
+        assert_eq!(pos[1], (0, room(1.0) + ROOM_GAP));
+        assert_eq!(pos[2], (2, pos[1].1), "l'Entrée tient à côté de la Cuisine");
+        assert_eq!(pos[3], (0, pos[1].1 + room(1.0) + ROOM_GAP));
+        assert_eq!(total, pos[3].1 + room(1.0));
+        // Une grande pièce passe sur plusieurs rangées.
+        let (pos, total) = place_rooms(&[7, 1], 3, h);
+        assert_eq!(pos[1], (0, room(3.0) + ROOM_GAP));
+        assert_eq!(total, pos[1].1 + room(1.0));
+        // Une seule colonne : une pièce par ligne.
+        let (pos, _) = place_rooms(&[2, 1], 1, h);
+        assert_eq!(pos, [(0, 0.0), (0, room(2.0) + ROOM_GAP)]);
     }
 
     #[test]
-    fn the_grid_has_six_fixed_columns_and_four_beside_the_detail_panel() {
+    fn columns_are_at_least_170_px_and_share_the_width() {
         let size = theme::tokens().size;
-        // La fenêtre par défaut et au minimum (marges de 14 px) : 2 colonnes.
-        assert_eq!(columns_for(size.window_desktop_w - 28.0), 2);
+        // 3 colonnes à la taille par défaut (marges de 14 px), 2 au minimum.
+        assert_eq!(columns_for(size.window_desktop_w - 28.0), 3);
         assert_eq!(columns_for(size.window_desktop_min_w - 28.0), 2);
-        // Une grande fenêtre (1 232 px utiles) : 6 colonnes.
-        let full = 1232.0;
-        assert_eq!(columns_for(full), 6);
-        // La fiche de 360 px prend sa place : 4 colonnes.
-        assert_eq!(columns_for(full - size.detail_panel), 4);
         assert_eq!(columns_for(10.0), 1);
-        // Une pièce a au plus 6 colonnes, et jamais plus que ce qui tient.
-        assert_eq!(block_columns(1, full), 1);
-        assert_eq!(block_columns(3, full), 3);
-        assert_eq!(block_columns(9, full), GRID_COLUMNS);
-        assert_eq!(block_columns(9, full - size.detail_panel), 4);
-        assert_eq!(block_columns(9, 100.0), 1);
-        // Une pièce de 7 appareils sur 4 colonnes : 2 rangées.
-        let tile = theme::tokens().tile;
+        let width = size.window_desktop_w - 28.0;
+        let tile = tile_width(width, 3);
+        assert!(tile >= theme::tokens().tile.min_width);
+        assert!(3.0 * tile + 2.0 * GAP <= width);
+        assert_eq!(theme::tokens().tile.height, 52.0);
+    }
+
+    #[test]
+    fn arrows_move_between_neighbouring_tiles() {
+        let at = |col: f32, row: f32| {
+            Rect::from_min_size(egui::pos2(col * 110.0, row * 70.0), Vec2::new(100.0, 52.0))
+        };
+        // 1 2 3 / 4 5
+        let tiles = [
+            (1, at(0.0, 0.0)),
+            (2, at(1.0, 0.0)),
+            (3, at(2.0, 0.0)),
+            (4, at(0.0, 1.0)),
+            (5, at(1.0, 1.0)),
+        ];
+        assert_eq!(neighbor(&tiles, 1, Direction::Right), Some(2));
+        assert_eq!(neighbor(&tiles, 3, Direction::Right), Some(4), "à la ligne");
+        assert_eq!(neighbor(&tiles, 4, Direction::Left), Some(3));
+        assert_eq!(neighbor(&tiles, 3, Direction::Down), Some(5));
+        assert_eq!(neighbor(&tiles, 5, Direction::Up), Some(2));
+        assert_eq!(neighbor(&tiles, 1, Direction::Up), None);
+        assert_eq!(neighbor(&tiles, 1, Direction::Left), None);
+        assert_eq!(neighbor(&tiles, 9, Direction::Left), None);
+    }
+
+    #[test]
+    fn a_tile_has_one_short_second_line() {
+        let mut d = online(device(
+            protocol::events::EXTENSION_ID_MIN + 1,
+            "Volet",
+            Capabilities {
+                cover: true,
+                ..Default::default()
+            },
+        ));
+        d.apply_reading(Metric::Position, 0.0, 1.0);
         assert_eq!(
-            block_size(7, 4, HEAD_H, tile.height).y,
-            HEAD_H + 2.0 * tile.height + GAP
+            tile_line(&tile_of(&d, None)),
+            "Fermé",
+            "la note est au survol"
         );
-        // Un pont : tuile de 192 × 56, sans titre.
-        assert_eq!(
-            block_size(1, 1, 0.0, BRIDGE_H),
-            Vec2::new(tile.desktop_width, BRIDGE_H)
-        );
+        d.status = WireStatus::Unreachable {
+            code: ErrorCode::DeviceUnreachable,
+            detail: None,
+            retry_in_s: 0,
+        };
+        assert_eq!(tile_line(&tile_of(&d, None)), "Ne répond plus");
+        let never = device(1, "Sonde", temp_caps());
+        assert_eq!(tile_line(&tile_of(&never, None)), "Connexion…");
     }
 }

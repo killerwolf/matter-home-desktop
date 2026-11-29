@@ -14,17 +14,30 @@ pub const CANCEL: &str = "Annuler";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Confirmation {
     Logout,
-    CutConnection { name: String },
-    ClearHistory { name: String },
-    Forget { name: String },
-    DeleteFloor { name: String },
+    CutConnection {
+        name: String,
+    },
+    ClearHistory {
+        name: String,
+    },
+    Forget {
+        name: String,
+    },
+    /// Un pont part avec les appareils qu'il expose : on les nomme.
+    ForgetBridge {
+        name: String,
+        devices: Vec<String>,
+    },
+    DeleteFloor {
+        name: String,
+    },
 }
 
 /// Ce que l'alerte affiche.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dialog {
     pub title: String,
-    pub body: &'static str,
+    pub body: String,
     /// Le verbe du bouton qui agit.
     pub action: &'static str,
 }
@@ -44,7 +57,7 @@ impl Confirmation {
             ),
             Confirmation::ClearHistory { name } => (
                 format!("Supprimer l'historique de « {name} » ?"),
-                "Les mesures enregistrées sur le serveur sont effacées.",
+                "Toutes ses mesures seront effacées du serveur.",
                 "Supprimer",
             ),
             Confirmation::Forget { name } => (
@@ -52,6 +65,13 @@ impl Confirmation {
                 "Il reste dans l'app Maison.",
                 "Supprimer",
             ),
+            Confirmation::ForgetBridge { name, devices } => {
+                return Dialog {
+                    title: format!("Supprimer le pont « {name} » d'Ostal ?"),
+                    body: leaving_with(devices),
+                    action: "Supprimer",
+                }
+            }
             Confirmation::DeleteFloor { name } => (
                 format!("Supprimer l'étage « {name} » ?"),
                 "Ses pièces et ses objets sont supprimés.",
@@ -60,9 +80,22 @@ impl Confirmation {
         };
         Dialog {
             title,
-            body,
+            body: body.to_string(),
             action,
         }
+    }
+}
+
+/// « « A », « B » et « C » partent avec lui. »
+fn leaving_with(devices: &[String]) -> String {
+    let quoted: Vec<String> = devices.iter().map(|d| format!("« {d} »")).collect();
+    match quoted.as_slice() {
+        [] => "Il reste dans l'app Maison.".into(),
+        [one] => format!("{one} part avec lui. Tout reste dans l'app Maison."),
+        [rest @ .., last] => format!(
+            "{} et {last} partent avec lui. Tout reste dans l'app Maison.",
+            rest.join(", ")
+        ),
     }
 }
 
@@ -76,7 +109,7 @@ pub fn ask_native(dialog: &Dialog) -> bool {
     let result = MessageDialog::new()
         .set_level(MessageLevel::Warning)
         .set_title(&dialog.title)
-        .set_description(dialog.body)
+        .set_description(&dialog.body)
         .set_buttons(MessageButtons::OkCancelCustom(
             CANCEL.into(),
             dialog.action.into(),
@@ -98,6 +131,31 @@ pub fn inform_native(title: &str, body: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn removing_a_bridge_names_what_leaves_with_it() {
+        let dialog = Confirmation::ForgetBridge {
+            name: "Pont du bureau".into(),
+            devices: vec!["Volet".into(), "Sonde".into(), "Prise".into()],
+        }
+        .dialog();
+        assert_eq!(
+            dialog.title,
+            "Supprimer le pont « Pont du bureau » d'Ostal ?"
+        );
+        assert_eq!(
+            dialog.body,
+            "« Volet », « Sonde » et « Prise » partent avec lui. Tout reste dans l'app Maison."
+        );
+        assert_eq!(
+            Confirmation::Forget {
+                name: "Frigo".into()
+            }
+            .dialog()
+            .body,
+            "Il reste dans l'app Maison."
+        );
+    }
 
     #[test]
     fn only_the_action_button_confirms() {

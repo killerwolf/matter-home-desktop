@@ -297,7 +297,7 @@ impl Model {
                 let was_unreachable = matches!(d.status, WireStatus::Unreachable { .. });
                 let line = match &status {
                     WireStatus::Unreachable { detail, .. } if !was_unreachable => Some(format!(
-                        "{} injoignable{}",
+                        "{} ne répond plus{}",
                         d.info.name,
                         detail
                             .as_deref()
@@ -598,7 +598,7 @@ mod tests {
         };
         assert_eq!(
             event(&mut m, down(5)),
-            Change::Journal("Salon injoignable : muet".into())
+            Change::Journal("Salon ne répond plus : muet".into())
         );
         assert_eq!(event(&mut m, down(10)), Change::Nothing);
         assert_eq!(

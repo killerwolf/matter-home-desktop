@@ -103,3 +103,30 @@ en bas de ce fichier).
   palette et liste des automatismes rétrécies, feuilles actuelles, « 1 semaine ».
 - Écrans sans barre (connexion, certificat) : bande de 28 px sous les feux. « Liaison perdue »
   garde la barre, grisée (maquette : lot 6).
+
+### Lot 3 : écarts
+
+- **« Informations techniques… »** est aussi dans « ⋯ » et au clic droit (absent du tableau
+  d'`archi.md` § 5), pour que l'ancien bloc de la fiche garde les trois chemins.
+- **Menus** : les appareils d'extension (Somfy…) n'ont ni « Renommer… », ni « Réessayer », ni
+  « Supprimer » : le serveur les refuse. « Réessayer » n'est au clic droit que s'il ne répond plus
+  (la barre le laisse actif). Pas de raccourcis écrits dans les menus contextuels (maquette). Les
+  menus contextuels sont dessinés par egui.
+- **Clavier** : Tab s'arrête aussi sur les noms et les températures de pièce ; les flèches ne
+  parcourent que les tuiles. « ⋯ », ▲ ▼ et l'interrupteur ne sont pas dans la chaîne du clavier
+  (mêmes gestes par la barre de menus).
+- **Feuilles** : copie courte dans `ui/sheets.rs` (le partage avec Ostal Server, comme
+  `confirm.rs`, reste à faire). Le plan garde son éditeur de nom sur place (lot 4).
+- **Fiche** : une porte lit une semaine d'historique pour ses quatre changements, sans courbe ni
+  « Plus… » ; un compteur sans puissance n'a pas de courbe. Le nombre d'ouvertures sur la période
+  n'est plus dit. Période par défaut : 24 h (maquette), au lieu de 15 min. L'axe vertical a trois
+  repères et le texte des valeurs garde l'unité à chaque repère.
+- **Tuiles** : « via … » n'est plus sur la tuile (fiche : « Par … ») ; « Depuis 18:02 » est au
+  survol ; un volet sans position dit « Volet ».
+- **Mots** : `api_message` (client) dit « Ajout » et « ne répond plus » ; les messages d'avancement
+  envoyés par le serveur gardent « appairage », comme l'identité d'une sauvegarde (lot 6) et les
+  caméras et automatismes (lots 4 et 5).
+- **Levés depuis les lots 1 et 2** : « Renommer… » et « Informations techniques… » sont des
+  feuilles ; les confirmations de la fiche sont des alertes ; tuiles, fiche (300 px, « ‹ » ou « × »)
+  et « 7 j » sont refaits, page Températures comprise.
+

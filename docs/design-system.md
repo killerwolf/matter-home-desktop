@@ -9,9 +9,9 @@ couleur ou une taille ailleurs.
 
 1. **Une valeur par appareil.** Une tuile = une icône, un nom et une seule information (19,8 °C,
    Fermée, 86 W).
-2. **Le détail à la demande.** Type, nœud, pile, dernière communication et commandes sont dans une
-   fenêtre qui s'ouvre au clic (ou aux trois points d'une tuile), jamais sur la tuile. Elle ne
-   s'ouvre jamais toute seule.
+2. **Le détail à la demande.** L'état et la commande sont dans la fiche, qui ne s'ouvre jamais
+   toute seule ; les gestes rares dans « ⋯ », le clic droit et les menus ; le type, l'identifiant et
+   la dernière communication dans la feuille « Informations techniques… ».
 3. **Rangé par pièce**, avec le même découpage sur tous les écrans (règle unique :
    `HomePlan::room_of`, la première pose d'un appareil qui tombe dans une pièce).
 4. **Signaler seulement l'anormal.** On n'écrit pas « En ligne » : seulement « pile faible » ou
@@ -72,7 +72,7 @@ sert qu'au nom. Le logotype est en haut du README et sur l'écran de connexion d
 | `temperature` | `stops` : cinq paliers de 2 °C, du bleu à 16 °C au rouge à 24 °C ; `step` ; `fill_alpha` (transparence de l'aplat d'une pièce) |
 | `space` | `xs` 4, `sm` 8, `md` 12, `lg` 16, `xl` 24 |
 | `radius` | `sm` 4, `md` 6, `lg` 8, `card` 10 (cartes et bandeaux) |
-| `tile` | `width` (180, repli), `desktop_width` (192 : la tuile de l'app de bureau, six colonnes de 192 et 16 d'écart = 1232 px), `min_width`, `height`, `radius`, `icon` (taille de l'icône), `on_tint_alpha` (part de `lueur` dans le fond d'une lampe allumée) |
+| `tile` | `width` (180, repli), `min_width` (170 : les colonnes de l'app de bureau se partagent la largeur), `height`, `radius`, `icon` (taille de l'icône), `on_tint_alpha` (part de `lueur` dans le fond d'une lampe allumée) |
 | `size` | `row` (ligne d'appareil, 30, pour la web app), `dot` (point d'état, 7), `control` (24), `item_gap_y`, `button_pad_x`, `button_pad_y`, `detail_narrow` (900 : en dessous, le détail et les événements remplacent la page), `window_desktop_w` / `window_desktop_h` (600 × 520 : app de bureau, par défaut), `window_desktop_min_w` / `window_desktop_min_h` (440 × 400 : son minimum), `window_server_w` / `window_server_h` (780 × 640 : fenêtre du serveur) |
 | `font` | `family`, `weight` (`normal`, `strong`), `line_height`, `size` (`caption` 11, `body` 13, `title` 15, `heading` 18, `display` 26) |
 | `state` | `hover` et `selected` : le nom d'une couleur de `colors` |
@@ -92,37 +92,26 @@ Dans le client : `crates/theme/src/lib.rs`. Ils sont décrits ici par leurs toke
 app les redessinera elle-même avec les mêmes variables, il n'y a pas de feuille de style de
 composants.
 
-- **Tuile d'appareil** (`devices::card`, tokens `tile.*`) : une carte de `tile.min_width` à environ
-  `tile.width` de large (les colonnes remplissent la ligne, `devices::columns_for`) et de
-  `tile.height` de haut, rayon `tile.radius`, fond `surface`, trait fin `line`. En haut à gauche,
-  une grande icône d'état de `tile.icon`, dessinée avec des formes (`tile_icons`, jamais un glyphe de
-  police) ; en dessous le nom (deux lignes au plus, coupé par « … ») ; en bas la valeur en
-  `font.size.heading` + 2, et à droite un petit texte (humidité, « Bouton », « injoignable », « pile
-  faible »). Une lampe allumée prend `lueur` à `tile.on_tint_alpha` sur le fond et une icône
-  `lueur` ; une porte ou une fenêtre ouverte est en `warn` ; un appareil injoignable est estompé ; une
-  pile faible a un petit point `warn` sur l'icône. Un clic agit : bascule (lumière seulement), ouvre, ferme ou arrête
-  (volet), ou ouvre le détail (prise, capteur, porte, télécommande, injoignable) ; un second clic
-  pendant 400 ms ou pendant une commande est ignoré. Les pièces se rangent en blocs côte à côte
-  (`devices::place_blocks`, 4 colonnes au plus par bloc). Les trois points en
-  haut à droite (dessinés) et le clic droit ouvrent le détail de toutes les tuiles. La commande est
-  montrée aussitôt (contour `accent_text` jusqu'à la réponse) ; un refus remet l'affichage.
-  Les ponts sont à la fin, en tuiles plus basses et plus grises.
-- **En-tête de pièce** (`room_heading`) : le nom en `font.size.title`, l'étage en `caption`
-  discret et (un clic sur elle ouvre les températures), si la pièce a un capteur joignable, une pastille de température moyenne teintée par
-  l'échelle de température (la même que le plan).
-- **Panneau de détail** (`MatterApp::detail_panel`, `egui::Panel::right`) : un inspecteur à droite de
-  la grille (Appareils) ou du plan, de `size.detail_panel` px (360) à l'ouverture, redimensionnable entre
-  `detail_panel_min` et `detail_panel_max` ; la grille se réorganise dans la place restante. La
-  tuile choisie est en `state.selected` avec un contour `accent_text`. Un clic sur une autre tuile
-  change l'appareil ; « Fermer » et Échap ferment (Échap annule d'abord un nom ou une confirmation en
-  cours) ; si l'appareil disparaît, le panneau se ferme. Sous `size.detail_narrow` (900 px) de large, le
-  panneau prend toute la largeur à la place de la grille (`detail_full`). Un bandeau signale un
-  appareil injoignable ; sous l'en-tête tout défile. Quatre blocs : 1. l'en-tête (grande icône, nom, pièce, valeur en grand quand aucune courbe
-  ne la montre, interrupteur d'une lumière ou d'une prise) ; 2. la courbe et les périodes,
-  seulement si l'appareil en a une (température, ouverture, consommation, volet) : jamais de section
-  vide pour une lumière ou une télécommande ; 3. les actions (Reconnecter, Nom et icône, Effacer
-  l'historique, Oublier) ; 4. « Infos techniques », repliées (état, pile, type, nœud, fabricant,
-  dernière communication, pont). Le plan ouvre le même panneau au clic sur un appareil.
+- **Rangée-tuile** (`devices::card`, tokens `tile.*`) : `tile.height` (52 px) de haut, en colonnes
+  d'au moins `tile.min_width` (170 px) qui se partagent la largeur (`devices::columns_for`). Une
+  icône de `tile.icon` dessinée avec des formes (`tile_icons`), le nom et, dessous, une valeur,
+  chacun sur une ligne (« … », le texte entier au survol). Une lampe allumée prend `lueur` ;
+  une porte ouverte, une pile faible ou « Ne répond plus » sont en `warn`. La rangée bascule une
+  lampe, ouvre, ferme ou arrête un volet, ouvre la fiche pour le reste ; **une prise ne se commande
+  que par son interrupteur**. « ⋯ » (et ▲ ▼ d'un volet) au survol et au focus ; le clic droit ouvre
+  le même menu (`commands::context_menu`). Tab et les flèches passent d'une tuile à l'autre. Les
+  ponts ne sont pas dans la grille (Présentation › Ponts).
+- **En-tête de pièce** : 20 px, le nom (clic droit : températures, plan ; l'étage au survol) et la
+  pastille de température moyenne, cliquable. Les pièces se suivent et se mettent côte à côte
+  quand elles tiennent (`devices::place_rooms`).
+- **Fiche** (`ui/fiche.rs`) : elle remplace la page (« ‹ Appareils » ou « ‹ Plan », nom et « ⋯ »
+  dans la barre) ; à partir de `size.detail_narrow` (900 px) elle est à droite, sur
+  `size.detail_panel` (300 px). L'état en grand et sa commande, les périodes et une courbe de
+  130 px s'il y en a une, les quatre derniers changements d'une porte, les appareils d'un pont.
+  Aucun geste rare à l'écran. Un appareil qui ne répond plus a un bandeau avec « Réessayer ».
+- **Feuilles** (`ui/sheets.rs`) : « Ajouter un appareil », « Renommer » (nom et icône),
+  « Informations techniques » ; 380 px au plus, [Annuler] [Action] en bas à droite, Entrée et
+  Échap. Les gestes qui détruisent sont des alertes natives (`ui/confirm.rs`).
 - **Pastille d'état anormal** : un point de `size.dot` et un mot en `caption`, couleur `warn`
   (pile faible) ou `error` (injoignable). Jamais de pastille verte « en ligne ».
 - **Vignette** (`thumbnail`) : une image 16/9 de rayon `radius.md`, le nom dessous, la pièce en

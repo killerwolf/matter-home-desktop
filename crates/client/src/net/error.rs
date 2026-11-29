@@ -124,9 +124,9 @@ pub fn api_message(
         ErrorCode::ImportPending => {
             "Un import est déjà en attente : le serveur va redémarrer pour l'appliquer.".into()
         }
-        ErrorCode::PairingBusy => "Un appairage est déjà en cours.".into(),
+        ErrorCode::PairingBusy => "Un ajout est déjà en cours.".into(),
         ErrorCode::Busy => "Une préparation est déjà en cours : réessayez dans un instant.".into(),
-        ErrorCode::PairingFailed => with_detail("L'appairage a échoué"),
+        ErrorCode::PairingFailed => with_detail("L'ajout a échoué"),
         ErrorCode::InvalidImport => {
             with_detail("Ce fichier n'est pas une sauvegarde Ostal valable")
         }
@@ -135,10 +135,8 @@ pub fn api_message(
              oublier les appareils appairés. Rien n'a été modifié."
                 .into()
         }
-        ErrorCode::NoData => {
-            "Rien à exporter pour l'instant : aucun appareil n'est appairé.".into()
-        }
-        ErrorCode::DeviceUnreachable => with_detail("L'appareil est injoignable"),
+        ErrorCode::NoData => "Rien à exporter pour l'instant : aucun appareil n'est ajouté.".into(),
+        ErrorCode::DeviceUnreachable => with_detail("L'appareil ne répond plus"),
         ErrorCode::Unavailable => with_detail(
             "Le serveur ne peut pas traiter la demande pour l'instant (arrêt en cours ?)",
         ),
@@ -185,7 +183,7 @@ mod tests {
         );
         assert_eq!(
             api_message(ErrorCode::PairingFailed, Some("code invalide."), None, 502),
-            "L'appairage a échoué (code invalide)"
+            "L'ajout a échoué (code invalide)"
         );
     }
 

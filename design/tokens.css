@@ -58,7 +58,7 @@
   --size-caption-row: 26px;
   --size-control: 24px;
   --size-detail-narrow: 900px;
-  --size-detail-panel: 360px;
+  --size-detail-panel: 300px;
   --size-detail-panel-max: 520px;
   --size-detail-panel-min: 300px;
   --size-dot: 7px;
@@ -72,9 +72,8 @@
   --size-window-desktop-w: 600px;
   --size-window-server-h: 640px;
   --size-window-server-w: 780px;
-  --tile-desktop-width: 192px;
-  --tile-height: 112px;
-  --tile-icon: 28px;
+  --tile-height: 52px;
+  --tile-icon: 20px;
   --tile-min-width: 170px;
   --tile-on-tint-alpha: 0.16;
   --tile-radius: 10px;

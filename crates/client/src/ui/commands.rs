@@ -368,6 +368,13 @@ pub struct Subject {
     pub temperature: bool,
     /// Exposé par un pont : il ne se supprime pas d'Ostal tout seul.
     pub bridged: bool,
+    /// C'est lui, le pont.
+    pub bridge: bool,
+    /// Apporté par une extension : le serveur refuse de le renommer, de le relancer et de le
+    /// supprimer (Ostal Server › Extensions).
+    pub extension: bool,
+    /// Il ne répond plus.
+    pub unreachable: bool,
     /// Sa fiche est déjà ouverte.
     pub sheet_open: bool,
 }
@@ -511,12 +518,12 @@ pub fn availability(command: MenuCommand, cx: &MenuContext) -> ItemState {
             shortcut = !cx.text_focus;
             ("Fermer le volet", has(|s| s.cover))
         }
-        C::Rename => ("Renommer…", subject.is_some()),
+        C::Rename => ("Renommer…", has(|s| !s.extension)),
         C::ExportCsv => ("Exporter en CSV…", has(|s| s.temperature)),
-        C::Retry => ("Réessayer", subject.is_some()),
+        C::Retry => ("Réessayer", has(|s| !s.extension)),
         C::TechInfo => ("Informations techniques…", subject.is_some()),
-        C::ClearHistory => ("Supprimer l'historique…", subject.is_some()),
-        C::Forget => ("Supprimer d'Ostal…", has(|s| !s.bridged)),
+        C::ClearHistory => ("Supprimer l'historique…", has(|s| !s.extension)),
+        C::Forget => ("Supprimer d'Ostal…", has(|s| !s.bridged && !s.extension)),
         C::PlanGestures => ("Gestes du plan", true),
         C::RuleVariables => ("Variables des automatismes", true),
         C::ShowJournal => ("Journal", true),
@@ -532,6 +539,73 @@ pub fn availability(command: MenuCommand, cx: &MenuContext) -> ItemState {
         title,
         shortcut: shortcut && (enabled || !bare),
     }
+}
+
+/// Le menu d'un appareil (clic droit, « ⋯ ») : les commandes de la barre, dans l'ordre
+/// d'`archi.md` § 5. Ce qui est impossible est absent ; « Réessayer » n'apparaît que s'il ne
+/// répond plus. `None` : un séparateur.
+pub fn context_menu(cx: &MenuContext) -> Vec<Option<(MenuCommand, &'static str)>> {
+    let Some(subject) = cx.subject else {
+        return Vec::new();
+    };
+    // `None` : un séparateur.
+    let c = Some;
+    let wanted: Vec<Option<MenuCommand>> = if subject.bridge {
+        let mut list = vec![c(C::ShowSheet), c(C::Rename)];
+        if subject.unreachable {
+            list.push(c(C::Retry));
+        }
+        list.extend([c(C::TechInfo), c(C::Forget)]);
+        list
+    } else {
+        let mut list = Vec::new();
+        if subject.cover {
+            list.extend([c(C::CoverOpen), c(C::CoverStop), c(C::CoverClose)]);
+        }
+        list.extend([c(C::ToggleOnOff), c(C::ShowSheet)]);
+        if subject.temperature {
+            list.push(c(C::ShowTemperatures));
+        }
+        list.extend([None, c(C::Rename)]);
+        if subject.temperature {
+            list.push(c(C::ExportCsv));
+        }
+        if subject.unreachable {
+            list.push(c(C::Retry));
+        }
+        list.extend([c(C::TechInfo), None, c(C::ClearHistory), c(C::Forget)]);
+        list
+    };
+    let mut items: Vec<Option<(MenuCommand, &'static str)>> = Vec::new();
+    for entry in wanted {
+        match entry {
+            Some(command) => {
+                let state = availability(command, cx);
+                if !state.enabled {
+                    continue;
+                }
+                // Au clic droit, le nom de l'appareil est sous la souris : titres courts.
+                let title = match command {
+                    C::CoverOpen => "Ouvrir",
+                    C::CoverStop => "Arrêter",
+                    C::CoverClose => "Fermer",
+                    C::ShowTemperatures => "Voir les températures",
+                    _ => state.title,
+                };
+                items.push(Some((command, title)));
+            }
+            // Jamais en tête, ni deux de suite.
+            None => {
+                if items.last().is_some_and(Option::is_some) {
+                    items.push(None);
+                }
+            }
+        }
+    }
+    if items.last().is_some_and(Option::is_none) {
+        items.pop();
+    }
+    items
 }
 
 #[cfg(test)]
@@ -695,6 +769,16 @@ mod tests {
         });
         assert!(enabled(C::ExportCsv, &cx) && enabled(C::Forget, &cx));
         assert!(!enabled(C::ShowSheet, &cx), "déjà affichée");
+        // Apporté par une extension : le serveur refuse ces gestes, ils sont grisés.
+        cx.subject = Some(Subject {
+            cover: true,
+            extension: true,
+            ..Default::default()
+        });
+        for c in [C::Rename, C::Retry, C::Forget, C::ClearHistory] {
+            assert!(!enabled(c, &cx), "{c:?} sur une extension");
+        }
+        assert!(enabled(C::TechInfo, &cx));
         // Liaison perdue : plus rien.
         cx.connected = false;
         assert!(!enabled(C::Rename, &cx));
@@ -743,5 +827,102 @@ mod tests {
         assert!(availability(C::ShowEvents, &cx).checked);
         cx.events_shown = false;
         assert!(!availability(C::ShowEvents, &cx).checked);
+    }
+
+    /// Les menus au clic droit (`archi.md` § 5) : ce qui est impossible est absent.
+    #[test]
+    fn context_menus_follow_the_agreed_table() {
+        use MenuCommand as M;
+        let titles = |subject: Subject| -> Vec<String> {
+            let cx = MenuContext {
+                subject: Some(subject),
+                ..connected()
+            };
+            context_menu(&cx)
+                .into_iter()
+                .map(|i| i.map_or_else(|| "—".to_string(), |(_, t)| t.to_string()))
+                .collect()
+        };
+        assert_eq!(
+            titles(Subject {
+                on: Some(true),
+                ..Default::default()
+            }),
+            [
+                "Éteindre",
+                "Afficher la fiche",
+                "—",
+                "Renommer…",
+                "Informations techniques…",
+                "—",
+                "Supprimer l'historique…",
+                "Supprimer d'Ostal…"
+            ]
+        );
+        // Volet d'un pont qui ne répond plus : « Réessayer », pas de suppression ; sans arrêt.
+        assert_eq!(
+            titles(Subject {
+                cover: true,
+                bridged: true,
+                unreachable: true,
+                ..Default::default()
+            }),
+            [
+                "Ouvrir",
+                "Fermer",
+                "Afficher la fiche",
+                "—",
+                "Renommer…",
+                "Réessayer",
+                "Informations techniques…",
+                "—",
+                "Supprimer l'historique…"
+            ]
+        );
+        assert_eq!(
+            titles(Subject {
+                temperature: true,
+                sheet_open: true,
+                ..Default::default()
+            }),
+            [
+                "Voir les températures",
+                "—",
+                "Renommer…",
+                "Exporter en CSV…",
+                "Informations techniques…",
+                "—",
+                "Supprimer l'historique…",
+                "Supprimer d'Ostal…"
+            ],
+            "la fiche ouverte : pas d'« Afficher la fiche »"
+        );
+        assert_eq!(
+            titles(Subject {
+                bridge: true,
+                ..Default::default()
+            }),
+            [
+                "Afficher la fiche",
+                "Renommer…",
+                "Informations techniques…",
+                "Supprimer d'Ostal…"
+            ]
+        );
+        // Extension (Somfy) : le serveur ne sait ni la renommer ni la supprimer.
+        let somfy = context_menu(&MenuContext {
+            subject: Some(Subject {
+                cover: true,
+                bridged: true,
+                extension: true,
+                ..Default::default()
+            }),
+            ..connected()
+        });
+        assert!(somfy
+            .iter()
+            .flatten()
+            .all(|(c, _)| !matches!(c, M::Rename | M::Retry | M::Forget | M::ClearHistory)));
+        assert!(context_menu(&connected()).is_empty());
     }
 }

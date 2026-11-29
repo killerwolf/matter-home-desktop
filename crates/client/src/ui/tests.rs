@@ -238,7 +238,7 @@ fn snapshot_then_events_drive_the_interface_state() {
         detail: Some("code invalide".into()),
     });
     match &f.app.pairing {
-        Pairing::Failed(m) => assert_eq!(m, "L'appairage a échoué (code invalide)"),
+        Pairing::Failed(m) => assert_eq!(m, "L'ajout a échoué (code invalide)"),
         _ => panic!("échec attendu"),
     }
     f.live(WireEvent::PairingDone {
@@ -304,7 +304,7 @@ fn losing_the_link_wipes_every_piece_of_data_and_blocks_commands() {
     // Une série est en mémoire, une requête en vol.
     f.app.series.entry(1).or_default().load(0.0, false, &[]);
     f.app.maintain_series();
-    f.app.confirm_clear = Some(1);
+    f.app.tech = Some(1);
     assert!(f.app.series.contains_key(&1));
 
     f.send(Event::Link(Link::Reconnecting {
@@ -317,7 +317,7 @@ fn losing_the_link_wipes_every_piece_of_data_and_blocks_commands() {
     assert!(f.app.model.devices.is_empty(), "plus aucune donnée périmée");
     assert!(f.app.series.is_empty(), "les séries sont vidées");
     assert!(f.app.pending.is_empty());
-    assert!(f.app.confirm_clear.is_none());
+    assert!(f.app.tech.is_none());
     f.app.retry_device(1);
     f.app.set_cover(1, CoverCommand::Open);
     assert!(
@@ -494,7 +494,7 @@ fn command_failures_are_translated_and_shown() {
     });
     f.app.pump_network();
     match &f.app.pairing {
-        Pairing::Failed(m) => assert_eq!(m, "Un appairage est déjà en cours."),
+        Pairing::Failed(m) => assert_eq!(m, "Un ajout est déjà en cours."),
         _ => panic!(),
     }
 
@@ -506,7 +506,7 @@ fn command_failures_are_translated_and_shown() {
     });
     f.app.pump_network();
     let banner = f.app.error_banner.as_ref().unwrap();
-    assert!(banner.1.contains("Reconnexion de l'appareil") && banner.1.contains("pas répondu"));
+    assert!(banner.1.contains("Nouvel essai de l'appareil") && banner.1.contains("pas répondu"));
 }
 
 #[test]
@@ -1788,16 +1788,12 @@ fn the_detail_panel_opens_only_on_a_click_and_closes_with_its_device() {
     });
     assert_eq!(f.app.selected, None, "une mise à jour n'ouvre rien");
 
-    // Un clic ouvre ; une édition de nom en cours est abandonnée à la fermeture.
+    // Un clic ouvre ; le message d'export part avec la fiche.
     f.app.selected = Some(2);
-    f.app.device_edit = Some(customize::DeviceEdit::from_info(
-        &f.app.model.devices[&2].info,
-    ));
-    f.app.confirm_clear = Some(2);
+    f.app.export_message = Some((true, "ok".into()));
     f.app.close_detail();
     assert_eq!(f.app.selected, None);
-    assert!(f.app.device_edit.is_none());
-    assert!(f.app.confirm_clear.is_none());
+    assert!(f.app.export_message.is_none());
 
     // L'appareil ouvert disparaît : le panneau se ferme, sans en ouvrir un autre.
     f.app.selected = Some(2);
@@ -1845,17 +1841,14 @@ fn entering_the_plan_edit_mode_closes_the_detail() {
     f.connect(snapshot(1, vec![view(node(1, "Salon", caps), vec![])]));
     f.app.view = View::Plan;
     f.app.selected = Some(1);
-    f.app.device_edit = Some(customize::DeviceEdit::from_info(
-        &f.app.model.devices[&1].info,
-    ));
-    f.app.confirm_clear = Some(1);
+    f.app.export_message = Some((true, "ok".into()));
     // Rien ne change tant que le mode Modifier n'est pas entré.
     f.app.sync_edit_mode(false);
     assert_eq!(f.app.selected, Some(1));
     f.app.plan.start_editing();
     f.app.sync_edit_mode(false);
     assert_eq!(f.app.selected, None);
-    assert!(f.app.device_edit.is_none() && f.app.confirm_clear.is_none());
+    assert!(f.app.export_message.is_none());
     // Déjà en mode Modifier : une sélection de la palette n'est pas fermée à chaque image.
     f.app.selected = Some(1);
     f.app.sync_edit_mode(true);
@@ -2124,38 +2117,22 @@ fn the_detail_panel_draws_for_every_kind_of_device() {
     assert!(central > width - min, "sans panneau, le centre est entier");
 }
 
-/// Changer d'appareil ne laisse ni confirmation ni nom en cours sur le suivant.
+/// Changer d'appareil ne laisse pas le message d'export sur le suivant.
 #[test]
 fn selecting_another_device_resets_confirmations_and_the_name_draft() {
     let mut f = lamp_and_shutter_fixture();
     f.app.select(1);
-    f.app.confirm_clear = Some(1);
-    f.app.confirm_forget = Some(1);
-    f.app.select(2);
-    f.app.select(1);
-    assert!(f.app.confirm_clear.is_none() && f.app.confirm_forget.is_none());
-
-    f.app.device_edit = Some(customize::DeviceEdit::from_info(
-        &f.app.model.devices[&1].info,
-    ));
     f.app.export_message = Some((true, "ok".into()));
     // Rouvrir le même appareil ne perd rien.
     f.app.select(1);
-    assert!(f.app.device_edit.is_some() && f.app.export_message.is_some());
-    // Les trois chemins qui changent la sélection passent par `select`.
+    assert!(f.app.export_message.is_some());
+    // Les chemins qui changent la sélection passent par `select`.
     f.app.apply_tiles(devices::Outcome {
         detail: Some(2),
         ..Default::default()
     });
     assert_eq!(f.app.selected, Some(2));
-    assert!(f.app.device_edit.is_none() && f.app.export_message.is_none());
-    f.app.select(1);
-    f.app.device_edit = Some(customize::DeviceEdit::from_info(
-        &f.app.model.devices[&1].info,
-    ));
-    f.app.select(2);
-    f.app.select(1);
-    assert!(f.app.device_edit.is_none(), "le brouillon du nom a disparu");
+    assert!(f.app.export_message.is_none());
 }
 
 #[test]
@@ -2187,16 +2164,23 @@ fn escape_leaves_the_panel_open_while_a_menu_or_a_window_is_open() {
 fn forgetting_a_device_asks_for_confirmation() {
     let mut f = lamp_and_shutter_fixture();
     f.app.select(1);
-    f.app.confirm_forget = Some(1);
-    // Échap annule la confirmation sans fermer le panneau.
-    let ctx = egui::Context::default();
-    detail_frame(&mut f, &ctx, 1200.0, vec![escape_event()]);
+    // Refus à l'alerte (choisie au clic droit) : rien ne part, la fiche reste.
+    let asked = answer_alerts(&mut f, false);
+    f.app.apply_tiles(devices::Outcome {
+        command: Some((MenuCommand::Forget, 1)),
+        ..Default::default()
+    });
+    assert!(asked.borrow().is_empty(), "jamais pendant le dessin");
+    f.app.run_queued();
+    assert_eq!(*asked.borrow(), ["Supprimer « Lampe du salon » d'Ostal ?"]);
+    assert!(f.app.pending.is_empty());
     assert_eq!(f.app.selected, Some(1));
-    assert!(f.app.confirm_forget.is_none());
-    // Fermer le panneau l'efface aussi.
-    f.app.confirm_forget = Some(1);
-    f.app.close_detail();
-    assert!(f.app.confirm_forget.is_none());
+    // Oui, sur un autre appareil que celui de la fiche : elle reste ouverte.
+    answer_alerts(&mut f, true);
+    f.app.queued.push((MenuCommand::Forget, 2));
+    f.app.run_queued();
+    assert!(pending_of(&f, |p| matches!(p, Pending::Command { .. })).is_some());
+    assert_eq!(f.app.selected, Some(1));
 }
 
 #[test]
@@ -2275,18 +2259,38 @@ fn escape_frame(f: &mut Fixture, ctx: &egui::Context) {
     detail_frame(f, ctx, 1200.0, vec![escape_event()]);
 }
 
+/// Une image avec la fiche et les feuilles, comme dans la fenêtre.
+fn sheet_frame(f: &mut Fixture, ctx: &egui::Context, events: Vec<egui::Event>) {
+    let layout = devices::groups(&f.app.model.devices, f.app.plan.plan());
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(1200.0, 700.0),
+        )),
+        events,
+        ..Default::default()
+    };
+    let mut out = ctx.run_ui(input, |ui| {
+        f.app.sheets(&ui.ctx().clone());
+        f.app.detail_panel(ui, &layout);
+    });
+    out.textures_delta.clear();
+}
+
 #[test]
 fn escape_cancels_the_name_edit_without_closing_the_panel_then_closes_it() {
     let mut f = lamp_and_shutter_fixture();
     let ctx = egui::Context::default();
     f.app.selected = Some(1);
-    f.app.device_edit = Some(customize::DeviceEdit::from_info(
+    f.app.rename = Some(customize::DeviceEdit::from_info(
         &f.app.model.devices[&1].info,
     ));
-    escape_frame(&mut f, &ctx);
-    assert!(f.app.device_edit.is_none(), "l'édition est annulée");
-    assert_eq!(f.app.selected, Some(1), "le panneau reste ouvert");
-    // Sans édition en cours, Échap ferme le panneau.
+    sheet_frame(&mut f, &ctx, vec![]);
+    sheet_frame(&mut f, &ctx, vec![escape_event()]);
+    assert!(f.app.rename.is_none(), "la feuille est annulée");
+    assert_eq!(f.app.selected, Some(1), "la fiche reste ouverte");
+    // La feuille fermée (une image sans elle), Échap ferme la fiche.
+    sheet_frame(&mut f, &ctx, vec![]);
     escape_frame(&mut f, &ctx);
     assert_eq!(f.app.selected, None);
 }
@@ -2717,11 +2721,11 @@ fn a_command_error_stays_and_can_be_retried() {
     });
     f.app.pump_network();
     let (_, text) = f.app.error_banner.clone().expect("erreur affichée");
-    assert!(text.contains("Reconnexion de l'appareil"));
+    assert!(text.contains("Nouvel essai de l'appareil"));
     // Aucune expiration : même très « vieille », l'erreur est encore là jusqu'au ✕.
     assert!(f.app.error_banner.is_some());
     let (what, request) = f.app.error_retry.clone().expect("commande gardée");
-    assert_eq!(what, "Reconnexion de l'appareil");
+    assert_eq!(what, "Nouvel essai de l'appareil");
     assert_eq!(request.path, "/api/devices/42/retry");
     f.app.retry_last_command();
     assert!(f.app.error_banner.is_none(), "la relance ferme le bandeau");
@@ -2919,9 +2923,14 @@ fn the_device_menu_acts_on_the_focused_tile_or_the_open_sheet() {
     let subject = f.app.menu_context(&ctx).subject.expect("la fiche");
     assert!(subject.cover && subject.sheet_open);
     f.app.run_command(&ctx, MenuCommand::Rename);
-    assert!(f.app.device_edit.as_ref().is_some_and(|e| e.node_id == 2));
+    assert!(f.app.rename.as_ref().is_some_and(|e| e.node_id == 2));
+    // La feuille ouverte : le menu « Appareil » attend, ⌘↩ n'agit pas derrière elle.
+    assert_eq!(f.app.menu_context(&ctx).subject, None);
+    f.app.rename = None;
     f.app.run_command(&ctx, MenuCommand::TechInfo);
-    assert_eq!(f.app.open_tech, Some(2));
+    assert_eq!(f.app.tech, Some(2));
+    assert_eq!(f.app.menu_context(&ctx).subject, None);
+    f.app.tech = None;
     // Une fenêtre de saisie ouverte dans l'app : le menu « Appareil » attend.
     f.app.add_open = true;
     assert_eq!(f.app.menu_context(&ctx).subject, None);
@@ -3043,4 +3052,237 @@ fn a_tile_reached_with_the_keyboard_is_reported() {
         output.textures_delta.clear();
     }
     assert!(focused.is_some_and(|id| f.app.model.devices.contains_key(&id)));
+}
+
+/// Une image de la grille seule (600 × 520), avec le focus tel que la fenêtre le garde.
+fn grid_frame(f: &mut Fixture, ctx: &egui::Context, events: Vec<egui::Event>) -> devices::Outcome {
+    let layout = devices::groups(&f.app.model.devices, f.app.plan.plan());
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(600.0, 520.0),
+        )),
+        events,
+        ..Default::default()
+    };
+    let mut result = devices::Outcome::default();
+    let mut out = ctx.run_ui(input, |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
+            result = devices::show(ui, &f.app.model.devices, &layout, &f.app.expect, None);
+        });
+    });
+    out.textures_delta.clear();
+    result
+}
+
+fn key_event(key: egui::Key) -> egui::Event {
+    egui::Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed: true,
+        repeat: false,
+        modifiers: Default::default(),
+    }
+}
+
+fn click_events(at: egui::Pos2) -> [Vec<egui::Event>; 3] {
+    let button = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    [
+        vec![egui::Event::PointerMoved(at)],
+        vec![button(true)],
+        vec![button(false)],
+    ]
+}
+
+/// Les flèches entrent dans la grille et passent d'une tuile à l'autre ; Tab s'arrête une fois
+/// par tuile ; le menu « Appareil » agit sur la tuile qui a le focus.
+#[test]
+fn a_tile_is_reached_by_the_keyboard_and_the_device_menu_acts_on_it() {
+    let mut f = lamp_and_shutter_fixture();
+    let ctx = egui::Context::default();
+    grid_frame(&mut f, &ctx, vec![]);
+    grid_frame(&mut f, &ctx, vec![key_event(egui::Key::ArrowRight)]);
+    let out = grid_frame(&mut f, &ctx, vec![]);
+    assert_eq!(out.focused, Some(1), "la première tuile");
+    grid_frame(&mut f, &ctx, vec![key_event(egui::Key::ArrowRight)]);
+    let out = grid_frame(&mut f, &ctx, vec![]);
+    assert_eq!(out.focused, Some(2), "sa voisine");
+    grid_frame(&mut f, &ctx, vec![key_event(egui::Key::ArrowLeft)]);
+    let out = grid_frame(&mut f, &ctx, vec![]);
+    assert_eq!(out.focused, Some(1));
+    f.app.focused_tile = out.focused;
+    f.app.run_command(&ctx, MenuCommand::ToggleOnOff);
+    assert_eq!(f.app.expect.get(&1).and_then(|e| e.on), Some(false));
+
+    // Tab : de tuile en tuile, sans s'arrêter sur les boutons posés dessus.
+    let ctx = egui::Context::default();
+    grid_frame(&mut f, &ctx, vec![]);
+    let mut seen = Vec::new();
+    for _ in 0..2 {
+        grid_frame(&mut f, &ctx, vec![key_event(egui::Key::Tab)]);
+        let out = grid_frame(&mut f, &ctx, vec![]);
+        seen.push(out.focused);
+    }
+    assert_eq!(seen, [Some(1), Some(2)]);
+}
+
+/// Une prise : seul son interrupteur la commande, la rangée ouvre la fiche.
+#[test]
+fn only_the_switch_of_a_plug_turns_it_off_the_row_opens_its_sheet() {
+    let mut f = Fixture::new();
+    let caps = Capabilities {
+        on_off: true,
+        power: true,
+        ..Default::default()
+    };
+    let mut plug = node(3, "Frigo", caps);
+    plug.device_types = vec!["Prise".into()];
+    f.connect(snapshot(
+        1,
+        vec![view(plug, vec![reading(Metric::OnOff, 1.0, 90.0)])],
+    ));
+    let ctx = egui::Context::default();
+    grid_frame(&mut f, &ctx, vec![]);
+    let rect = |id: egui::Id| ctx.read_response(id).expect("dessiné").rect;
+    let row = rect(devices::tile_id(3));
+    let switch = rect(devices::tile_id(3).with("switch"));
+    let click = |f: &mut Fixture, at: egui::Pos2| {
+        let [a, b, c] = click_events(at);
+        grid_frame(f, &ctx, a);
+        grid_frame(f, &ctx, b);
+        grid_frame(f, &ctx, c)
+    };
+    let out = click(&mut f, switch.center());
+    assert_eq!((out.toggle, out.detail), (Some(3), None));
+    let out = click(&mut f, row.left_center() + egui::vec2(60.0, 0.0));
+    assert_eq!((out.toggle, out.detail), (None, Some(3)));
+}
+
+/// Les ponts ne sont pas dans la grille ; leur fiche s'ouvre par Présentation › Ponts, depuis le
+/// plan sans le quitter, et les supprimer nomme les appareils qui partent avec eux.
+#[test]
+fn a_bridge_is_reached_by_its_menu_and_names_what_leaves_with_it() {
+    let mut f = Fixture::new();
+    let cover = Capabilities {
+        cover: true,
+        ..Default::default()
+    };
+    let mut volet = node(2, "Volet du bureau", cover);
+    volet.bridge = Some(protocol::wire::WireBridge {
+        node_id: 1,
+        endpoint: 1,
+    });
+    f.connect(snapshot(
+        1,
+        vec![
+            view(node(1, "Pont du bureau", Capabilities::default()), vec![]),
+            view(volet, vec![]),
+        ],
+    ));
+    let ctx = egui::Context::default();
+    let layout = devices::groups(&f.app.model.devices, f.app.plan.plan());
+    assert!(layout.groups.iter().all(|g| !g.ids.contains(&1)));
+    f.app.view = View::Plan;
+    f.app.run_command(&ctx, MenuCommand::Bridge(1));
+    assert_eq!((f.app.view, f.app.selected), (View::Plan, Some(1)));
+    let asked = answer_alerts(&mut f, false);
+    f.app.run_command(&ctx, MenuCommand::Forget);
+    assert_eq!(
+        *asked.borrow(),
+        ["Supprimer le pont « Pont du bureau » d'Ostal ?"]
+    );
+}
+
+/// « Voir sur le plan » et « Voir les températures » d'une pièce.
+#[test]
+fn a_room_menu_shows_its_floor_or_the_temperatures() {
+    let mut f = lamp_and_shutter_fixture();
+    f.app.apply_tiles(devices::Outcome {
+        plan_floor: Some(1),
+        ..Default::default()
+    });
+    assert_eq!(f.app.view, View::Plan);
+}
+
+/// Les feuilles et la fiche se dessinent à la taille minimale, pour chaque sorte d'appareil.
+#[test]
+fn the_sheets_and_the_full_page_sheet_draw_at_the_smallest_size() {
+    let mut f = lamp_and_shutter_fixture();
+    let all = Capabilities {
+        temperature: true,
+        humidity: true,
+        contact: true,
+        power: true,
+        energy: true,
+        battery: true,
+        ..Default::default()
+    };
+    f.live(WireEvent::DeviceUpdated {
+        device: node(3, "Tout", all),
+    });
+    let ctx = egui::Context::default();
+    for id in [1, 2, 3] {
+        f.app.select(id);
+        f.app.tech = Some(id);
+        f.app.rename = Some(customize::DeviceEdit::from_info(
+            &f.app.model.devices[&id].info,
+        ));
+        f.app.add_open = true;
+        let layout = devices::groups(&f.app.model.devices, f.app.plan.plan());
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(440.0, 400.0),
+            )),
+            ..Default::default()
+        };
+        for _ in 0..2 {
+            let mut out = ctx.run_ui(input.clone(), |ui| {
+                f.app.chrome(ui);
+                f.app.sheets(&ui.ctx().clone());
+                egui::CentralPanel::default().show(ui, |ui| {
+                    assert!(f.app.detail_full(ui, &layout));
+                });
+            });
+            out.textures_delta.clear();
+        }
+    }
+}
+
+/// « Renommer » montre le nom affiché ; enregistré sans y toucher, il ne devient pas un nom
+/// choisi (seule l'icône peut changer).
+#[test]
+fn renaming_without_touching_the_name_keeps_the_device_name() {
+    let mut f = lamp_and_shutter_fixture();
+    let ctx = egui::Context::default();
+    f.app.queued.push((MenuCommand::Rename, 1));
+    f.app.run_queued();
+    assert_eq!(
+        f.app.rename.as_ref().map(|e| e.name.as_str()),
+        Some("Lampe du salon")
+    );
+    sheet_frame(&mut f, &ctx, vec![]);
+    sheet_frame(&mut f, &ctx, vec![key_event(egui::Key::Enter)]);
+    assert!(f.app.rename.is_none());
+    let sent = f
+        .app
+        .sent_commands
+        .values()
+        .next()
+        .expect("la personnalisation est partie");
+    assert!(sent.path.ends_with("/customization"), "{sent:?}");
+    let Body::Json(body) = &sent.body else {
+        panic!("corps attendu : {sent:?}");
+    };
+    let body: CustomizeRequest = serde_json::from_slice(body).unwrap();
+    assert!(
+        body.name.as_deref().is_none_or(str::is_empty),
+        "le nom affiché n'est pas devenu un nom choisi : {:?}",
+        body.name
+    );
 }

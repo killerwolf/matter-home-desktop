@@ -176,7 +176,7 @@ mod tests {
             "--color-on-lueur:",
             "--color-lueur-text:",
             "--tile-on-tint-alpha: 0.16;",
-            "--tile-desktop-width: 192px;",
+            "--tile-min-width: 170px;",
             "--radius-card: 10px;",
             "--size-window-server-w: 780px;",
             "--color-text-faint:",

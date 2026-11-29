@@ -197,7 +197,28 @@ impl MatterApp {
                                 commands::Entry::Separator => {
                                     ui.separator();
                                 }
-                                commands::Entry::System(_) | commands::Entry::Bridges => {}
+                                commands::Entry::Bridges => {
+                                    let bridges = devices::bridge_ids(&self.model.devices);
+                                    if !bridges.is_empty() {
+                                        ui.menu_button("Ponts", |ui| {
+                                            let mut bridges: Vec<(&str, u64)> = bridges
+                                                .iter()
+                                                .filter_map(|id| {
+                                                    let d = self.model.devices.get(id)?;
+                                                    Some((d.info.name.as_str(), *id))
+                                                })
+                                                .collect();
+                                            bridges.sort_unstable();
+                                            for (name, id) in bridges {
+                                                if ui.button(name).clicked() {
+                                                    chosen = Some(MenuCommand::Bridge(id));
+                                                    ui.close();
+                                                }
+                                            }
+                                        });
+                                    }
+                                }
+                                commands::Entry::System(_) => {}
                             }
                         }
                     });
@@ -224,7 +245,11 @@ impl MatterApp {
         let p = *theme::palette(ui);
         let ctx = ui.ctx().clone();
         let connected = self.connected();
-        let segmented = View::SEGMENTS.contains(&self.view);
+        // La fiche à la place de la page : « ‹ vue d'origine », son nom et « ⋯ ».
+        let sheet = self.fiche_in_bar(&ctx);
+        let segmented = View::SEGMENTS.contains(&self.view) && sheet.is_none();
+        let mut close_sheet = false;
+        let mut chosen_command = None;
         let mut chosen_mode = None;
         let mut chosen_view = None;
         let mut toggle_events = false;
@@ -255,6 +280,11 @@ impl MatterApp {
                 );
                 right.spacing_mut().item_spacing.x = 8.0;
                 self.mode_button(&mut right, &mut chosen_mode);
+                if let Some((id, _, subject)) = &sheet {
+                    if let Some(command) = fiche::more_button(&mut right, *subject) {
+                        chosen_command = Some((command, *id));
+                    }
+                }
                 if connected && self.view == View::Cameras {
                     // Sans la place du mot (petite fenêtre) : un signe, le mot au survol.
                     let free = right.available_width() - (left - rect.left() - SIDE);
@@ -292,18 +322,36 @@ impl MatterApp {
                     } else {
                         p.text_faint
                     };
-                    let label = format!("‹ {}", self.back.title());
+                    let origin = if sheet.is_some() {
+                        self.view
+                    } else {
+                        self.back
+                    };
+                    let label = format!("‹ {}", origin.title());
                     let button = egui::Button::new(RichText::new(label).color(color)).frame(false);
                     if back.add_enabled(connected, button).clicked() {
-                        chosen_view = Some(self.back);
+                        if sheet.is_some() {
+                            close_sheet = true;
+                        } else {
+                            chosen_view = Some(self.back);
+                        }
                     }
-                    let galley = ui.painter().layout_no_wrap(
-                        self.view.title().to_owned(),
-                        FontId::proportional(13.0),
-                        p.text,
+                    let title = sheet
+                        .as_ref()
+                        .map_or_else(|| self.view.title().to_owned(), |(_, name, _)| name.clone());
+                    // Entre « ‹ » et la droite : un nom trop long est coupé.
+                    let from = back.min_rect().right() + 8.0;
+                    let mut job = egui::text::LayoutJob::single_section(
+                        title,
+                        egui::TextFormat::simple(FontId::proportional(13.0), p.text),
                     );
+                    job.wrap.max_width = (right_edge - 8.0 - from).max(20.0);
+                    job.wrap.max_rows = 1;
+                    job.wrap.break_anywhere = true;
+                    let galley = ui.painter().layout_job(job);
                     let x = (rect.center().x - galley.size().x / 2.0)
-                        .max(back.min_rect().right() + 8.0);
+                        .min(right_edge - 8.0 - galley.size().x)
+                        .max(from);
                     ui.painter().galley(
                         egui::pos2(x, rect.center().y - galley.size().y / 2.0),
                         galley,
@@ -314,12 +362,34 @@ impl MatterApp {
         if let Some(view) = chosen_view {
             self.set_view(view);
         }
+        if close_sheet {
+            self.close_detail();
+        }
+        if let Some(chosen) = chosen_command {
+            self.queued.push(chosen);
+        }
         if toggle_events {
             self.run_command(&ctx, MenuCommand::ShowEvents);
         }
         if let Some(mode) = chosen_mode.filter(|m| *m != self.model.mode) {
             self.set_mode(mode);
         }
+    }
+
+    /// La fiche qui remplace la page : (appareil, nom, ce que ses menus savent de lui).
+    fn fiche_in_bar(&self, ctx: &egui::Context) -> Option<(u64, String, commands::Subject)> {
+        let page = match self.view {
+            View::Devices => true,
+            View::Plan => !self.plan.is_editing(),
+            _ => false,
+        };
+        if !page || !self.connected() || !Self::detail_is_narrow(ctx) {
+            return None;
+        }
+        let id = self.selected_device()?;
+        let name = self.model.devices.get(&id)?.info.name.clone();
+        let subject = devices::subject_of(&self.model.devices, id, &self.expect, true)?;
+        Some((id, name, subject))
     }
 
     /// La pastille du mode : un clic ouvre les quatre choix avec leur effet, puis qui est à la

@@ -14,19 +14,19 @@ mod connections;
 mod customize;
 mod devices;
 mod events;
+mod fiche;
 mod native_menu;
 mod notify;
 mod plan;
 mod player;
 mod rules;
-mod sensors;
 mod settings;
+mod sheets;
 mod shell;
 mod snapshot;
 mod sync;
 mod temperatures;
 mod theme;
-mod thermometer;
 mod tile_icons;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -59,15 +59,6 @@ use protocol::wire::{
     ImportResponse, ImportSummary, ModeRequest, OnOffRequest, PairRequest, Snapshot, TextIds,
     WireEvent, WireStatus, HISTORY_MAX_LIMIT,
 };
-
-/// Ce que les vues d'un appareil demandent à l'application (elles ne parlent pas au réseau).
-#[derive(Default)]
-pub struct ViewRequests {
-    /// Relire l'historique après un échec.
-    pub retry: bool,
-    /// Exporter la température en CSV (fichier produit par le serveur).
-    pub export_csv: bool,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum View {
@@ -213,8 +204,6 @@ pub struct MatterApp {
     selected: Option<u64>,
     /// Commandes d'appareils qui viennent de partir : la tuile montre aussitôt ce qu'on attend.
     expect: HashMap<u64, devices::Expect>,
-    /// Nom et icône à enregistrer à la fin de l'image (choisis dans le panneau de détail).
-    pending_customize: Option<(u64, String, Option<Symbol>)>,
     code: String,
     pairing: Pairing,
     /// Feuille « Ajouter un appareil » (menu Fichier, ou bouton de l'état vide).
@@ -270,12 +259,13 @@ pub struct MatterApp {
     rules: rules::RulesView,
     /// Événements de détection (ticket n° 18), à côté de la mosaïque des caméras.
     events_view: events::EventsView,
-    /// Appareil dont l'effacement d'historique attend confirmation.
-    confirm_clear: Option<u64>,
-    /// Appareil dont l'oubli attend une confirmation.
-    confirm_forget: Option<u64>,
-    /// Nom et icône en cours de modification sur la fiche.
-    device_edit: Option<customize::DeviceEdit>,
+    /// La feuille « Renommer » : son brouillon.
+    rename: Option<customize::DeviceEdit>,
+    /// La feuille « Informations techniques » : l'appareil.
+    tech: Option<u64>,
+    /// Commandes choisies au clic droit ou par « ⋯ », exécutées hors du dessin (certaines ouvrent
+    /// une alerte qui attend la réponse).
+    queued: Vec<(MenuCommand, u64)>,
     /// Option `--device` : appareil à sélectionner quand il apparaîtra.
     select_on_arrival: Option<String>,
     data_dialog: Option<DataDialog>,
@@ -289,8 +279,6 @@ pub struct MatterApp {
     /// Les événements de la vue Caméras sont montrés (à côté de la mosaïque, ou à sa place
     /// sur une fenêtre étroite).
     events_shown: bool,
-    /// « Informations techniques… » : appareil dont la fiche doit les déplier.
-    open_tech: Option<u64>,
     /// Les alertes natives (remplacées dans les tests).
     ask: Box<dyn Fn(&confirm::Dialog) -> bool>,
     inform: Inform,
@@ -357,7 +345,6 @@ impl MatterApp {
             pending: HashMap::new(),
             selected: None,
             expect: HashMap::new(),
-            pending_customize: None,
             code: String::new(),
             pairing: Pairing::Idle,
             add_open: false,
@@ -367,7 +354,7 @@ impl MatterApp {
             error_preview_on_arrival: false,
             edit_plan_on_arrival: false,
             open_camera_on_arrival: None,
-            window: TimeWindow::Min15,
+            window: TimeWindow::Hour24,
             temp_window: TimeWindow::Hour24,
             temp_series: HashMap::new(),
             temp_hidden: HashSet::new(),
@@ -389,9 +376,9 @@ impl MatterApp {
             plan: plan::PlanView::new(),
             rules: rules::RulesView::new(),
             events_view: events::EventsView::new(),
-            confirm_clear: None,
-            confirm_forget: None,
-            device_edit: None,
+            rename: None,
+            tech: None,
+            queued: Vec::new(),
             select_on_arrival: None,
             data_dialog: None,
             connections: connections::Page::new(),
@@ -399,7 +386,6 @@ impl MatterApp {
             settings_requests: Vec::new(),
             focused_tile: None,
             events_shown: false,
-            open_tech: None,
             ask: Box::new(confirm::ask_native),
             inform: Box::new(confirm::inform_native),
             people: None,
@@ -551,7 +537,7 @@ impl MatterApp {
 
     /// L'appareil du menu « Appareil » : la fiche ouverte, sinon la tuile qui a le focus.
     fn subject_id(&self) -> Option<u64> {
-        let dialog = self.add_open || self.data_dialog.is_some() || self.close_prompt.is_some();
+        let dialog = self.sheet_open() || self.data_dialog.is_some() || self.close_prompt.is_some();
         if !self.connected() || dialog {
             return None;
         }
@@ -567,24 +553,9 @@ impl MatterApp {
     /// La situation, telle que `commands::availability` la lit.
     fn menu_context(&self, ctx: &egui::Context) -> MenuContext {
         let connected = self.connected();
-        let now = Instant::now();
         let subject = self.subject_id().and_then(|id| {
-            let d = self.model.devices.get(&id)?;
-            let tile = devices::tile_of(d, self.expect.get(&id).filter(|e| e.pending(d, now)));
-            let on = self
-                .expect
-                .get(&id)
-                .filter(|e| e.pending(d, now))
-                .and_then(|e| e.on)
-                .or_else(|| d.on_off());
-            Some(Subject {
-                on: (d.info.caps.on_off && !tile.dim).then(|| on.unwrap_or(false)),
-                cover: d.info.caps.cover,
-                can_stop: !devices::is_assumed_cover(d),
-                temperature: d.info.caps.temperature,
-                bridged: d.info.bridge.is_some(),
-                sheet_open: self.selected == Some(id),
-            })
+            let sheet_open = self.selected == Some(id);
+            devices::subject_of(&self.model.devices, id, &self.expect, sheet_open)
         });
         MenuContext {
             session_open: self.session_open(),
@@ -683,8 +654,7 @@ impl MatterApp {
             C::Refresh => self.refresh(),
             C::Bridge(id) => {
                 if self.model.devices.contains_key(&id) {
-                    self.set_view(View::Devices);
-                    self.select(id);
+                    self.show_sheet_of(id);
                 }
             }
             C::Fullscreen => {
@@ -739,33 +709,42 @@ impl MatterApp {
         }
     }
 
-    /// Une commande du menu « Appareil » sur l'appareil `id`.
+    /// La fiche de `id`, sur la vue où l'on est si elle en montre une (« ‹ Plan » depuis le
+    /// plan), sinon sur les appareils.
+    fn show_sheet_of(&mut self, id: u64) {
+        if !matches!(self.view, View::Devices | View::Plan) || self.plan.is_editing() {
+            self.set_view(View::Devices);
+        }
+        self.select(id);
+    }
+
+    /// Une commande d'appareil (menu « Appareil », clic droit, « ⋯ ») sur l'appareil `id`.
     fn run_device_command(&mut self, command: MenuCommand, id: u64) {
         use MenuCommand as C;
         let Some(device) = self.model.devices.get(&id) else {
             return;
         };
         let name = device.info.name.clone();
-        let edit = customize::DeviceEdit::from_info(&device.info);
+        // La feuille montre le nom affiché (le plan garde son champ vide et son indication).
+        let edit = customize::DeviceEdit {
+            name: name.clone(),
+            ..customize::DeviceEdit::from_info(&device.info)
+        };
         match command {
             C::ToggleOnOff => self.toggle_device(id),
             C::CoverOpen => self.set_cover(id, CoverCommand::Open),
             C::CoverStop => self.set_cover(id, CoverCommand::Stop),
             C::CoverClose => self.set_cover(id, CoverCommand::Close),
-            C::Rename => {
-                self.select(id);
-                self.device_edit = Some(edit);
-            }
+            C::ShowSheet => self.show_sheet_of(id),
+            C::ShowTemperatures => self.set_view(View::Temperatures),
+            C::Rename => self.rename = Some(edit),
             C::ExportCsv => {
                 // La fiche ouverte : c'est elle qui dit comment l'export s'est passé.
-                self.select(id);
+                self.show_sheet_of(id);
                 self.export_csv(id);
             }
             C::Retry => self.retry_device(id),
-            C::TechInfo => {
-                self.select(id);
-                self.open_tech = Some(id);
-            }
+            C::TechInfo => self.tech = Some(id),
             C::ClearHistory => {
                 let question = confirm::Confirmation::ClearHistory { name };
                 if (self.ask)(&question.dialog()) {
@@ -773,15 +752,49 @@ impl MatterApp {
                 }
             }
             C::Forget => {
-                let question = confirm::Confirmation::Forget { name };
-                let confirmed = (self.ask)(&question.dialog());
-                if !confirmed {
+                let question = if devices::bridge_ids(&self.model.devices).contains(&id) {
+                    let mut children: Vec<String> = self
+                        .model
+                        .devices
+                        .values()
+                        .filter(|d| d.info.bridge.is_some_and(|b| b.node_id == id))
+                        .map(|d| d.info.name.clone())
+                        .collect();
+                    children.sort_by_cached_key(|n| n.to_lowercase());
+                    confirm::Confirmation::ForgetBridge {
+                        name,
+                        devices: children,
+                    }
+                } else {
+                    confirm::Confirmation::Forget { name }
+                };
+                if !(self.ask)(&question.dialog()) {
                     return;
                 }
                 self.forget_device(id);
-                self.close_detail();
+                if self.selected == Some(id) {
+                    self.close_detail();
+                }
             }
             _ => {}
+        }
+    }
+
+    /// Les commandes choisies au clic droit ou par « ⋯ » depuis la dernière image : les mêmes
+    /// que celles de la barre, et refusées de la même façon si elles ne sont plus possibles.
+    fn run_queued(&mut self) {
+        for (command, id) in std::mem::take(&mut self.queued) {
+            let sheet_open = self.selected == Some(id);
+            let subject = devices::subject_of(&self.model.devices, id, &self.expect, sheet_open);
+            let cx = MenuContext {
+                session_open: self.session_open(),
+                connected: self.connected(),
+                subject,
+                ..Default::default()
+            };
+            if subject.is_some() && commands::availability(command, &cx).enabled {
+                self.run_device_command(command, id);
+            }
         }
     }
 
@@ -958,14 +971,14 @@ impl MatterApp {
 
     fn retry_device(&mut self, id: u64) {
         self.command(
-            "Reconnexion de l'appareil",
+            "Nouvel essai de l'appareil",
             Request::new("POST", format!("/api/devices/{id}/retry")),
         );
     }
 
     fn forget_device(&mut self, id: u64) {
         self.command(
-            "Oubli de l'appareil",
+            "Suppression de l'appareil",
             Request::new("DELETE", format!("/api/devices/{id}")),
         );
     }
@@ -1083,6 +1096,13 @@ impl MatterApp {
         }
         if let Some(id) = out.detail {
             self.select(id);
+        }
+        if let Some((command, id)) = out.command {
+            self.queued.push((command, id));
+        }
+        if let Some(floor) = out.plan_floor {
+            self.set_view(View::Plan);
+            self.plan.show_floor(floor);
         }
         if out.add {
             self.open_add();
@@ -1320,19 +1340,21 @@ impl MatterApp {
         let Some(device) = self.model.devices.get(&id) else {
             return;
         };
-        let metrics = metrics_for(&device.info.caps);
+        let caps = device.info.caps;
+        let metrics = metrics_for(&caps);
         if metrics.is_empty() {
             return;
         }
         let now = now_unix();
+        let window = fiche::history_window(caps, self.window);
         let entry = self.series.entry(id).or_default();
         if entry.loading.is_some()
             || entry.error.is_some()
-            || !needs_fetch(entry.fetched_since, self.window, now)
+            || !needs_fetch(entry.fetched_since, window, now)
         {
             return;
         }
-        let since = self.window.fetch_start(now);
+        let since = window.fetch_start(now);
         let list: Vec<&str> = metrics.iter().map(|m| m.key()).collect();
         let path = format!(
             "/api/devices/{id}/history?since={since:.0}&until={now:.0}&metrics={}&limit={HISTORY_MAX_LIMIT}",
@@ -1565,14 +1587,13 @@ impl MatterApp {
         }
         self.pairing = Pairing::Idle;
         self.code.clear();
-        self.confirm_clear = None;
-        self.confirm_forget = None;
-        self.device_edit = None;
+        self.rename = None;
+        self.tech = None;
+        self.queued.clear();
         self.selected = None;
         self.expect.clear();
         self.export_message = None;
         self.focused_tile = None;
-        self.open_tech = None;
         self.connections.load = connections::Load::Idle;
         self.connections.notice = None;
         // Le journal et les notifications partent avec la liaison, pas à chaque nouvel essai de
@@ -1771,17 +1792,15 @@ impl MatterApp {
             Change::Journal(line) | Change::Detection(line) => self.push_log(line),
             Change::PairingProgress(m) => self.pairing = Pairing::InProgress(m),
             Change::PairingDone { name, .. } => {
-                self.push_log(format!("Appairé : {name}"));
-                self.pairing = Pairing::Success(format!(
-                    "« {name} » est appairé. Lecture de sa description en cours…"
-                ));
-                self.toast("Appairage terminé", format!("« {name} » est appairé."));
+                self.push_log(format!("Ajouté : {name}"));
+                self.pairing = Pairing::Success(format!("« {name} » est ajouté."));
+                self.toast("Appareil ajouté", format!("« {name} » est ajouté."));
                 self.code.clear();
             }
             Change::PairingFailed { code, detail } => {
                 let text = api_message(code, detail.as_deref(), None, 0);
-                self.push_log(format!("Échec d'appairage : {text}"));
-                self.toast("Appairage échoué", text.clone());
+                self.push_log(format!("Ajout échoué : {text}"));
+                self.toast("Ajout échoué", text.clone());
                 self.pairing = Pairing::Failed(text);
                 self.code.clear();
             }
@@ -2361,7 +2380,7 @@ impl MatterApp {
         let Some(dest) = rfd::FileDialog::new()
             .set_title("Exporter en CSV")
             .set_file_name(format!(
-                "matter-{}-{}.csv",
+                "ostal-{}-{}.csv",
                 safe_name,
                 chrono::Local::now().format("%Y%m%d-%H%M%S")
             ))
@@ -2392,60 +2411,6 @@ impl MatterApp {
     // Dessin
     // -----------------------------------------------------------------------
 
-    fn pairing_panel(&mut self, ui: &mut egui::Ui) {
-        let p = *theme::palette(ui);
-        let busy = matches!(self.pairing, Pairing::InProgress(_)) || self.model.pairing_busy;
-        ui.label(
-            RichText::new("Code de l'app Maison : 11 chiffres, ou code QR « MT:… ».")
-                .color(p.text_secondary),
-        );
-        let response = ui.add_enabled(
-            !busy,
-            egui::TextEdit::singleline(&mut self.code)
-                .hint_text("1234-567-8901")
-                .desired_width(f32::INFINITY),
-        );
-        let enter = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        let ready = !busy && !self.code.trim().is_empty();
-        let clicked = ui
-            .add_enabled_ui(ready, |ui| theme::primary_button(ui, "Appairer"))
-            .inner
-            .clicked();
-        if !ready && !busy {
-            ui.label(
-                RichText::new("Saisissez le code pour continuer.")
-                    .size(12.0)
-                    .color(p.text_secondary),
-            );
-        }
-        if (clicked || enter) && ready {
-            let code = self.code.trim().to_string();
-            self.pair(code);
-        }
-        match &self.pairing {
-            Pairing::Idle => {
-                if busy {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label(RichText::new("Appairage en cours…").color(p.text_secondary));
-                    });
-                }
-            }
-            Pairing::InProgress(m) => {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(RichText::new(m).color(p.text_secondary));
-                });
-            }
-            Pairing::Success(m) => {
-                theme::state_word(ui, theme::StateWord::Ok, m);
-            }
-            Pairing::Failed(m) => {
-                theme::state_word(ui, theme::StateWord::Error, m);
-            }
-        }
-    }
-
     /// Entrer en mode Modifier ferme le détail : sélection, nom en cours, confirmation.
     fn sync_edit_mode(&mut self, was_editing: bool) {
         if !was_editing && self.plan.is_editing() {
@@ -2453,23 +2418,16 @@ impl MatterApp {
         }
     }
 
-    /// Ferme le panneau de détail (et ce qui s'y préparait).
+    /// Ferme la fiche.
     fn close_detail(&mut self) {
         self.selected = None;
-        self.device_edit = None;
-        self.confirm_clear = None;
-        self.confirm_forget = None;
         self.export_message = None;
     }
 
-    /// Ouvre le détail d'un appareil. Si ce n'est pas celui déjà ouvert, le nom en cours de
-    /// saisie, les confirmations (effacer, oublier) et le message d'export ne le suivent pas :
-    /// ils concernaient l'autre appareil.
+    /// Ouvre la fiche d'un appareil. Le message d'export ne suit pas sur un autre : il
+    /// concernait le précédent.
     fn select(&mut self, id: u64) {
         if self.selected != Some(id) {
-            self.device_edit = None;
-            self.confirm_clear = None;
-            self.confirm_forget = None;
             self.export_message = None;
         }
         self.selected = Some(id);
@@ -2491,516 +2449,6 @@ impl MatterApp {
     fn selected_device(&self) -> Option<u64> {
         self.selected
             .filter(|id| self.model.devices.contains_key(id))
-    }
-
-    /// Fenêtre ouverte par « + Ajouter » : l'appairage d'un appareil, dans une carte de 380 px
-    /// centrée sur un voile.
-    #[allow(deprecated)]
-    fn add_window(&mut self, ctx: &egui::Context) {
-        if !self.add_open {
-            return;
-        }
-        let screen = ctx.content_rect();
-        egui::Area::new(egui::Id::new("add_veil"))
-            .order(egui::Order::Middle)
-            .fixed_pos(screen.min)
-            .show(ctx, |ui| {
-                ui.painter().rect_filled(
-                    screen,
-                    0.0,
-                    Color32::from_rgba_unmultiplied(16, 35, 45, 107),
-                );
-                // Le voile avale les clics : rien ne se passe derrière la carte.
-                ui.allocate_rect(screen, egui::Sense::click_and_drag());
-            });
-        let mut close = false;
-        egui::Area::new(egui::Id::new("add_card"))
-            .order(egui::Order::Foreground)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .show(ctx, |ui| {
-                theme::card_frame(ui)
-                    .inner_margin(egui::Margin::same(22))
-                    .shadow(egui::Shadow {
-                        offset: [0, 8],
-                        blur: 24,
-                        spread: 0,
-                        color: Color32::from_black_alpha(64),
-                    })
-                    .show(ui, |ui| {
-                        ui.set_width(380.0 - 44.0);
-                        ui.spacing_mut().item_spacing.y = 10.0;
-                        let line = egui::Stroke::new(1.0, theme::palette(ui).line);
-                        let w = &mut ui.visuals_mut().widgets;
-                        w.inactive.bg_stroke = line;
-                        w.hovered.bg_stroke = line;
-                        ui.horizontal(|ui| {
-                            ui.label(
-                                RichText::new("Ajouter un appareil")
-                                    .size(theme::tokens().font.size.heading)
-                                    .strong(),
-                            );
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    if ui
-                                        .add(egui::Button::new("×").frame(false))
-                                        .on_hover_text("Fermer")
-                                        .clicked()
-                                    {
-                                        close = true;
-                                    }
-                                },
-                            );
-                        });
-                        self.pairing_panel(ui);
-                    });
-            });
-        if close {
-            self.add_open = false;
-        }
-    }
-
-    /// Échap ferme le panneau de détail. Pendant l'édition du nom (ou la confirmation
-    /// d'effacement), elle annule cela sans fermer le panneau.
-    fn detail_escape(&mut self, ctx: &egui::Context) {
-        // Échap appartient d'abord au menu, à la liste ou à la fenêtre ouverte au premier plan.
-        if self.selected_device().is_none()
-            || egui::Popup::is_any_open(ctx)
-            || self.add_open
-            || self.data_dialog.is_some()
-            || self.close_prompt.is_some()
-            || self.plan.has_window()
-            || !ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
-        {
-            return;
-        }
-        let editing = self.selected.is_some_and(|id| {
-            self.device_edit.as_ref().is_some_and(|e| e.node_id == id)
-                || self.confirm_clear == Some(id)
-                || self.confirm_forget == Some(id)
-        });
-        if editing {
-            self.device_edit = None;
-            self.confirm_clear = None;
-            self.confirm_forget = None;
-        } else {
-            self.close_detail();
-        }
-    }
-
-    /// Le détail est-il assez à l'étroit pour remplacer la grille plutôt que de se mettre à côté ?
-    fn detail_is_narrow(ctx: &egui::Context) -> bool {
-        ctx.content_rect().width() < theme::tokens().size.detail_narrow
-    }
-
-    /// Le panneau de détail, à droite de la vue (inspecteur) : redimensionnable, de la largeur
-    /// des tokens. Sur une fenêtre étroite il n'est pas dessiné ici : `detail_full` le met à la
-    /// place de la vue.
-    fn detail_panel(&mut self, ui: &mut egui::Ui, layout: &devices::Layout) {
-        if self.selected_device().is_none() {
-            return;
-        }
-        self.detail_escape(&ui.ctx().clone());
-        if self.selected_device().is_none() || Self::detail_is_narrow(ui.ctx()) {
-            return;
-        }
-        let size = theme::tokens().size;
-        let surface = theme::palette(ui).surface;
-        // Largeur fixe de 360 px, fond de carte : la grille passe alors à 4 colonnes.
-        egui::Panel::right("device_detail")
-            .resizable(false)
-            .exact_size(size.detail_panel)
-            .frame(
-                egui::Frame::new()
-                    .fill(surface)
-                    .inner_margin(egui::Margin::symmetric(18, 16)),
-            )
-            .show(ui, |ui| {
-                // 360 px moins les marges : rien ne doit élargir la fiche.
-                ui.set_max_width(size.detail_panel - 36.0);
-                self.details(ui, layout)
-            });
-    }
-
-    /// Fenêtre étroite : le détail prend toute la largeur, à la place de la vue. Rend `true` s'il
-    /// l'a dessiné.
-    fn detail_full(&mut self, ui: &mut egui::Ui, layout: &devices::Layout) -> bool {
-        if self.selected_device().is_none() || !Self::detail_is_narrow(ui.ctx()) {
-            return false;
-        }
-        self.details(ui, layout);
-        true
-    }
-
-    /// Le contenu du panneau : l'en-tête (icône, nom, pièce, valeur, commande principale), la
-    /// courbe seulement si l'appareil en a une, les actions, puis les infos techniques repliées.
-    fn details(&mut self, ui: &mut egui::Ui, layout: &devices::Layout) {
-        let Some(id) = self.selected else {
-            return;
-        };
-        // Appareils exposés par ce nœud, s'il est un pont (calculé avant d'emprunter la fiche).
-        let children: Vec<(u64, String, String)> = self
-            .model
-            .devices
-            .values()
-            .filter(|d| d.info.bridge.is_some_and(|b| b.node_id == id))
-            .map(|d| {
-                (
-                    d.info.node_id,
-                    format!("{} {}", plan::glyph(plan::icon_of(d)), d.info.name),
-                    d.summary(),
-                )
-            })
-            .collect();
-        let bridge_name = self.selected.and_then(|id| {
-            let link = self.model.devices.get(&id)?.info.bridge?;
-            Some(
-                self.model
-                    .devices
-                    .get(&link.node_id)
-                    .map_or_else(|| format!("{:016X}", link.node_id), |b| b.info.name.clone()),
-            )
-        });
-        let room_name = layout.room_of(id);
-        let show_tech = self.open_tech.take() == Some(id);
-        let expect = self.expect.get(&id).copied();
-        let Some(device) = self.model.devices.get_mut(&id) else {
-            return;
-        };
-        let fresh_edit = customize::DeviceEdit::from_info(&device.info);
-
-        let mut retry = false;
-        let mut forget = false;
-        let mut clear = false;
-        let mut customize = false;
-        let mut close = false;
-        let mut open_device = None;
-        let mut cover_command = None;
-        let mut switch_to = None;
-        let mut requests = ViewRequests::default();
-        let p = theme::palette(ui);
-        let t = theme::tokens();
-        let tile = devices::tile_of(device, expect.as_ref());
-        let caps = device.info.caps;
-        let has_curve = devices::has_curve(device);
-
-        // 1. En-tête : grande icône, nom, pièce ; la valeur en grand quand aucune courbe ne la
-        // montre déjà ; la commande principale (interrupteur) d'une lumière ou d'une prise.
-        ui.horizontal(|ui| {
-            let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(46.0), egui::Sense::hover());
-            tile_icons::paint(
-                ui.painter(),
-                rect.center(),
-                40.0,
-                tile.icon,
-                p,
-                if tile.dim { 0.5 } else { 1.0 },
-            );
-            ui.vertical(|ui| {
-                ui.label(
-                    RichText::new(&device.info.name)
-                        .size(t.font.size.heading + 2.0)
-                        .strong(),
-                );
-                ui.label(
-                    RichText::new(&room_name)
-                        .size(t.font.size.caption)
-                        .color(p.text_secondary),
-                );
-            });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                close = ui.button("Fermer").clicked();
-            });
-        });
-        if !has_curve {
-            if let Some(value) = &tile.value {
-                ui.label(
-                    RichText::new(value)
-                        .size(t.font.size.display)
-                        .color(if tile.value_warn { p.warn } else { p.text }),
-                );
-            }
-        }
-        // Le petit texte (humidité, pile…) ne double pas ce que la courbe montre déjà ; seul
-        // l'anormal reste.
-        if let Some((severity, text)) = tile
-            .small
-            .as_ref()
-            .filter(|(severity, _)| severity.is_some() || !has_curve)
-        {
-            let color = severity.map_or(p.text_secondary, |s| s.color(p));
-            ui.label(RichText::new(text).size(t.font.size.body).color(color));
-        }
-        if caps.on_off && !tile.dim {
-            let mut on = expect
-                .and_then(|e| e.on)
-                .or_else(|| device.on_off())
-                .unwrap_or(false);
-            ui.horizontal(|ui| {
-                if theme::toggle_switch(ui, &mut on, "Allumée").changed() {
-                    switch_to = Some(on);
-                }
-                ui.label(RichText::new("Allumer ou éteindre").color(p.text_secondary));
-            });
-        }
-        ui.add_space(t.space.sm);
-
-        // Tout ce qui est sous l'en-tête défile, dans la hauteur restante du panneau.
-        let window = &mut self.window;
-        let empty_series = DeviceSeries::default();
-        let series = self.series.get(&id).unwrap_or(&empty_series);
-        let export_message = &self.export_message;
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                // Un appareil injoignable : la raison et le délai du nouvel essai, en tête, pas
-                // repliés dans les infos techniques.
-                if let WireStatus::Unreachable { retry_in_s, .. } = &device.status {
-                    theme::banner_frame(ui, theme::Banner::Warn).show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.label(RichText::new("Appareil injoignable").strong());
-                        if let Some(why) = unreachable_text(&device.status) {
-                            ui.label(why);
-                        }
-                        if *retry_in_s > 0 {
-                            ui.label(format!("Nouvel essai automatique sous {retry_in_s} s."));
-                        }
-                    });
-                    ui.add_space(t.space.sm);
-                }
-
-                // 2. La courbe et les périodes, seulement si l'appareil en a une.
-                if caps.temperature {
-                    thermometer::show(ui, device, series, window, export_message, &mut requests);
-                    ui.separator();
-                }
-                if caps.contact {
-                    sensors::door(ui, device, series, window, &mut requests);
-                    ui.separator();
-                }
-                if caps.power || caps.energy {
-                    sensors::power(ui, device, series, window, &mut requests);
-                    ui.separator();
-                }
-                if caps.cover {
-                    cover_command = sensors::cover(ui, device, series, window, &mut requests);
-                    ui.separator();
-                }
-                if !children.is_empty() {
-                    ui.heading("Appareils exposés par ce pont");
-                    for (child_id, label, summary) in &children {
-                        ui.horizontal(|ui| {
-                            if ui.link(label).clicked() {
-                                open_device = Some(*child_id);
-                            }
-                            if !summary.is_empty() {
-                                ui.small(summary);
-                            }
-                        });
-                    }
-                    ui.separator();
-                }
-                if !caps.any()
-                    && children.is_empty()
-                    && (!device.info.device_types.is_empty() || device.last_seen.is_some())
-                {
-                    ui.label("Cet appareil n'expose aucune mesure suivie par cette application.");
-                } else if !caps.any() && children.is_empty() {
-                    ui.label(
-                        "Description de l'appareil pas encore lue (il est peut-être endormi).",
-                    );
-                }
-                // 3. Les actions de l'appareil.
-                ui.horizontal_wrapped(|ui| {
-                    retry = ui.button("Reconnecter").clicked();
-                    let editing = self.device_edit.as_ref().is_some_and(|e| e.node_id == id);
-                    if !editing
-                        && ui
-                            .button("Nom et icône")
-                            .on_hover_text("Personnaliser le nom et l'icône")
-                            .clicked()
-                    {
-                        customize = true;
-                    }
-                    if self.confirm_clear == Some(id) {
-                        ui.label("Effacer tout l'historique de cet appareil ?");
-                        clear = ui
-                            .button(RichText::new("Oui, effacer").color(p.error))
-                            .clicked();
-                        if ui.button("Annuler").clicked() {
-                            self.confirm_clear = None;
-                        }
-                    } else if ui
-                        .button("Effacer l'historique")
-                        .on_hover_text(
-                            "Supprime les mesures enregistrées sur le serveur pour cet appareil.",
-                        )
-                        .clicked()
-                    {
-                        self.confirm_clear = Some(id);
-                    }
-                    if device.info.bridge.is_none() {
-                        if self.confirm_forget == Some(id) {
-                            ui.label("Oublier cet appareil ?");
-                            forget = ui
-                                .button(RichText::new("Oui, oublier").color(p.error))
-                                .clicked();
-                            if ui.button("Annuler").clicked() {
-                                self.confirm_forget = None;
-                            }
-                        } else if ui
-                            .button("Oublier")
-                            .on_hover_text(
-                                "Retire l'appareil de cette application (il reste dans Apple Home).",
-                            )
-                            .clicked()
-                        {
-                            self.confirm_forget = Some(id);
-                        }
-                    }
-                });
-                let mut save = None;
-                if let Some(edit) = self.device_edit.as_mut().filter(|e| e.node_id == id) {
-                    match customize::editor(ui, edit, &device.info.device_name) {
-                        Some(customize::EditResult::Save) => save = Some(edit.clone()),
-                        Some(customize::EditResult::Cancel) => self.device_edit = None,
-                        None => {}
-                    }
-                }
-                if let Some(edit) = save {
-                    self.device_edit = None;
-                    self.pending_customize = Some((id, edit.name, edit.icon));
-                }
-
-                // 4. Infos techniques, repliées par défaut (dépliées par le menu Appareil).
-                let header = egui::CollapsingHeader::new("Infos techniques")
-                    .default_open(false)
-                    .open(show_tech.then_some(true))
-                    .show(ui, |ui| {
-                        let (status_color, status_text) = status_badge(p, &device.status);
-                        let kind = if device.info.device_types.is_empty() {
-                            "Type inconnu".to_string()
-                        } else {
-                            device.info.device_types.join(", ")
-                        };
-                        let now = now_unix();
-                        egui::Grid::new(("detail_info", id))
-                            .num_columns(2)
-                            .spacing([t.space.md, 3.0])
-                            .show(ui, |ui| {
-                                ui.label(RichText::new("État").color(p.text_secondary));
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.colored_label(status_color, format!("● {status_text}"));
-                                    if let WireStatus::Unreachable { retry_in_s, .. } =
-                                        &device.status
-                                    {
-                                        if *retry_in_s > 0 {
-                                            ui.label(format!(
-                                                "— nouvel essai automatique sous {retry_in_s} s"
-                                            ));
-                                        }
-                                    }
-                                });
-                                ui.end_row();
-                                if let Some(why) = unreachable_text(&device.status) {
-                                    ui.label("");
-                                    ui.small(RichText::new(why).color(p.text_secondary));
-                                    ui.end_row();
-                                }
-                                if let Some(b) = device.battery() {
-                                    let low = device.battery_low();
-                                    let color = if low || b < 20.0 { p.error } else { p.ok };
-                                    let warn = if low {
-                                        " — pile faible, à remplacer"
-                                    } else {
-                                        ""
-                                    };
-                                    ui.label(RichText::new("Pile").color(p.text_secondary));
-                                    ui.colored_label(color, format!("{b:.0} %{warn}"));
-                                    ui.end_row();
-                                }
-                                theme::detail_row(ui, "Type", kind);
-                                theme::detail_row(ui, "Nœud", format!("{id:016X}"));
-                                theme::detail_row(
-                                    ui,
-                                    "Dernière communication",
-                                    device.last_seen.map_or("jamais".into(), |t| ago(now - t)),
-                                );
-                                let meta: Vec<String> =
-                                    [device.info.vendor.clone(), device.info.product.clone()]
-                                        .into_iter()
-                                        .flatten()
-                                        .collect();
-                                if !meta.is_empty() {
-                                    theme::detail_row(ui, "Fabricant", meta.join(" — "));
-                                }
-                                if device.info.custom_name.is_some() {
-                                    theme::detail_row(
-                                        ui,
-                                        "Nom de l'appareil",
-                                        device.info.device_name.clone(),
-                                    );
-                                }
-                                if let (Some(link), Some(bridge_name)) =
-                                    (device.info.bridge, &bridge_name)
-                                {
-                                    ui.label(RichText::new("Exposé par").color(p.text_secondary));
-                                    ui.horizontal_wrapped(|ui| {
-                                        ui.label(format!(
-                                            "{bridge_name} (endpoint {})",
-                                            link.endpoint
-                                        ));
-                                        if ui.small_button("Voir le pont").clicked() {
-                                            open_device = Some(link.node_id);
-                                        }
-                                    });
-                                    ui.end_row();
-                                }
-                            });
-                    });
-                if show_tech {
-                    header.header_response.scroll_to_me(Some(egui::Align::Min));
-                }
-            });
-
-        if let Some(on) = switch_to {
-            self.set_on(id, on);
-        }
-        if requests.retry {
-            if let Some(s) = self.series.get_mut(&id) {
-                s.error = None;
-            }
-        }
-        if requests.export_csv {
-            self.export_csv(id);
-        }
-        if retry {
-            self.retry_device(id);
-        }
-        if let Some(command) = cover_command {
-            self.set_cover(id, command);
-        }
-        if let Some(other) = open_device {
-            self.select(other);
-        }
-        if customize {
-            self.device_edit = Some(fresh_edit);
-        }
-        if close {
-            self.close_detail();
-        }
-        if let Some((node, name, icon)) = self.pending_customize.take() {
-            self.customize(node, Some(name), icon);
-        }
-        if forget {
-            self.confirm_forget = None;
-            self.forget_device(id);
-            self.close_detail();
-        }
-        if clear {
-            self.confirm_clear = None;
-            self.clear_history(id);
-        }
     }
 
     /// Les notifications d'information : en haut à droite, sous les onglets, 320 px, 5 au plus.
@@ -3149,24 +2597,6 @@ fn describe_backup(s: &ImportSummary) -> String {
     text
 }
 
-fn status_badge(p: &theme::Palette, status: &WireStatus) -> (Color32, &'static str) {
-    match status {
-        WireStatus::Online => (p.ok, "Joignable"),
-        WireStatus::Connecting => (p.warn, "Connexion…"),
-        WireStatus::Unreachable { .. } => (p.error, "Injoignable"),
-    }
-}
-
-/// Raison affichée pour un appareil injoignable.
-fn unreachable_text(status: &WireStatus) -> Option<String> {
-    match status {
-        WireStatus::Unreachable { code, detail, .. } => {
-            Some(api_message(*code, detail.as_deref(), None, 0))
-        }
-        _ => None,
-    }
-}
-
 /// « il y a 12 s », « il y a 3 min », « il y a 2 h ».
 pub fn ago(secs: f64) -> String {
     let s = secs.max(0.0) as u64;
@@ -3185,6 +2615,7 @@ impl eframe::App for MatterApp {
         self.pump_network();
         self.run_settings_requests();
         self.pump_native_menu(ctx);
+        self.run_queued();
         if ctx.input(|i| i.viewport().close_requested())
             && matches!(self.on_close_requested(), CloseDecision::Ask(_))
         {
@@ -3248,7 +2679,7 @@ impl eframe::App for MatterApp {
             return;
         }
 
-        self.add_window(&ui.ctx().clone());
+        self.sheets(&ui.ctx().clone());
         if let Some(filter) = &self.open_camera_on_arrival {
             if let Some(c) = self
                 .model

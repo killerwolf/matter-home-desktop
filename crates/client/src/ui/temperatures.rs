@@ -6,8 +6,8 @@ use std::collections::HashSet;
 use eframe::egui::{self, RichText};
 use egui_plot::{GridMark, Line, Plot, PlotPoints, Points, Polygon, VLine};
 
+use super::fiche::local_time;
 use super::theme;
-use super::thermometer::local_time;
 use ostal_client::series::TimeWindow;
 use ostal_client::temperatures::{
     axis_label, local_offset_s, period_range, round_marks, value_at, y_label, y_marks,
@@ -126,7 +126,7 @@ pub fn show(
         }
         // Les périodes suivent les thermomètres ; elles passent à la ligne si la place manque.
         for w in TimeWindow::OVERVIEW {
-            ui.selectable_value(window, w, w.overview_label());
+            ui.selectable_value(window, w, w.label());
         }
         if status.loading > 0 {
             ui.spinner();

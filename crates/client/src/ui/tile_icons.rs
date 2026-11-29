@@ -3,6 +3,7 @@
 //! absent s'affiche en carré vide). Aplats et traits fins, sans ombre ni animation.
 
 use eframe::egui::{Color32, Painter, Pos2, Rect, Stroke, Vec2};
+use protocol::home::{OpeningKind, Symbol};
 
 use super::plan::opening::{self, OpeningIcon};
 use super::theme::Palette;
@@ -25,6 +26,23 @@ pub enum IconKind {
     /// Télécommande ou bouton : une icône neutre.
     Button,
     Generic,
+}
+
+/// L'icône d'un symbole choisi, au repos (« Renommer »).
+pub fn of_symbol(symbol: Symbol) -> IconKind {
+    match symbol {
+        Symbol::Door => IconKind::Opening(opening::opening_icon(OpeningKind::Door, Some(false))),
+        Symbol::Window => {
+            IconKind::Opening(opening::opening_icon(OpeningKind::Window, Some(false)))
+        }
+        Symbol::Shutter => IconKind::Shutter {
+            open_percent: Some(0.0),
+        },
+        Symbol::Light => IconKind::LightOff,
+        Symbol::Plug => IconKind::Plug { on: false },
+        Symbol::Thermometer => IconKind::Thermometer,
+        Symbol::Button => IconKind::Button,
+    }
 }
 
 /// Dessine l'icône, centrée en `center`, dans un carré de `size` pixels. `fade` (0 à 1) estompe

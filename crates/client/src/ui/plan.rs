@@ -616,6 +616,17 @@ impl PlanView {
     }
 
     /// Le nom de l'étage affiché.
+    /// Montre l'étage `id` (« Voir sur le plan »).
+    pub fn show_floor(&mut self, id: u64) {
+        if let Some(i) = self.plan.floors.iter().position(|f| f.id == id) {
+            if i != self.floor {
+                self.floor = i;
+                self.selection = None;
+                self.fit_pending = true;
+            }
+        }
+    }
+
     pub fn floor_name(&self) -> Option<String> {
         self.plan.floors.get(self.floor).map(|f| f.name.clone())
     }
@@ -2137,7 +2148,7 @@ mod tests {
         let lk = look(&item, &devices, pal());
         assert_eq!(
             (lk.fill, lk.value.as_deref()),
-            (pal().text_secondary, Some("injoignable"))
+            (pal().text_secondary, Some("ne répond plus"))
         );
 
         // L'icône de l'appareil prime sur un ancien pictogramme propre au plan.
