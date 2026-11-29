@@ -54,6 +54,26 @@ pub fn open(ctx: &egui::Context, id: u64) {
     });
 }
 
+/// La caméra ouverte en grand : (qualité haute, elle a aussi une vidéo allégée).
+pub fn quality(ctx: &egui::Context, model: &Model) -> Option<(bool, bool)> {
+    let state: PageState = ctx.data_mut(|d| d.get_temp(page_id()))?;
+    let camera = model.camera(state.open?)?;
+    Some((
+        detail_stream(camera, state.main) == StreamKind::Main,
+        camera.has_sub_stream,
+    ))
+}
+
+/// Passe la caméra ouverte de la qualité haute à la vidéo allégée, ou l'inverse.
+pub fn toggle_quality(ctx: &egui::Context, model: &Model) {
+    if let Some((high, _)) = quality(ctx, model) {
+        ctx.data_mut(|d| {
+            let state: &mut PageState = d.get_temp_mut_or_default(page_id());
+            state.main = !high;
+        });
+    }
+}
+
 fn page_id() -> egui::Id {
     egui::Id::unique("cameras-page-state")
 }

@@ -1,11 +1,9 @@
-//! Mes connexions (maquette Bureau-Mes-Connexions) : les téléphones et ordinateurs où le compte
-//! est ouvert, lus sur `GET /api/me/installations`, avec « Couper » (`DELETE`). La connexion de
-//! cette app porte « Cette app », sans bouton. Tout ce qui est « quoi dire » est pur et testé.
-//!
-//! La page n'est pas un onglet de la maison : on y va par Fichier › « Mes connexions… », et la barre
-//! d'onglets devient « ‹ Maison · Mes connexions » tant qu'on y est.
+//! Réglages › Connexions (maquette App-Reglages-connexions) : les téléphones et ordinateurs où le
+//! compte est ouvert, lus sur `GET /api/me/installations`, avec « Couper… » (`DELETE`, après une
+//! alerte). La connexion de cette app porte « Cette app », sans bouton. Ici aussi, « Comment ce Mac
+//! joint la maison » (Réglages › Serveur). Tout ce qui est « quoi dire » est pur et testé.
 
-use eframe::egui::{self, RichText};
+use eframe::egui::{self, Align, Layout, RichText};
 use protocol::wire::{
     connection_kind_label, last_seen_label, via_label, ConnectionView, ConnectionsResponse,
 };
@@ -14,7 +12,7 @@ use ostal_client::net::discovery::{Finder, Found};
 
 use super::theme;
 
-/// Comment ce Mac joint la maison, pour la carte « Comment ce Mac joint la maison ».
+/// Comment ce Mac joint la maison.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Route {
     /// L'adresse principale (celle de la maison), gardée dans le fichier de connexion.
@@ -41,7 +39,7 @@ pub enum Action {
     None,
     /// Relire la liste.
     Reload,
-    /// Couper la connexion `id` (déjà confirmée).
+    /// Couper la connexion `id` (à confirmer).
     Cut {
         id: String,
         name: String,
@@ -50,13 +48,9 @@ pub enum Action {
 
 pub struct Page {
     pub load: Load,
-    /// La connexion dont « Couper » attend une confirmation : (id, nom).
-    confirming: Option<(String, String)>,
     /// Un message sous la liste (« Connexion coupée. »).
     pub notice: Option<(bool, String)>,
-    /// « Détails » de la carte « Comment ce Mac joint la maison » est ouvert.
-    details: bool,
-    /// « Chercher à nouveau » : la recherche Bonjour lancée depuis la carte.
+    /// « Chercher à nouveau » : la recherche Bonjour en cours ou finie.
     finder: Option<Finder>,
 }
 
@@ -64,9 +58,7 @@ impl Page {
     pub fn new() -> Self {
         Self {
             load: Load::Idle,
-            confirming: None,
             notice: None,
-            details: false,
             finder: None,
         }
     }
@@ -84,239 +76,171 @@ impl Page {
         self.notice = Some((ok, text));
     }
 
-    /// Dessine la page : la liste, puis la note sur « Couper ».
-    pub fn show(
-        &mut self,
-        ui: &mut egui::Ui,
-        now: f64,
-        utc_offset_s: i64,
-        route: &Route,
-    ) -> Action {
+    /// La liste, une rangée par connexion.
+    pub fn show(&mut self, ui: &mut egui::Ui, now: f64, utc_offset_s: i64) -> Action {
         let p = *theme::palette(ui);
         let mut action = Action::None;
         if self.load == Load::Idle {
             action = Action::Reload;
         }
-        theme::card_frame(ui)
-            .inner_margin(egui::Margin::same(20))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(
-                    RichText::new("Mes connexions")
-                        .size(theme::tokens().font.size.heading)
-                        .strong(),
-                );
-                ui.label(
-                    RichText::new("Les téléphones et ordinateurs où votre compte est ouvert. Couper ferme la connexion tout de suite.")
-                        .color(p.text_secondary),
-                );
-                ui.add_space(10.0);
-                match &self.load {
-                    Load::Idle | Load::Loading => {
-                        ui.horizontal(|ui| {
-                            ui.spinner();
-                            ui.label("Chargement…");
-                        });
-                    }
-                    Load::Failed(text) => {
-                        ui.colored_label(p.error, text);
-                        if theme::secondary_button(ui, "Réessayer").clicked() {
-                            action = Action::Reload;
-                        }
-                    }
-                    Load::Ready(list) if list.is_empty() => {
-                        ui.label(
-                            RichText::new("Aucune connexion ouverte pour l'instant.")
-                                .color(p.text_secondary),
-                        );
-                    }
-                    Load::Ready(list) => {
-                        let list = list.clone();
-                        self.table(ui, &list, now, utc_offset_s, &mut action);
-                    }
-                }
-                if let Some((ok, text)) = &self.notice {
-                    ui.add_space(8.0);
-                    ui.colored_label(if *ok { p.ok } else { p.error }, text);
-                }
-            });
-        ui.add_space(12.0);
-        self.route_card(ui, route);
-        action
-    }
-
-    /// « Comment ce Mac joint la maison » : le réseau de la maison, Tailscale, et en « Détails »
-    /// les adresses et « Chercher à nouveau ».
-    fn route_card(&mut self, ui: &mut egui::Ui, route: &Route) {
-        let p = *theme::palette(ui);
-        theme::card_frame(ui)
-            .inner_margin(egui::Margin::same(20))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(
-                    RichText::new("Comment ce Mac joint la maison")
-                        .size(theme::tokens().font.size.heading)
-                        .strong(),
-                );
-                ui.label(
-                    RichText::new("Ostal Server se trouve tout seul sur le réseau de la maison. L'adresse Tailscale ne sert que hors de chez vous.")
-                        .color(p.text_secondary),
-                );
-                ui.add_space(8.0);
-                let at_home = route.via_remote == Some(false);
+        match &self.load {
+            Load::Idle | Load::Loading => {
                 ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        theme::state_word(
-                            ui,
-                            if at_home { theme::StateWord::Ok } else { theme::StateWord::Neutral },
-                            if at_home { "joignable" } else { "pas en ce moment" },
-                        );
-                        ui.label(RichText::new("Sur le réseau de la maison").strong());
-                        ui.label(
-                            RichText::new("Trouvé tout seul sur le réseau de la maison. Rien à taper.")
-                                .small()
-                                .color(p.text_secondary),
-                        );
-                    });
-                    ui.add_space(24.0);
-                    ui.vertical(|ui| {
-                        let on = !route.tailscale.is_empty();
-                        theme::state_word(
-                            ui,
-                            if on { theme::StateWord::Ok } else { theme::StateWord::Neutral },
-                            if on { "Activé" } else { "Pas encore" },
-                        );
-                        ui.label(RichText::new("À distance : par Tailscale").strong());
-                        ui.label(
-                            RichText::new(if on {
-                                "Hors de la maison, Ostal passe par Tailscale."
-                            } else {
-                                "Le serveur donne son adresse Tailscale à la prochaine connexion."
-                            })
-                            .small()
-                            .color(p.text_secondary),
-                        );
-                    });
+                    ui.spinner();
+                    ui.label("Chargement…");
                 });
-                ui.add_space(6.0);
-                let label = if self.details { "Détails ▾" } else { "Détails ▸" };
-                if ui
-                    .add(egui::Button::new(RichText::new(label).color(p.accent_text)).frame(false))
-                    .clicked()
-                {
-                    self.details = !self.details;
+            }
+            Load::Failed(text) => {
+                ui.colored_label(p.error, text);
+                if theme::secondary_button(ui, "Réessayer").clicked() {
+                    action = Action::Reload;
                 }
-                if self.details {
-                    let line = |ui: &mut egui::Ui, what: &str, value: &str| {
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new(what).color(p.text_secondary));
-                            ui.label(RichText::new(value).monospace());
-                        });
-                    };
-                    line(
-                        ui,
-                        "Adresse locale",
-                        route.primary.as_deref().unwrap_or("—"),
-                    );
-                    for url in &route.tailscale {
-                        line(ui, "Adresse Tailscale", url);
-                    }
-                    let searching = self.finder.as_ref().is_some_and(Finder::searching);
-                    if let Some(finder) = &self.finder {
-                        let found: Vec<Found> = finder.found();
-                        for f in &found {
-                            line(ui, "Trouvé", &format!("{} · {}", f.name, f.url()));
-                        }
-                        if found.is_empty() && !searching {
+            }
+            Load::Ready(list) if list.is_empty() => {
+                ui.label(RichText::new("Aucune connexion ouverte").color(p.text_secondary));
+            }
+            Load::Ready(list) => {
+                for c in list {
+                    ui.horizontal(|ui| {
+                        ui.vertical(|ui| {
+                            ui.set_width(ui.available_width() - 90.0);
+                            ui.label(RichText::new(&c.name).strong());
                             ui.label(
-                                RichText::new("Aucun Ostal Server trouvé sur ce réseau.")
+                                RichText::new(detail_line(c, now, utc_offset_s))
                                     .small()
                                     .color(p.text_secondary),
                             );
-                        }
-                    }
-                    ui.horizontal(|ui| {
-                        if ui
-                            .add_enabled(!searching, egui::Button::new("Chercher à nouveau"))
-                            .clicked()
-                        {
-                            let ctx = ui.ctx().clone();
-                            self.finder = Some(Finder::start(std::sync::Arc::new(move || {
-                                ctx.request_repaint()
-                            })));
-                        }
-                        if searching {
-                            ui.spinner();
-                        }
-                    });
-                }
-            });
-    }
-
-    fn table(
-        &mut self,
-        ui: &mut egui::Ui,
-        list: &[ConnectionView],
-        now: f64,
-        utc_offset_s: i64,
-        action: &mut Action,
-    ) {
-        let p = *theme::palette(ui);
-        egui::Grid::new("my-connections")
-            .num_columns(4)
-            .spacing([28.0, 10.0])
-            .show(ui, |ui| {
-                for head in ["Téléphone ou ordinateur", "Dernier accès", "Où", ""] {
-                    ui.label(RichText::new(head).small().color(p.text_secondary));
-                }
-                ui.end_row();
-                for c in list {
-                    ui.vertical(|ui| {
-                        ui.label(RichText::new(&c.name).strong());
-                        ui.label(
-                            RichText::new(connection_kind_label(c.kind, c.device, c.unknown))
-                                .small()
-                                .color(p.text_secondary),
-                        );
-                    });
-                    ui.label(last_seen_label(c.last_seen, now, utc_offset_s));
-                    ui.label(via_label(c.via));
-                    if c.current {
-                        ui.label(RichText::new("Cette app").small().color(p.text_secondary));
-                    } else if self.confirming.as_ref().is_some_and(|(id, _)| *id == c.id) {
-                        // Confirmation sur place : [Couper] rouge, [Annuler] par défaut.
-                        ui.horizontal(|ui| {
-                            if theme::destructive_button(ui, "Couper").clicked() {
-                                *action = Action::Cut {
+                        });
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if c.current {
+                                ui.label(
+                                    RichText::new("Cette app").small().color(p.text_secondary),
+                                );
+                            } else if theme::secondary_button(ui, "Couper…").clicked() {
+                                action = Action::Cut {
                                     id: c.id.clone(),
                                     name: c.name.clone(),
                                 };
-                                self.confirming = None;
-                            }
-                            if theme::secondary_button(ui, "Annuler").clicked() {
-                                self.confirming = None;
                             }
                         });
-                    } else if theme::secondary_button(ui, "Couper").clicked() {
-                        self.confirming = Some((c.id.clone(), c.name.clone()));
-                    }
-                    ui.end_row();
+                    });
+                    ui.separator();
                 }
-            });
-        ui.add_space(8.0);
-        if let Some((_, name)) = &self.confirming {
-            ui.colored_label(
-                p.error,
-                format!("Couper « {name} » ? Il devra se reconnecter avec son identifiant et son mot de passe."),
-            );
-        } else {
-            ui.label(
-                RichText::new("Une connexion coupée ne peut plus rien faire : ses raccourcis cessent de marcher. Ce téléphone ou cet ordinateur devra se reconnecter avec son identifiant et son mot de passe.")
-                    .small()
-                    .color(p.text_secondary),
-            );
+            }
         }
+        if let Some((ok, text)) = &self.notice {
+            ui.add_space(8.0);
+            ui.colored_label(if *ok { p.ok } else { p.error }, text);
+        }
+        action
     }
+
+    /// « Comment ce Mac joint la maison » : l'adresse sur le réseau de la maison, l'adresse
+    /// Tailscale, chacune avec « Copier », et « Chercher à nouveau ».
+    pub fn route_rows(&mut self, ui: &mut egui::Ui, route: &Route, connected: bool) {
+        let p = *theme::palette(ui);
+        let row = |ui: &mut egui::Ui, what: &str, url: Option<&str>, state: &str, good: bool| {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.set_width(ui.available_width() - 170.0);
+                    ui.label(what);
+                    if let Some(url) = url {
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(super::server_address(url))
+                                    .monospace()
+                                    .small()
+                                    .color(p.text_secondary),
+                            )
+                            .truncate(),
+                        );
+                    }
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if let Some(url) = url {
+                        if theme::secondary_button(ui, "Copier").clicked() {
+                            ui.ctx().copy_text(super::server_address(url));
+                        }
+                    }
+                    ui.label(RichText::new(state).small().color(if good {
+                        p.ok
+                    } else {
+                        p.text_secondary
+                    }));
+                });
+            });
+        };
+        let (home, away) = route_words(route, connected);
+        row(
+            ui,
+            "Sur le réseau de la maison",
+            route.primary.as_deref(),
+            home,
+            home == "Répond",
+        );
+        if route.tailscale.is_empty() {
+            row(ui, "À distance, par Tailscale", None, away, false);
+        } else {
+            for url in &route.tailscale {
+                row(ui, "À distance, par Tailscale", Some(url), away, true);
+            }
+        }
+        let searching = self.finder.as_ref().is_some_and(Finder::searching);
+        if let Some(finder) = &self.finder {
+            let found: Vec<Found> = finder.found();
+            for line in super::settings::found_lines(&found) {
+                ui.label(RichText::new(line).small().color(p.text_secondary));
+            }
+            if found.is_empty() && !searching {
+                ui.label(
+                    RichText::new("Aucun Ostal Server sur ce réseau")
+                        .small()
+                        .color(p.text_secondary),
+                );
+            }
+        }
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(!searching, egui::Button::new("Chercher à nouveau"))
+                .clicked()
+            {
+                let ctx = ui.ctx().clone();
+                self.finder = Some(Finder::start(std::sync::Arc::new(move || {
+                    ctx.request_repaint()
+                })));
+            }
+            if searching {
+                ui.spinner();
+            }
+        });
+    }
+}
+
+/// L'état de chaque chemin : (réseau de la maison, Tailscale).
+fn route_words(route: &Route, connected: bool) -> (&'static str, &'static str) {
+    let used = route.via_remote.filter(|_| connected);
+    let home = match used {
+        Some(false) => "Répond",
+        Some(true) => "Pas en ce moment",
+        None if route.primary.is_some() => "Ne répond plus",
+        None => "",
+    };
+    let away = match (route.tailscale.is_empty(), used) {
+        (true, _) => "Pas encore",
+        (false, Some(true)) => "Utilisé",
+        (false, _) => "Actif",
+    };
+    (home, away)
+}
+
+/// « App web · 18:31 · sur place ».
+fn detail_line(c: &ConnectionView, now: f64, utc_offset_s: i64) -> String {
+    format!(
+        "{} · {} · {}",
+        connection_kind_label(c.kind, c.device, c.unknown),
+        last_seen_label(c.last_seen, now, utc_offset_s),
+        via_label(c.via)
+    )
 }
 
 /// Cette app d'abord, puis la plus récente.
@@ -366,6 +290,21 @@ mod tests {
         ]);
         let ids: Vec<&str> = out.iter().map(|c| c.id.as_str()).collect();
         assert_eq!(ids, ["c", "b", "a"]);
+    }
+
+    #[test]
+    fn the_route_words_follow_the_path_in_use() {
+        let mut route = Route {
+            primary: Some("https://192.168.1.20:8443".into()),
+            tailscale: Vec::new(),
+            via_remote: Some(false),
+        };
+        assert_eq!(route_words(&route, true), ("Répond", "Pas encore"));
+        route.tailscale = vec!["https://maison.exemple.ts.net".into()];
+        assert_eq!(route_words(&route, true), ("Répond", "Actif"));
+        route.via_remote = Some(true);
+        assert_eq!(route_words(&route, true), ("Pas en ce moment", "Utilisé"));
+        assert_eq!(route_words(&route, false), ("Ne répond plus", "Actif"));
     }
 
     #[test]

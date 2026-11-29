@@ -28,6 +28,12 @@ const HANDLE_SIZE: f32 = 10.0;
 const MIN_SCALE: f32 = 10.0;
 const MAX_SCALE: f32 = 250.0;
 
+/// Les gestes du plan (palette de la modification, et Aide › Gestes du plan).
+pub const GESTURES: &str = "Glissez un élément sur le plan. Déplacez une pièce en la faisant \
+    glisser ; redimensionnez-la par son coin bas-droit. Les objets posés dans une pièce la \
+    suivent. Suppr retire la sélection. Molette ou pincement : zoom ; glisser dans le vide : \
+    déplacer la vue.";
+
 /// Ce que l'on fait glisser depuis la palette vers le plan.
 #[derive(Debug, Clone, Copy)]
 enum Payload {
@@ -99,6 +105,8 @@ pub struct PlanView {
     /// Suivi de la synchronisation avec le serveur (dernière modification gagnante).
     sync: SyncState<HomePlan>,
     confirm_delete_floor: bool,
+    /// « Renommer l'étage… » : donner le focus au champ du nom.
+    focus_floor_name: bool,
     /// Brouillon du nom et de l'icône de l'appareil sélectionné.
     device_edit: Option<DeviceEdit>,
     /// Caméra dont le direct est ouvert dans une fenêtre (clic en consultation).
@@ -567,6 +575,7 @@ impl PlanView {
             dirty: false,
             sync: SyncState::with_check(plan_problem),
             confirm_delete_floor: false,
+            focus_floor_name: false,
             device_edit: None,
             live_camera: None,
         }
@@ -581,6 +590,46 @@ impl PlanView {
     /// Le mode Modifier est actif.
     pub fn is_editing(&self) -> bool {
         self.edit
+    }
+
+    /// « Modifier le plan » / « Terminer ».
+    pub fn toggle_editing(&mut self) {
+        self.edit = !self.edit;
+        self.selection = None;
+        self.confirm_delete_floor = false;
+    }
+
+    /// Une pièce ou un objet est sélectionné.
+    pub fn has_selection(&self) -> bool {
+        self.selection.is_some()
+    }
+
+    /// « Ajuster le plan » : tout le plan dans la vue, au prochain dessin.
+    pub fn fit_view(&mut self) {
+        self.fit_pending = true;
+    }
+
+    /// « Renommer l'étage… » : le champ du nom, en modification, prend le focus.
+    pub fn rename_floor(&mut self) {
+        self.start_editing();
+        self.focus_floor_name = true;
+    }
+
+    /// Le nom de l'étage affiché.
+    pub fn floor_name(&self) -> Option<String> {
+        self.plan.floors.get(self.floor).map(|f| f.name.clone())
+    }
+
+    /// Supprime l'étage affiché et son contenu (déjà confirmé). Le dernier reste.
+    pub fn delete_floor(&mut self) {
+        if self.plan.floors.len() <= 1 || self.floor >= self.plan.floors.len() {
+            return;
+        }
+        self.plan.floors.remove(self.floor);
+        self.floor = self.floor.saturating_sub(1);
+        self.selection = None;
+        self.confirm_delete_floor = false;
+        self.sync.mark_changed(Instant::now());
     }
 
     /// Le plan tel qu'il est affiché (brouillon local compris).
@@ -877,12 +926,10 @@ impl PlanView {
                 "✏ Modifier le plan"
             };
             if ui.selectable_label(self.edit, label).clicked() {
-                self.edit = !self.edit;
-                self.selection = None;
-                self.confirm_delete_floor = false;
+                self.toggle_editing();
             }
             if ui.button("Recentrer").clicked() {
-                self.fit_pending = true;
+                self.fit_view();
             }
         });
         if !self.edit {
@@ -906,13 +953,13 @@ impl PlanView {
             }
             ui.label("Nom de l'étage :");
             let floor = self.floor;
-            if ui
-                .add(
-                    egui::TextEdit::singleline(&mut self.plan.floors[floor].name)
-                        .desired_width(140.0),
-                )
-                .changed()
-            {
+            let name = ui.add(
+                egui::TextEdit::singleline(&mut self.plan.floors[floor].name).desired_width(140.0),
+            );
+            if std::mem::take(&mut self.focus_floor_name) {
+                name.request_focus();
+            }
+            if name.changed() {
                 self.dirty = true;
             }
             if self.plan.floors.len() > 1 {
@@ -1187,12 +1234,7 @@ impl PlanView {
         }
         ui.add_space(8.0);
         ui.separator();
-        ui.small(
-            "Glissez un élément sur le plan. Déplacez une pièce en la faisant glisser ; \
-             redimensionnez-la par son coin bas-droit. Les objets posés dans une pièce \
-             la suivent. Suppr retire la sélection. Molette ou pincement : zoom ; \
-             glisser dans le vide : déplacer la vue.",
-        );
+        ui.small(GESTURES);
         action
     }
 

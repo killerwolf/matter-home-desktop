@@ -7,6 +7,8 @@
 
 mod camera_text;
 mod cameras;
+mod commands;
+mod confirm;
 mod connect;
 mod connections;
 mod customize;
@@ -18,6 +20,7 @@ mod plan;
 mod player;
 mod rules;
 mod sensors;
+mod settings;
 mod shell;
 mod snapshot;
 mod sync;
@@ -40,6 +43,7 @@ pub use ostal_client::model::Device;
 pub fn apply_theme(ctx: &egui::Context) {
     theme::apply(ctx);
 }
+use commands::{EditCommand, MenuCommand, MenuContext, Screen, Subject};
 use ostal_client::model::{Change, Model};
 use ostal_client::net::error::api_message;
 use ostal_client::net::files::MAX_BACKUP_BYTES;
@@ -72,8 +76,6 @@ enum View {
     Temperatures,
     Cameras,
     Rules,
-    /// Mes connexions : hors de la barre d'onglets (Fichier › Mes connexions…).
-    Connections,
 }
 
 impl View {
@@ -94,7 +96,6 @@ impl View {
             View::Rules => "Automatisations",
             View::Temperatures => "Températures",
             View::Cameras => "Caméras",
-            View::Connections => "Mes connexions",
         }
     }
 }
@@ -154,7 +155,7 @@ enum Pending {
         bytes: Arc<Vec<u8>>,
     },
     ImportApply,
-    /// La liste de « Mes connexions ».
+    /// La liste de Réglages › Connexions.
     Connections,
     /// Couper une connexion (son nom, pour le dire).
     CutConnection {
@@ -201,6 +202,9 @@ const TOAST_LIFETIME: Duration = Duration::from_secs(20);
 const MAX_TOASTS: usize = 5;
 /// Attente maximale des réponses du plan et des règles à la fermeture de la fenêtre.
 const EXIT_FLUSH: Duration = Duration::from_millis(1500);
+
+/// Montre une aide courte : (titre, texte).
+type Inform = Box<dyn Fn(&str, &str)>;
 
 pub struct MatterApp {
     backend: Backend,
@@ -249,7 +253,7 @@ pub struct MatterApp {
     /// Courbes calculées, avec la clé qui les a produites.
     temp_cache: Option<(TempCacheKey, Vec<temperatures::Curve>)>,
     export_message: Option<(bool, String)>,
-    /// Barre de menus native (macOS) ; `None` ailleurs, le menu Fichier reste alors dans la fenêtre.
+    /// Barre de menus native (macOS) ; `None` ailleurs, les menus sont alors dans la fenêtre.
     native_menu: Option<native_menu::NativeMenu>,
     /// Événements du menu Édition, injectés dans la prochaine image d'egui.
     edit_events: Vec<egui::Event>,
@@ -259,8 +263,7 @@ pub struct MatterApp {
     error_retry: Option<(&'static str, Request)>,
     /// Les commandes en vol (de quoi les renvoyer si elles échouent), par numéro de requête.
     sent_commands: HashMap<u64, Request>,
-    /// Le journal est déplié (replié sur une ligne par défaut).
-    log_open: bool,
+    /// Journal de la session (Réglages › Journal).
     log: VecDeque<String>,
     toasts: Vec<Toast>,
     view: View,
@@ -277,8 +280,20 @@ pub struct MatterApp {
     /// Option `--device` : appareil à sélectionner quand il apparaîtra.
     select_on_arrival: Option<String>,
     data_dialog: Option<DataDialog>,
-    /// La page « Mes connexions ».
+    /// Réglages › Connexions, et « Comment ce Mac joint la maison ».
     connections: connections::Page,
+    /// La fenêtre Réglages, ouverte ou non, et ce qu'elle demande.
+    settings: Option<settings::Settings>,
+    settings_requests: Vec<settings::Request>,
+    /// La tuile qui a le focus du clavier : le menu « Appareil » agit sur elle.
+    focused_tile: Option<u64>,
+    /// La colonne Événements de la vue Caméras est montrée.
+    events_shown: bool,
+    /// « Informations techniques… » : appareil dont la fiche doit les déplier.
+    open_tech: Option<u64>,
+    /// Les alertes natives (remplacées dans les tests).
+    ask: Box<dyn Fn(&confirm::Dialog) -> bool>,
+    inform: Inform,
     /// Qui est à la maison, lu toutes les minutes ; `None` : rien à montrer (pas de box, ou serveur
     /// plus ancien qui n'a pas la route : alors on ne redemande plus).
     people: Option<protocol::presence::PeopleView>,
@@ -366,7 +381,6 @@ impl MatterApp {
             error_banner: None,
             error_retry: None,
             sent_commands: HashMap::new(),
-            log_open: false,
             log: VecDeque::new(),
             toasts: Vec::new(),
             view: View::Devices,
@@ -379,6 +393,13 @@ impl MatterApp {
             select_on_arrival: None,
             data_dialog: None,
             connections: connections::Page::new(),
+            settings: None,
+            settings_requests: Vec::new(),
+            focused_tile: None,
+            events_shown: true,
+            open_tech: None,
+            ask: Box::new(confirm::ask_native),
+            inform: Box::new(confirm::inform_native),
             people: None,
             people_asked: None,
             people_pending: false,
@@ -481,48 +502,331 @@ impl MatterApp {
         )
     }
 
-    /// Menu natif : grise les éléments selon la connexion, puis traite les clics reçus. Mêmes
-    /// fonctions que l'ancien menu de la fenêtre.
+    /// Menu natif : recopie l'état des éléments, puis traite les clics reçus.
     fn pump_native_menu(&mut self, ctx: &egui::Context) {
-        let state = native_menu::FileMenuState::new(self.connected(), self.session_open());
-        let Some(menu) = self.native_menu.as_mut() else {
+        let Some(menu) = self.native_menu.as_ref() else {
             return;
         };
-        menu.set_state(state);
-        menu.set_account(self.account.as_deref());
-        let mut commands = Vec::new();
+        let mut received = Vec::new();
         while let Some(command) = menu.try_recv() {
-            commands.push(command);
+            received.push(command);
         }
-        for command in commands {
+        for command in received {
             // Un clic arrivé juste après le grisage de l'élément est ignoré.
-            if !state.allows(command) {
-                continue;
+            let cx = self.menu_context(ctx);
+            if commands::availability(command, &cx).enabled {
+                self.run_command(ctx, command);
             }
-            match command {
-                native_menu::MenuCommand::Export => self.export_data(),
-                native_menu::MenuCommand::Import => self.import_data(),
-                native_menu::MenuCommand::Connections => {
+        }
+        self.sync_menu(ctx);
+    }
+
+    /// Grise, coche et nomme les éléments de la barre de menus selon la situation.
+    fn sync_menu(&mut self, ctx: &egui::Context) {
+        if self.native_menu.is_none() {
+            return;
+        }
+        let cx = self.menu_context(ctx);
+        let states = commands::all_commands()
+            .into_iter()
+            .map(|c| (c, commands::availability(c, &cx)))
+            .collect();
+        let mut bridges: Vec<(u64, String)> = devices::bridge_ids(&self.model.devices)
+            .into_iter()
+            .filter_map(|id| Some((id, self.model.devices.get(&id)?.info.name.clone())))
+            .collect();
+        bridges.sort_by_cached_key(|(id, name)| (name.to_lowercase(), *id));
+        if let Some(menu) = self.native_menu.as_mut() {
+            menu.set_states(states);
+            menu.set_bridges(bridges);
+        }
+    }
+
+    /// L'appareil du menu « Appareil » : la fiche ouverte, sinon la tuile qui a le focus.
+    fn subject_id(&self) -> Option<u64> {
+        let dialog = self.add_open || self.data_dialog.is_some() || self.close_prompt.is_some();
+        if !self.connected() || dialog {
+            return None;
+        }
+        match self.view {
+            View::Devices => self.selected_device().or(self
+                .focused_tile
+                .filter(|id| self.model.devices.contains_key(id))),
+            View::Plan if !self.plan.is_editing() => self.selected_device(),
+            _ => None,
+        }
+    }
+
+    /// La situation, telle que `commands::availability` la lit.
+    fn menu_context(&self, ctx: &egui::Context) -> MenuContext {
+        let connected = self.connected();
+        let now = Instant::now();
+        let subject = self.subject_id().and_then(|id| {
+            let d = self.model.devices.get(&id)?;
+            let tile = devices::tile_of(d, self.expect.get(&id).filter(|e| e.pending(d, now)));
+            let on = self
+                .expect
+                .get(&id)
+                .filter(|e| e.pending(d, now))
+                .and_then(|e| e.on)
+                .or_else(|| d.on_off());
+            Some(Subject {
+                on: (d.info.caps.on_off && !tile.dim).then(|| on.unwrap_or(false)),
+                cover: d.info.caps.cover,
+                can_stop: !devices::is_assumed_cover(d),
+                temperature: d.info.caps.temperature,
+                bridged: d.info.bridge.is_some(),
+                sheet_open: self.selected == Some(id),
+            })
+        });
+        MenuContext {
+            session_open: self.session_open(),
+            connected,
+            mode: (connected && self.model.has_mode).then_some(self.model.mode),
+            screen: match self.view {
+                View::Devices => Screen::Devices,
+                View::Plan => Screen::Plan,
+                View::Temperatures => Screen::Temperatures,
+                View::Cameras => Screen::Cameras,
+                View::Rules => Screen::Rules,
+            },
+            subject,
+            plan_editing: self.plan.is_editing(),
+            plan_selection: self.plan.has_selection(),
+            floors: self.plan.plan().floors.len(),
+            camera: cameras::quality(ctx, &self.model),
+            events_shown: self.events_shown,
+            text_focus: ctx.text_edit_focused(),
+            fullscreen: ctx.input(|i| i.viewport().fullscreen == Some(true)),
+        }
+    }
+
+    /// Change de vue, comme un clic sur son onglet.
+    fn set_view(&mut self, view: View) {
+        if view != self.view {
+            self.close_detail();
+            self.focused_tile = None;
+            self.view = view;
+        }
+    }
+
+    /// Exécute une commande des menus.
+    fn run_command(&mut self, ctx: &egui::Context, command: MenuCommand) {
+        use MenuCommand as C;
+        let root = egui::ViewportId::ROOT;
+        if command.needs_main_window() {
+            ctx.send_viewport_cmd_to(root, egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd_to(root, egui::ViewportCommand::Focus);
+        }
+        match command {
+            C::Settings => self.open_settings(ctx, None),
+            C::ShowJournal => self.open_settings(ctx, Some(settings::Pane::Journal)),
+            C::Logout => self.log_out(),
+            C::Quit => {
+                // Fenêtre visible et au premier plan : la question « modifications non
+                // envoyées » doit pouvoir s'afficher.
+                ctx.send_viewport_cmd_to(root, egui::ViewportCommand::Minimized(false));
+                ctx.send_viewport_cmd_to(root, egui::ViewportCommand::Focus);
+                ctx.send_viewport_cmd_to(root, egui::ViewportCommand::Close);
+            }
+            // La barre native ferme elle-même la fenêtre au premier plan ; ceci ne sert qu'aux
+            // menus dessinés dans la fenêtre.
+            C::CloseWindow => ctx.send_viewport_cmd_to(root, egui::ViewportCommand::Close),
+            C::AddDevice => self.open_add(),
+            C::NewRule => {
+                self.set_view(View::Rules);
+                self.rules.new_rule();
+            }
+            C::SaveBackup => self.export_data(),
+            C::RestoreBackup => self.import_data(),
+            C::Edit(edit) => {
+                let clipboard = match edit {
+                    EditCommand::Paste => {
+                        self.native_menu.as_ref().and_then(|m| m.clipboard_text())
+                    }
+                    _ => None,
+                };
+                self.edit_events
+                    .extend(native_menu::edit_events(edit, clipboard));
+                ctx.request_repaint();
+            }
+            C::ShowDevices => self.set_view(View::Devices),
+            C::ShowPlan => self.set_view(View::Plan),
+            C::ShowCameras => self.set_view(View::Cameras),
+            C::ShowTemperatures => self.set_view(View::Temperatures),
+            C::ShowRules => self.set_view(View::Rules),
+            C::ShowSheet => {
+                if let Some(id) = self.subject_id() {
+                    self.select(id);
+                }
+            }
+            C::ShowEvents => {
+                if self.view != View::Cameras {
+                    self.set_view(View::Cameras);
+                    self.events_shown = true;
+                } else {
+                    self.events_shown = !self.events_shown;
+                }
+            }
+            C::HighQuality => cameras::toggle_quality(ctx, &self.model),
+            C::FitPlan => self.plan.fit_view(),
+            C::Refresh => self.refresh(),
+            C::Bridge(id) => {
+                if self.model.devices.contains_key(&id) {
+                    self.set_view(View::Devices);
+                    self.select(id);
+                }
+            }
+            C::Fullscreen => {
+                let full = ctx.input(|i| i.viewport().fullscreen == Some(true));
+                ctx.send_viewport_cmd_to(root, egui::ViewportCommand::Fullscreen(!full));
+            }
+            C::Mode(mode) => {
+                if mode != self.model.mode {
+                    self.set_mode(mode);
+                }
+            }
+            C::EditPlan => {
+                if self.view == View::Plan {
+                    self.plan.toggle_editing();
+                } else {
+                    self.set_view(View::Plan);
+                    self.plan.start_editing();
+                }
+                if self.plan.is_editing() {
                     self.close_detail();
-                    self.connections.notice = None;
-                    self.view = View::Connections;
-                    self.load_connections();
-                }
-                native_menu::MenuCommand::Logout => self.backend.logout(),
-                native_menu::MenuCommand::Quit => {
-                    // Fenêtre visible et au premier plan : la question « modifications non
-                    // envoyées » doit pouvoir s'afficher.
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                }
-                native_menu::MenuCommand::Edit(edit) => {
-                    let clipboard = self.native_menu.as_ref().and_then(|m| m.clipboard_text());
-                    self.edit_events
-                        .extend(native_menu::edit_events(edit, clipboard));
-                    ctx.request_repaint();
                 }
             }
+            C::RenameFloor => {
+                self.set_view(View::Plan);
+                self.close_detail();
+                self.plan.rename_floor();
+            }
+            C::DeleteFloor => {
+                self.set_view(View::Plan);
+                if let Some(name) = self.plan.floor_name() {
+                    if (self.ask)(&confirm::Confirmation::DeleteFloor { name }.dialog()) {
+                        self.plan.delete_floor();
+                    }
+                }
+            }
+            C::ToggleOnOff
+            | C::CoverOpen
+            | C::CoverStop
+            | C::CoverClose
+            | C::Rename
+            | C::ExportCsv
+            | C::Retry
+            | C::TechInfo
+            | C::ClearHistory
+            | C::Forget => {
+                if let Some(id) = self.subject_id() {
+                    self.run_device_command(command, id);
+                }
+            }
+            C::PlanGestures => (self.inform)("Gestes du plan", plan::GESTURES),
+            C::RuleVariables => (self.inform)("Variables des automatismes", rules::VARIABLES),
+        }
+    }
+
+    /// Une commande du menu « Appareil » sur l'appareil `id`.
+    fn run_device_command(&mut self, command: MenuCommand, id: u64) {
+        use MenuCommand as C;
+        let Some(device) = self.model.devices.get(&id) else {
+            return;
+        };
+        let name = device.info.name.clone();
+        let edit = customize::DeviceEdit::from_info(&device.info);
+        match command {
+            C::ToggleOnOff => self.toggle_device(id),
+            C::CoverOpen => self.set_cover(id, CoverCommand::Open),
+            C::CoverStop => self.set_cover(id, CoverCommand::Stop),
+            C::CoverClose => self.set_cover(id, CoverCommand::Close),
+            C::Rename => {
+                self.select(id);
+                self.device_edit = Some(edit);
+            }
+            C::ExportCsv => {
+                // La fiche ouverte : c'est elle qui dit comment l'export s'est passé.
+                self.select(id);
+                self.export_csv(id);
+            }
+            C::Retry => self.retry_device(id),
+            C::TechInfo => {
+                self.select(id);
+                self.open_tech = Some(id);
+            }
+            C::ClearHistory => {
+                let question = confirm::Confirmation::ClearHistory { name };
+                if (self.ask)(&question.dialog()) {
+                    self.clear_history(id);
+                }
+            }
+            C::Forget => {
+                let question = confirm::Confirmation::Forget { name };
+                let confirmed = (self.ask)(&question.dialog());
+                if !confirmed {
+                    return;
+                }
+                self.forget_device(id);
+                self.close_detail();
+            }
+            _ => {}
+        }
+    }
+
+    /// « Se déconnecter… » : après confirmation.
+    fn log_out(&mut self) {
+        if self.session_open() && (self.ask)(&confirm::Confirmation::Logout.dialog()) {
+            self.backend.logout();
+        }
+    }
+
+    /// « Changer de serveur » : sans révoquer le jeton, la session reste ouverte, seul l'écran de
+    /// connexion revient.
+    fn change_server(&mut self) {
+        self.connect.arm_resume();
+        self.backend.leave_server();
+    }
+
+    /// « Ajouter un appareil… ».
+    fn open_add(&mut self) {
+        if !self.connected() {
+            return;
+        }
+        self.add_open = true;
+        // Un appairage fini (réussi ou non) ne s'affiche pas à la réouverture.
+        if matches!(self.pairing, Pairing::Success(_) | Pairing::Failed(_)) {
+            self.pairing = Pairing::Idle;
+        }
+    }
+
+    /// « Actualiser » (⌘R) : relit ce qui se lit à la demande ; sans liaison, réessaie tout de
+    /// suite.
+    fn refresh(&mut self) {
+        if !self.connected() {
+            self.backend.reconnect();
+            return;
+        }
+        for s in self.series.values_mut() {
+            s.invalidate();
+        }
+        for s in self.temp_series.values_mut() {
+            s.data.error = None;
+            s.invalidate();
+        }
+        self.temp_cache = None;
+        self.events_view.refresh();
+        self.people_asked = None;
+        self.connections.load = connections::Load::Idle;
+    }
+
+    /// Les événements du menu Édition vont à la fenêtre au premier plan : la principale les reçoit
+    /// ici, les autres au début de leur dessin.
+    fn deliver_edit_events(&mut self, ui: &mut egui::Ui) {
+        if !self.edit_events.is_empty() && ui.input(|i| i.viewport().focused == Some(true)) {
+            let events = std::mem::take(&mut self.edit_events);
+            ui.input_mut(|i| i.events.extend(events));
         }
     }
 
@@ -1225,6 +1529,10 @@ impl MatterApp {
         self.selected = None;
         self.expect.clear();
         self.export_message = None;
+        self.focused_tile = None;
+        self.open_tech = None;
+        self.connections.load = connections::Load::Idle;
+        self.connections.notice = None;
         // Le journal et les notifications partent avec la liaison, pas à chaque nouvel essai de
         // connexion (`Link::Connecting`) : ils porteraient sinon la raison de la coupure et les
         // avis du moteur (« la session reste ouverte, mais… ») pendant une fraction de seconde.
@@ -1702,7 +2010,7 @@ impl MatterApp {
         }
     }
 
-    /// Relit la liste de « Mes connexions ».
+    /// Relit la liste de Réglages › Connexions.
     fn load_connections(&mut self) {
         self.connections.load = connections::Load::Loading;
         if self
@@ -1715,7 +2023,7 @@ impl MatterApp {
         }
     }
 
-    /// Coupe une connexion de cette personne (déjà confirmée dans la page).
+    /// Coupe une connexion de cette personne (déjà confirmée).
     fn cut_connection(&mut self, id: &str, name: String) {
         self.connections.notice = None;
         let path = format!("/api/me/installations/{id}");
@@ -1728,26 +2036,6 @@ impl MatterApp {
         {
             self.connections
                 .say(false, "Plus de connexion : rien n'a été coupé.".into());
-        }
-    }
-
-    /// La page « Mes connexions », à la place de la vue courante.
-    fn connections_page(&mut self, ui: &mut egui::Ui) {
-        let (now, offset) = connections::clock();
-        let route = connections::Route {
-            primary: self.backend.saved_url(),
-            tailscale: self
-                .backend
-                .alt_urls()
-                .into_iter()
-                .filter(|u| ostal_client::net::ServerAddr::parse(u).is_ok_and(|a| a.is_tailscale()))
-                .collect(),
-            via_remote: self.backend.route().map(|(_, remote)| remote),
-        };
-        match self.connections.show(ui, now, offset, &route) {
-            connections::Action::None => {}
-            connections::Action::Reload => self.load_connections(),
-            connections::Action::Cut { id, name } => self.cut_connection(&id, name),
         }
     }
 
@@ -2328,6 +2616,7 @@ impl MatterApp {
             )
         });
         let room_name = layout.room_of(id);
+        let show_tech = self.open_tech.take() == Some(id);
         let expect = self.expect.get(&id).copied();
         let Some(device) = self.model.devices.get_mut(&id) else {
             return;
@@ -2537,9 +2826,10 @@ impl MatterApp {
                     self.pending_customize = Some((id, edit.name, edit.icon));
                 }
 
-                // 4. Infos techniques, repliées par défaut.
-                egui::CollapsingHeader::new("Infos techniques")
+                // 4. Infos techniques, repliées par défaut (dépliées par le menu Appareil).
+                let header = egui::CollapsingHeader::new("Infos techniques")
                     .default_open(false)
+                    .open(show_tech.then_some(true))
                     .show(ui, |ui| {
                         let (status_color, status_text) = status_badge(p, &device.status);
                         let kind = if device.info.device_types.is_empty() {
@@ -2622,6 +2912,9 @@ impl MatterApp {
                                 }
                             });
                     });
+                if show_tech {
+                    header.header_response.scroll_to_me(Some(egui::Align::Min));
+                }
             });
 
         if let Some(on) = switch_to {
@@ -2844,6 +3137,7 @@ impl eframe::App for MatterApp {
     /// pas la fenêtre (recouverte ou réduite).
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.pump_network();
+        self.run_settings_requests();
         self.pump_native_menu(ctx);
         if ctx.input(|i| i.viewport().close_requested())
             && matches!(self.on_close_requested(), CloseDecision::Ask(_))
@@ -2856,9 +3150,16 @@ impl eframe::App for MatterApp {
         }
     }
 
-    /// Commandes du menu Édition natif : rejouées comme des touches dans le champ qui a le focus.
+    /// Commandes du menu Édition natif : rejouées comme des touches dans la fenêtre principale,
+    /// sauf si une autre fenêtre est au premier plan (voir `deliver_edit_events`).
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
-        raw_input.events.append(&mut self.edit_events);
+        let elsewhere = raw_input
+            .viewports
+            .iter()
+            .any(|(id, v)| *id != egui::ViewportId::ROOT && v.focused == Some(true));
+        if !elsewhere {
+            raw_input.events.append(&mut self.edit_events);
+        }
     }
 
     /// Fermeture de la fenêtre : un dernier envoi borné de ce qui n'est pas encore parti.
@@ -2871,12 +3172,17 @@ impl eframe::App for MatterApp {
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_secs(1));
 
+        // Les Réglages d'abord : ils servent aussi sans connexion.
+        self.settings_window(&ui.ctx().clone());
+
         // Pas de session : l'écran de connexion prend toute la fenêtre.
         if matches!(
             self.link,
             Link::LoggedOut { .. } | Link::CertificateChanged { .. } | Link::Incompatible { .. }
         ) {
+            self.window_menu(ui);
             self.connect.show(ui, &self.link, &self.backend);
+            self.sync_menu(&ui.ctx().clone());
             return;
         }
 
@@ -2884,10 +3190,10 @@ impl eframe::App for MatterApp {
         self.toasts_ui(&ui.ctx().clone());
         self.data_dialog_window(&ui.ctx().clone());
         self.close_prompt_window(&ui.ctx().clone());
-        self.log_bar(ui);
 
         if !self.connected() {
             self.lost_panel(ui);
+            self.sync_menu(&ui.ctx().clone());
             return;
         }
 
@@ -2939,6 +3245,7 @@ impl eframe::App for MatterApp {
                         &self.expect,
                         self.selected,
                     );
+                    self.focused_tile = out.focused;
                     self.apply_tiles(out);
                 }
                 View::Plan => match self.plan.show(ui, &self.model) {
@@ -2952,13 +3259,14 @@ impl eframe::App for MatterApp {
                     plan::PlanAction::None => {}
                 },
                 View::Temperatures => self.temperatures_page(ui),
-                View::Connections => self.connections_page(ui),
                 View::Cameras => {
                     // Les événements à droite, la mosaïque (ou la caméra ouverte) à gauche.
-                    egui::Panel::right("events-panel")
-                        .resizable(false)
-                        .exact_size(360.0)
-                        .show(ui, |ui| self.events_view.show(ui, &self.model));
+                    if self.events_shown {
+                        egui::Panel::right("events-panel")
+                            .resizable(false)
+                            .exact_size(360.0)
+                            .show(ui, |ui| self.events_view.show(ui, &self.model));
+                    }
                     cameras::show(ui, &self.model, self.plan.plan());
                 }
                 View::Rules => {
@@ -2978,6 +3286,8 @@ impl eframe::App for MatterApp {
             }
         });
         self.sync_edit_mode(was_editing);
+        // La sélection, le focus d'un champ ou d'une tuile ont pu changer pendant ce dessin.
+        self.sync_menu(&ui.ctx().clone());
     }
 }
 
@@ -3023,9 +3333,6 @@ impl MatterApp {
     }
 }
 
-/// Au-delà, l'adresse affichée dans la barre du haut est tronquée par « … ».
-const MAX_ADDRESS_CHARS: usize = 48;
-
 /// L'adresse à montrer pour un serveur (`Link::Connected::server` : « https://hôte:port#empreinte ») :
 /// sans le schéma ni l'empreinte.
 fn server_address(server: &str) -> String {
@@ -3034,15 +3341,6 @@ fn server_address(server: &str) -> String {
         .unwrap_or(url)
         .trim_end_matches('/')
         .to_string()
-}
-
-/// Tronque à `max` caractères au plus, « … » compris.
-fn shorten(text: &str, max: usize) -> String {
-    if text.chars().count() <= max {
-        return text.to_string();
-    }
-    let kept: String = text.chars().take(max.saturating_sub(1)).collect();
-    format!("{kept}…")
 }
 
 #[cfg(test)]

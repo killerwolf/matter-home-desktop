@@ -1488,7 +1488,6 @@ fn the_draft_widgets_draw_without_a_window() {
         View::Rules,
         View::Temperatures,
         View::Cameras,
-        View::Connections,
     ] {
         f.app.view = view;
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -1505,7 +1504,6 @@ fn the_draft_widgets_draw_without_a_window() {
                 }
                 View::Temperatures => f.app.temperatures_page(ui),
                 View::Cameras => cameras::show(ui, &f.app.model, f.app.plan.plan()),
-                View::Connections => f.app.connections_page(ui),
                 View::Devices => {}
             }
             f.app.close_prompt_window(&ui.ctx().clone());
@@ -2296,15 +2294,6 @@ fn the_server_address_hides_the_scheme_and_the_fingerprint() {
     );
 }
 
-#[test]
-fn a_long_address_is_cut_with_an_ellipsis_and_a_short_one_is_kept() {
-    assert_eq!(shorten("mac.local:8443", 48), "mac.local:8443");
-    let long = "a".repeat(60);
-    let cut = shorten(&long, 48);
-    assert_eq!(cut.chars().count(), 48);
-    assert!(cut.ends_with('…'));
-}
-
 /// Ticket n° 8 : le mode vient du serveur (état complet puis `mode_changed`), s'écrit au journal,
 /// et le sélecteur demande le changement au serveur sans l'afficher avant sa confirmation.
 #[test]
@@ -2591,4 +2580,279 @@ fn changing_server_offers_to_go_back_to_it() {
     }));
     f.app.pump_network();
     assert!(!f.app.connect.can_resume());
+}
+
+// ---------------------------------------------------------------------------
+// Commandes des menus et fenêtre Réglages (refonte, lot 1)
+// ---------------------------------------------------------------------------
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+/// Remplace les alertes natives : rend `answer` et garde les titres posés.
+fn answer_alerts(f: &mut Fixture, answer: bool) -> Rc<RefCell<Vec<String>>> {
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let log = asked.clone();
+    f.app.ask = Box::new(move |d| {
+        log.borrow_mut().push(d.title.clone());
+        answer
+    });
+    asked
+}
+
+/// Les textes dessinés par une image.
+fn texts_of(output: &egui::FullOutput) -> String {
+    fn walk(shape: &egui::Shape, out: &mut String) {
+        match shape {
+            egui::Shape::Text(t) => {
+                out.push_str(t.galley.text());
+                out.push('\n');
+            }
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+            _ => {}
+        }
+    }
+    let mut out = String::new();
+    output.shapes.iter().for_each(|s| walk(&s.shape, &mut out));
+    out
+}
+
+/// Dessine le volet des Réglages et rend ses textes.
+fn draw_settings(f: &mut Fixture, pane: settings::Pane) -> String {
+    let ctx = egui::Context::default();
+    f.app.open_settings(&ctx, Some(pane));
+    let mut texts = String::new();
+    // Deux images : la grille se place à la seconde.
+    for _ in 0..2 {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(520.0, 420.0),
+            )),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| f.app.settings_contents(ui));
+        output.textures_delta.clear();
+        texts = texts_of(&output);
+    }
+    texts
+}
+
+#[test]
+fn the_settings_panes_draw_connected_or_not() {
+    use settings::Pane;
+    let mut f = Fixture::new();
+    // Sans connexion : les trois volets se dessinent, sans rien demander au serveur.
+    let server = draw_settings(&mut f, Pane::Server);
+    assert!(
+        server.contains("Comment ce Mac joint la maison"),
+        "{server}"
+    );
+    let connections = draw_settings(&mut f, Pane::Connections);
+    assert!(connections.contains("Plus de connexion à la maison"));
+    assert!(f.app.pending.is_empty());
+
+    f.connect(snapshot(1, vec![]));
+    let server = draw_settings(&mut f, Pane::Server);
+    for expected in [
+        "Code de vérification",
+        "0.1.0",
+        "Chercher à nouveau",
+        "Changer de serveur…",
+        "Se déconnecter…",
+    ] {
+        assert!(server.contains(expected), "{expected} : {server}");
+    }
+    let journal = draw_settings(&mut f, Pane::Journal);
+    assert!(journal.contains("Connecté au serveur"), "{journal}");
+    draw_settings(&mut f, Pane::Connections);
+    assert!(pending_of(&f, |p| matches!(p, Pending::Connections)).is_some());
+}
+
+/// La fenêtre dans sa version incluse (sans fenêtre du système) se dessine aussi.
+#[test]
+fn the_settings_window_draws_without_a_system_window() {
+    let mut f = Fixture::new();
+    f.connect(snapshot(1, vec![]));
+    let ctx = egui::Context::default();
+    f.app.open_settings(&ctx, None);
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        f.app.settings_window(&ui.ctx().clone());
+    });
+    output.textures_delta.clear();
+    assert!(f.app.settings.is_some());
+    // « Journal » (menu Aide) : la même fenêtre, sur son volet.
+    f.app.run_command(&ctx, MenuCommand::ShowJournal);
+    assert_eq!(
+        f.app.settings.as_ref().map(|s| s.pane),
+        Some(settings::Pane::Journal)
+    );
+}
+
+#[test]
+fn cutting_and_logging_out_from_the_settings_ask_first() {
+    let mut f = Fixture::new();
+    f.connect(snapshot(1, vec![]));
+    let asked = answer_alerts(&mut f, false);
+    f.app.settings_requests = vec![
+        settings::Request::Cut {
+            id: "a".into(),
+            name: "iPhone de Sam".into(),
+        },
+        settings::Request::Logout,
+    ];
+    f.app.run_settings_requests();
+    assert!(pending_of(&f, |p| matches!(p, Pending::CutConnection { .. })).is_none());
+    assert_eq!(
+        *asked.borrow(),
+        ["Couper « iPhone de Sam » ?", "Se déconnecter ?"]
+    );
+    answer_alerts(&mut f, true);
+    f.app.settings_requests = vec![settings::Request::Cut {
+        id: "a".into(),
+        name: "iPhone de Sam".into(),
+    }];
+    f.app.run_settings_requests();
+    assert!(pending_of(&f, |p| matches!(p, Pending::CutConnection { .. })).is_some());
+}
+
+#[test]
+fn the_device_menu_acts_on_the_focused_tile_or_the_open_sheet() {
+    let mut f = lamp_and_shutter_fixture();
+    let ctx = egui::Context::default();
+    assert_eq!(f.app.menu_context(&ctx).subject, None);
+    f.app.focused_tile = Some(1);
+    let subject = f.app.menu_context(&ctx).subject.expect("la tuile");
+    assert_eq!((subject.on, subject.sheet_open), (Some(true), false));
+    f.app.run_command(&ctx, MenuCommand::ToggleOnOff);
+    assert_eq!(f.app.expect.get(&1).and_then(|e| e.on), Some(false));
+    // La fiche ouverte passe devant la tuile.
+    f.app.select(2);
+    let subject = f.app.menu_context(&ctx).subject.expect("la fiche");
+    assert!(subject.cover && subject.sheet_open);
+    f.app.run_command(&ctx, MenuCommand::Rename);
+    assert!(f.app.device_edit.as_ref().is_some_and(|e| e.node_id == 2));
+    f.app.run_command(&ctx, MenuCommand::TechInfo);
+    assert_eq!(f.app.open_tech, Some(2));
+    // Une fenêtre de saisie ouverte dans l'app : le menu « Appareil » attend.
+    f.app.add_open = true;
+    assert_eq!(f.app.menu_context(&ctx).subject, None);
+    f.app.add_open = false;
+    // Changer de vue ferme la fiche, comme un clic sur un onglet.
+    f.app.run_command(&ctx, MenuCommand::ShowCameras);
+    assert_eq!((f.app.view, f.app.selected), (View::Cameras, None));
+    assert_eq!(f.app.menu_context(&ctx).subject, None);
+}
+
+#[test]
+fn destructive_menu_commands_ask_first() {
+    let mut f = lamp_and_shutter_fixture();
+    let ctx = egui::Context::default();
+    f.app.select(1);
+    let asked = answer_alerts(&mut f, false);
+    f.app.run_command(&ctx, MenuCommand::ClearHistory);
+    f.app.run_command(&ctx, MenuCommand::Forget);
+    assert!(f
+        .app
+        .pending
+        .values()
+        .all(|p| !matches!(p, Pending::ClearHistory(_) | Pending::Command { .. })));
+    assert_eq!(asked.borrow().len(), 2);
+    assert_eq!(f.app.selected, Some(1));
+    answer_alerts(&mut f, true);
+    f.app.run_command(&ctx, MenuCommand::ClearHistory);
+    assert!(pending_of(&f, |p| matches!(p, Pending::ClearHistory(1))).is_some());
+    f.app.run_command(&ctx, MenuCommand::Forget);
+    assert!(pending_of(&f, |p| matches!(p, Pending::Command { .. })).is_some());
+    assert_eq!(f.app.selected, None);
+}
+
+#[test]
+fn the_house_menu_acts_on_the_existing_screens() {
+    let mut f = lamp_and_shutter_fixture();
+    let ctx = egui::Context::default();
+    f.app.run_command(&ctx, MenuCommand::EditPlan);
+    assert!(f.app.view == View::Plan && f.app.plan.is_editing());
+    f.app.run_command(&ctx, MenuCommand::EditPlan);
+    assert!(!f.app.plan.is_editing());
+    f.app.run_command(&ctx, MenuCommand::RenameFloor);
+    assert!(f.app.plan.is_editing());
+    // Le dernier étage ne se supprime pas.
+    answer_alerts(&mut f, true);
+    f.app.run_command(&ctx, MenuCommand::DeleteFloor);
+    assert_eq!(f.app.plan.plan().floors.len(), 1);
+    let rules = f.app.rules.rule_count();
+    f.app.run_command(&ctx, MenuCommand::NewRule);
+    assert_eq!(
+        (f.app.view, f.app.rules.rule_count()),
+        (View::Rules, rules + 1)
+    );
+    f.app.run_command(&ctx, MenuCommand::AddDevice);
+    assert!(f.app.add_open);
+    f.app.add_open = false;
+    // « Événements » : montre la vue Caméras, puis masque et remontre la colonne.
+    f.app.run_command(&ctx, MenuCommand::ShowEvents);
+    assert!(f.app.view == View::Cameras && f.app.events_shown);
+    f.app.run_command(&ctx, MenuCommand::ShowEvents);
+    assert!(!f.app.events_shown);
+}
+
+/// Une autre fenêtre au premier plan : « Coller » ne doit pas arriver dans la principale.
+#[test]
+fn edit_commands_wait_for_the_front_window() {
+    use eframe::App as _;
+    let mut f = Fixture::new();
+    let ctx = egui::Context::default();
+    f.app
+        .run_command(&ctx, MenuCommand::Edit(EditCommand::Copy));
+    let mut raw = egui::RawInput::default();
+    raw.viewports.insert(
+        settings::viewport_id(),
+        egui::ViewportInfo {
+            focused: Some(true),
+            ..Default::default()
+        },
+    );
+    f.app.raw_input_hook(&ctx, &mut raw);
+    assert!(raw.events.is_empty());
+    let mut raw = egui::RawInput::default();
+    f.app.raw_input_hook(&ctx, &mut raw);
+    assert_eq!(raw.events, [egui::Event::Copy]);
+}
+
+/// La tuile atteinte au clavier (Tab) est signalée : le menu « Appareil » agit sur elle.
+#[test]
+fn a_tile_reached_with_the_keyboard_is_reported() {
+    let f = lamp_and_shutter_fixture();
+    let layout = devices::groups(&f.app.model.devices, f.app.plan.plan());
+    let ctx = egui::Context::default();
+    let mut focused = None;
+    for _ in 0..4 {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(900.0, 600.0),
+            )),
+            events: vec![egui::Event::Key {
+                key: egui::Key::Tab,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            let out = devices::show(
+                ui,
+                &f.app.model.devices,
+                &layout,
+                &f.app.expect,
+                f.app.selected,
+            );
+            focused = focused.or(out.focused);
+        });
+        output.textures_delta.clear();
+    }
+    assert!(focused.is_some_and(|id| f.app.model.devices.contains_key(&id)));
 }

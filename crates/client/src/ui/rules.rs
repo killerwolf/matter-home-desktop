@@ -25,6 +25,9 @@ const MEASURES: [MeasureKind; 5] = [
     MeasureKind::Position,
 ];
 
+/// Les variables des textes d'une action (aussi dans Aide › Variables des automatismes).
+pub const VARIABLES: &str = "Variables dans les textes : {appareil}, {valeur}, {heure}, {regle} ; pour une détection aussi {description} et {niveau} (la règle attend alors la description) ; pour un changement de mode, {source} (raccourci iPhone, app web…).";
+
 pub enum RulesAction {
     None,
     Test(u64),
@@ -574,6 +577,14 @@ impl RulesView {
         self.set.rules.len()
     }
 
+    /// « + Nouvelle règle » (et Fichier › Nouvel automatisme).
+    pub fn new_rule(&mut self) {
+        let id = self.set.next_id();
+        self.set.rules.push(Rule::new(id));
+        self.selected = Some(id);
+        self.sync.mark_changed(Instant::now());
+    }
+
     /// Une modification locale n'est pas encore arrivée au serveur.
     pub fn editing(&self) -> bool {
         self.sync.editing()
@@ -670,10 +681,7 @@ impl RulesView {
 
         ui.horizontal(|ui| {
             if ui.button("+ Nouvelle règle").clicked() {
-                let id = self.set.next_id();
-                self.set.rules.push(Rule::new(id));
-                self.selected = Some(id);
-                changed = true;
+                self.new_rule();
             }
             // Une ligne discrète, au lieu d'un paragraphe sous le titre.
             ui.label(
@@ -1446,7 +1454,7 @@ impl RulesView {
                 ui.close();
             }
         });
-        ui.small("Variables dans les textes : {appareil}, {valeur}, {heure}, {regle} ; pour une détection aussi {description} et {niveau} (la règle attend alors la description) ; pour un changement de mode, {source} (raccourci iPhone, app web…).");
+        ui.small(VARIABLES);
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.label("Pas plus d'une exécution toutes les");

@@ -62,7 +62,7 @@ impl Layout {
 }
 
 /// Un pont expose d'autres appareils, ou se déclare « Passerelle ».
-fn bridge_ids(devices: &BTreeMap<u64, Device>) -> HashSet<u64> {
+pub(super) fn bridge_ids(devices: &BTreeMap<u64, Device>) -> HashSet<u64> {
     let mut bridges: HashSet<u64> = devices
         .values()
         .filter_map(|d| d.info.bridge.map(|b| b.node_id))
@@ -511,6 +511,8 @@ pub struct Outcome {
     pub cover: Option<(u64, CoverCommand)>,
     /// Ouvrir le détail.
     pub detail: Option<u64>,
+    /// La tuile qui a le focus du clavier.
+    pub focused: Option<u64>,
 }
 
 /// Texte de la valeur d'un pont : combien d'appareils il expose.
@@ -706,6 +708,7 @@ fn bridge_card(
         );
     }
     if response.has_focus() {
+        out.focused = Some(id);
         painter.rect_stroke(
             rect.expand(1.0),
             t.tile.radius,
@@ -787,6 +790,9 @@ fn card(
     let painter = ui.painter();
     let hovered = response.hovered() || more.hovered();
     let focused = response.has_focus() || more.has_focus();
+    if focused {
+        out.focused = Some(id);
+    }
     painter.rect_filled(
         rect,
         radius,

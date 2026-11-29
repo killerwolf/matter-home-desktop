@@ -47,6 +47,13 @@ impl EventsView {
         }
     }
 
+    /// Relit la liste (si elle a déjà été montrée).
+    pub fn refresh(&self) {
+        if let Some(feed) = &self.feed {
+            feed.refresh();
+        }
+    }
+
     /// Déconnexion : tout est oublié.
     pub fn clear(&mut self) {
         if let Some(feed) = &self.feed {

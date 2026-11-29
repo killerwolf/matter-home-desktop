@@ -1,6 +1,7 @@
 //! Le cadre de la fenêtre, de haut en bas : la barre du haut (52 px), la phrase d'état (36 px), les
-//! onglets (42 px), le bandeau d'erreur éventuel, puis, tout en bas, le journal replié (28 px).
-//! Le contenu de la vue s'insère entre les deux. Maquettes `Bureau-*.dc.html`, kit §7.
+//! onglets (42 px) et le bandeau d'erreur éventuel. Le contenu de la vue vient ensuite.
+//! Maquettes `Bureau-*.dc.html`, kit §7. Le journal, l'adresse et la version sont dans les
+//! Réglages.
 //!
 //! Tout ce qui est « quoi dire » (la phrase d'état, les noms des injoignables) est pur et testé ;
 //! le dessin n'en dépend que par ces résultats.
@@ -17,9 +18,6 @@ use super::*;
 const TOP_H: f32 = 52.0;
 const STATUS_H: f32 = 36.0;
 const TABS_H: f32 = 42.0;
-const LOG_H: f32 = 28.0;
-/// Hauteur du journal déplié (la ligne d'en-tête comprise).
-const LOG_OPEN_H: f32 = 180.0;
 /// Marge de la fenêtre, à gauche et à droite.
 const SIDE: i8 = 24;
 
@@ -135,77 +133,73 @@ impl MatterApp {
         }
     }
 
-    /// Le cadre complet, au-dessus du contenu : menu intégré (hors macOS), barre du haut, phrase
-    /// d'état, onglets, bandeau d'erreur.
-    pub(super) fn chrome(&mut self, ui: &mut egui::Ui) {
-        let mut chosen_mode = None;
-        let mut logout = false;
-        let mut menu_export = false;
-        let mut menu_import = false;
-        // Sur macOS, Fichier est dans la barre de menus du Mac : pas de rangée dans la fenêtre.
-        if self.native_menu.is_none() {
-            egui::Panel::top("menu").show(ui, |ui| {
-                egui::MenuBar::new().ui(ui, |ui| {
-                    ui.menu_button("Fichier", |ui| {
-                        let connected = self.connected();
-                        if let Some(account) = &self.account {
-                            ui.add_enabled(
-                                false,
-                                egui::Button::new(super::native_menu::account_title(account)),
-                            );
-                            ui.separator();
-                        }
-                        if ui
-                            .add_enabled(connected, egui::Button::new("Exporter mes données…"))
-                            .on_disabled_hover_text("Indisponible : plus de connexion au serveur")
-                            .clicked()
-                        {
-                            menu_export = true;
-                            ui.close();
-                        }
-                        if ui
-                            .add_enabled(connected, egui::Button::new("Importer des données…"))
-                            .on_disabled_hover_text("Indisponible : plus de connexion au serveur")
-                            .clicked()
-                        {
-                            menu_import = true;
-                            ui.close();
-                        }
-                        ui.separator();
-                        if ui.button("Se déconnecter").clicked() {
-                            logout = true;
-                            ui.close();
+    /// Hors macOS (et dans les essais sans fenêtre), les menus de la barre du Mac sont dessinés
+    /// en haut de la fenêtre, depuis la même table.
+    pub(super) fn window_menu(&mut self, ui: &mut egui::Ui) {
+        if self.native_menu.is_some() {
+            return;
+        }
+        let ctx = ui.ctx().clone();
+        let cx = self.menu_context(&ctx);
+        let mut chosen = None;
+        egui::Panel::top("menu").show(ui, |ui| {
+            egui::MenuBar::new().ui(ui, |ui| {
+                for spec in &commands::MENUS {
+                    // Hors de macOS, rien à montrer pour un menu fait d'actions du système ; et
+                    // « Édition » au clic prendrait le focus au champ visé (les touches suffisent).
+                    let useful = spec.entries.iter().any(|e| {
+                        matches!(e, commands::Entry::Item(c) if !matches!(c, MenuCommand::Edit(_)))
+                    });
+                    if !useful {
+                        continue;
+                    }
+                    ui.menu_button(spec.title, |ui| {
+                        for entry in spec.entries {
+                            match entry {
+                                commands::Entry::Item(command) => {
+                                    let item = commands::availability(*command, &cx);
+                                    let mut button =
+                                        egui::Button::selectable(item.checked, item.title);
+                                    if let Some(s) = command.shortcut() {
+                                        button = button.shortcut_text(s.label());
+                                    }
+                                    if ui.add_enabled(item.enabled, button).clicked() {
+                                        chosen = Some(*command);
+                                        ui.close();
+                                    }
+                                }
+                                commands::Entry::Separator => {
+                                    ui.separator();
+                                }
+                                commands::Entry::System(_) | commands::Entry::Bridges => {}
+                            }
                         }
                     });
-                });
+                }
             });
+        });
+        if let Some(command) = chosen {
+            self.run_command(&ctx, command);
         }
-        self.top_bar(ui, &mut chosen_mode, &mut logout);
+    }
+
+    /// Le cadre complet, au-dessus du contenu : menus (hors macOS), barre du haut, phrase d'état,
+    /// onglets, bandeau d'erreur.
+    pub(super) fn chrome(&mut self, ui: &mut egui::Ui) {
+        let mut chosen_mode = None;
+        self.window_menu(ui);
+        self.top_bar(ui, &mut chosen_mode);
         self.status_bar(ui);
         self.tab_bar(ui);
         self.error_bar(ui);
         if let Some(mode) = chosen_mode.filter(|m| *m != self.model.mode) {
             self.set_mode(mode);
         }
-        if menu_export {
-            self.export_data();
-        }
-        if menu_import {
-            self.import_data();
-        }
-        if logout {
-            self.backend.logout();
-        }
     }
 
-    /// Barre du haut, 52 px : le logotype, la pastille Mode, puis à droite l'appairage en cours,
-    /// l'adresse du serveur et « + Ajouter ».
-    fn top_bar(
-        &mut self,
-        ui: &mut egui::Ui,
-        chosen_mode: &mut Option<HomeMode>,
-        logout: &mut bool,
-    ) {
+    /// Barre du haut, 52 px : le logotype, la pastille Mode, puis à droite « + Ajouter » et
+    /// l'appairage en cours.
+    fn top_bar(&mut self, ui: &mut egui::Ui, chosen_mode: &mut Option<HomeMode>) {
         let p = *theme::palette(ui);
         egui::Panel::top("top")
             .exact_size(TOP_H)
@@ -219,13 +213,8 @@ impl MatterApp {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 16.0;
                         if self.connected() && theme::primary_button(ui, "+ Ajouter").clicked() {
-                            self.add_open = true;
-                            // Un appairage fini (réussi ou non) ne s'affiche pas à la réouverture.
-                            if matches!(self.pairing, Pairing::Success(_) | Pairing::Failed(_)) {
-                                self.pairing = Pairing::Idle;
-                            }
+                            self.open_add();
                         }
-                        self.address_button(ui, logout);
                         if matches!(self.pairing, Pairing::InProgress(_)) || self.model.pairing_busy
                         {
                             ui.horizontal(|ui| {
@@ -325,87 +314,6 @@ impl MatterApp {
         });
     }
 
-    /// L'adresse du serveur : « ● adresse · vX » en vert ; quand la liaison est perdue, le point
-    /// et le mot « injoignable » passent en orange.
-    fn address_button(&mut self, ui: &mut egui::Ui, logout: &mut bool) {
-        let p = *theme::palette(ui);
-        let size = theme::tokens().font.size.body - 1.0;
-        match &self.link {
-            Link::Connected {
-                server_version,
-                server,
-            } => {
-                let full = server_address(server);
-                // À distance (autre adresse, ou Tailscale) : l'adresse réellement utilisée est dans
-                // l'infobulle.
-                let used = ostal_client::net::stream::active_address()
-                    .filter(|_| ostal_client::net::stream::is_remote())
-                    .map(|a| a.authority());
-                let shown = shorten(&full, MAX_ADDRESS_CHARS);
-                let suffix = if used.is_some() {
-                    " · à distance"
-                } else {
-                    ""
-                };
-                let text = RichText::new(format!("● {shown} · {server_version}{suffix}"))
-                    .size(size)
-                    .color(p.ok);
-                let (reply, _) = egui::containers::menu::MenuButton::from_button(
-                    egui::Button::new(text).frame(false),
-                )
-                .ui(ui, |ui| {
-                    if ui.button("Copier l'adresse").clicked() {
-                        ui.ctx().copy_text(full.clone());
-                        ui.close();
-                    }
-                    if ui.button("Se déconnecter / changer de serveur").clicked() {
-                        *logout = true;
-                        ui.close();
-                    }
-                });
-                let used_line = used
-                    .map(|u| format!("\nAdresse utilisée (à distance) : {u}"))
-                    .unwrap_or_default();
-                reply.on_hover_text(format!(
-                    "{full}{used_line}\nServeur {server_version}\nClic : copier l'adresse ou changer de serveur"
-                ));
-            }
-            Link::Resyncing => {
-                ui.label(
-                    RichText::new("● resynchronisation…")
-                        .size(size)
-                        .color(p.text_secondary),
-                );
-            }
-            Link::Reconnecting { .. } | Link::Connecting => {
-                let address = self
-                    .server
-                    .as_deref()
-                    .or(self.saved_address.as_deref())
-                    .map(server_address)
-                    .map(|a| shorten(&a, MAX_ADDRESS_CHARS))
-                    .unwrap_or_default();
-                let lost = matches!(self.link, Link::Reconnecting { .. });
-                let (color, word) = if lost {
-                    (p.warn, "injoignable")
-                } else {
-                    (p.text_secondary, "connexion…")
-                };
-                // « ● adresse · injoignable » : le point en premier, comme la version connectée.
-                // Appelé dans une rangée de droite à gauche : on ajoute donc le dernier mot d'abord.
-                ui.spacing_mut().item_spacing.x = 4.0;
-                ui.label(RichText::new(word).size(size).color(color).strong());
-                ui.label(
-                    RichText::new(format!("{address} ·"))
-                        .size(size)
-                        .color(p.text_secondary),
-                );
-                ui.label(RichText::new("●").size(size).color(color));
-            }
-            _ => {}
-        }
-    }
-
     /// Phrase d'état, 36 px : une icône, le titre en gras, le détail, et « Voir l'appareil » quand
     /// il y a quelque chose à ouvrir.
     fn status_bar(&mut self, ui: &mut egui::Ui) {
@@ -485,21 +393,9 @@ impl MatterApp {
             .show(ui, |ui| {
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
-                    // Mes connexions : « ‹ Maison » ramène à la maison, le seul sous-onglet
-                    // de cette page est actif.
-                    if self.view == View::Connections {
-                        if tab_link(ui, false, connected, "‹ Maison").clicked() {
-                            self.view = View::Devices;
-                        }
-                        tab_link(ui, true, connected, View::Connections.title());
-                        return;
-                    }
                     for view in View::ALL {
                         if tab_link(ui, self.view == view, connected, view.title()).clicked() {
-                            if view != self.view {
-                                self.close_detail();
-                            }
-                            self.view = view;
+                            self.set_view(view);
                         }
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -579,55 +475,6 @@ impl MatterApp {
             self.error_banner = None;
             self.error_retry = None;
         }
-    }
-
-    /// Le journal, replié sur une ligne de 28 px (sa dernière ligne) ; un clic le déplie.
-    pub(super) fn log_bar(&mut self, ui: &mut egui::Ui) {
-        let p = *theme::palette(ui);
-        let height = if self.log_open { LOG_OPEN_H } else { LOG_H };
-        egui::Panel::bottom("log")
-            .exact_size(height)
-            .frame(bar_frame(&p))
-            .show(ui, |ui| {
-                ui.vertical(|ui| {
-                    ui.allocate_ui_with_layout(
-                        Vec2::new(ui.available_width(), LOG_H),
-                        Layout::left_to_right(Align::Center),
-                        |ui| {
-                            let arrow = if self.log_open { "▾" } else { "▸" };
-                            let last = self
-                                .log
-                                .back()
-                                .filter(|_| !self.log_open)
-                                .map(|l| format!(" · {l}"))
-                                .unwrap_or_default();
-                            let text = RichText::new(format!("{arrow} Journal{last}"))
-                                .size(theme::tokens().font.size.body - 1.0)
-                                .color(p.text_secondary);
-                            let r = ui
-                                .add(egui::Button::new(text).frame(false))
-                                .on_hover_text("Montrer ou replier le journal");
-                            if r.clicked() {
-                                self.log_open = !self.log_open;
-                            }
-                        },
-                    );
-                    if self.log_open {
-                        egui::ScrollArea::vertical()
-                            .stick_to_bottom(true)
-                            .auto_shrink(false)
-                            .show(ui, |ui| {
-                                for line in &self.log {
-                                    ui.label(
-                                        RichText::new(line)
-                                            .size(theme::tokens().font.size.caption + 1.0)
-                                            .color(p.text_secondary),
-                                    );
-                                }
-                            });
-                    }
-                });
-            });
     }
 
     /// Renvoie la dernière commande qui a échoué.
@@ -726,9 +573,7 @@ impl MatterApp {
             });
         });
         if change {
-            // Sans révoquer le jeton : la session reste ouverte, seul l'écran de connexion revient.
-            self.connect.arm_resume();
-            self.backend.leave_server();
+            self.change_server();
         }
         if again {
             self.backend.reconnect();

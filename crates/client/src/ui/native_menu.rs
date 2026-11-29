@@ -1,82 +1,19 @@
-//! Barre de menus native de macOS (ticket n° 20) : menu de l'application, Fichier, Édition et
-//! Fenêtre, en haut de l'écran, à la place de la rangée « Fichier » de la fenêtre.
+//! Barre de menus native de macOS (ticket n° 20) : les huit menus de `commands::MENUS`.
 //!
-//! La partie commune (commandes, état grisé ou non, traduction des commandes d'édition en
-//! événements egui) ne dépend d'aucun système et se teste partout. La partie AppKit (module
-//! `appkit`) n'existe que sur macOS ; ailleurs `NativeMenu::install` rend `None` et l'interface
-//! garde son menu dans la fenêtre.
+//! La partie commune (traduction des commandes d'édition en événements egui) ne dépend d'aucun
+//! système et se teste partout. La partie AppKit (module `appkit`) n'existe que sur macOS ;
+//! ailleurs `NativeMenu::install` rend `None` et l'interface dessine les mêmes menus dans la
+//! fenêtre.
 //!
 //! Un clic sur un élément de menu est reçu par le thread principal (AppKit), qui dépose une
 //! commande dans un canal et réveille l'interface ; `MatterApp::logic` la lit, comme les
-//! événements du réseau, et appelle les mêmes fonctions que l'ancien menu egui.
+//! événements du réseau. L'état des éléments vient de `commands::availability`.
 
 use std::sync::mpsc;
 
 use eframe::egui;
 
-/// Commandes du menu Édition, rejouées dans le champ de texte qui a le focus.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EditCommand {
-    Undo,
-    Cut,
-    Copy,
-    Paste,
-    SelectAll,
-}
-
-/// Ce qu'un clic sur la barre de menus demande à l'application.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MenuCommand {
-    Export,
-    Import,
-    /// Mes connexions : la page des téléphones et ordinateurs où le compte est ouvert.
-    Connections,
-    Logout,
-    /// Quitter (⌘Q) : passe par la fermeture de la fenêtre, donc par la question « modifications
-    /// non envoyées » si besoin.
-    Quit,
-    Edit(EditCommand),
-}
-
-/// Éléments du menu Fichier utilisables (les autres sont grisés).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FileMenuState {
-    pub export: bool,
-    pub import: bool,
-    pub connections: bool,
-    pub logout: bool,
-}
-
-impl FileMenuState {
-    /// Comme l'ancien menu de la fenêtre : exporter et importer demandent une connexion ;
-    /// « Se déconnecter » existe dès qu'une session est ouverte (pas sur l'écran de connexion,
-    /// où l'ancien menu n'était pas affiché).
-    pub fn new(connected: bool, session_open: bool) -> Self {
-        Self {
-            export: connected,
-            import: connected,
-            connections: connected,
-            logout: session_open,
-        }
-    }
-
-    /// Une commande est-elle permise dans cet état ? (Un clic peut arriver juste après que
-    /// l'élément a été grisé.)
-    pub fn allows(&self, command: MenuCommand) -> bool {
-        match command {
-            MenuCommand::Export => self.export,
-            MenuCommand::Import => self.import,
-            MenuCommand::Connections => self.connections,
-            MenuCommand::Logout => self.logout,
-            MenuCommand::Quit | MenuCommand::Edit(_) => true,
-        }
-    }
-}
-
-/// La ligne du menu Fichier qui dit qui est connecté : « Compte : famille ».
-pub fn account_title(account: &str) -> String {
-    format!("Compte : {}", account.trim())
-}
+use super::commands::{EditCommand, ItemState, MenuCommand};
 
 /// Événements egui qui reproduisent une commande d'Édition. `clipboard` est le texte du
 /// presse-papiers, lu au moment du clic (utile pour Coller seulement).
@@ -99,6 +36,25 @@ pub fn edit_events(command: EditCommand, clipboard: Option<String>) -> Vec<egui:
     match command {
         EditCommand::Undo => key(egui::Key::Z).to_vec(),
         EditCommand::SelectAll => key(egui::Key::A).to_vec(),
+        EditCommand::Redo => key(egui::Key::Z)
+            .into_iter()
+            .map(|mut e| {
+                if let egui::Event::Key { modifiers, .. } = &mut e {
+                    modifiers.shift = true;
+                }
+                e
+            })
+            .collect(),
+        // La touche seule : le champ de texte efface sa sélection, le plan retire la sienne.
+        EditCommand::Delete => [true, false]
+            .map(|pressed| egui::Event::Key {
+                key: egui::Key::Backspace,
+                physical_key: Some(egui::Key::Backspace),
+                pressed,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            })
+            .to_vec(),
         EditCommand::Cut => vec![egui::Event::Cut],
         EditCommand::Copy => vec![egui::Event::Copy],
         EditCommand::Paste => clipboard
@@ -113,13 +69,13 @@ pub struct NativeMenu {
     rx: mpsc::Receiver<MenuCommand>,
     #[cfg(target_os = "macos")]
     appkit: appkit::Handles,
-    last_state: Option<FileMenuState>,
-    last_account: Option<Option<String>>,
+    last_states: Vec<(MenuCommand, ItemState)>,
+    last_bridges: Option<Vec<(u64, String)>>,
 }
 
 impl NativeMenu {
     /// Installe la barre de menus du Mac. `None` hors macOS (ou hors fil principal) : l'interface
-    /// garde alors son menu Fichier dans la fenêtre.
+    /// dessine alors les menus dans la fenêtre.
     pub fn install(ctx: &egui::Context) -> Option<Self> {
         #[cfg(target_os = "macos")]
         {
@@ -128,8 +84,8 @@ impl NativeMenu {
             Some(Self {
                 rx,
                 appkit,
-                last_state: None,
-                last_account: None,
+                last_states: Vec::new(),
+                last_bridges: None,
             })
         }
         #[cfg(not(target_os = "macos"))]
@@ -144,25 +100,24 @@ impl NativeMenu {
         self.rx.try_recv().ok()
     }
 
-    /// Grise ou dégrise les éléments du menu Fichier (rien si l'état n'a pas changé).
-    pub fn set_state(&mut self, state: FileMenuState) {
-        if self.last_state == Some(state) {
+    /// Recopie l'état des éléments (rien si rien n'a changé).
+    pub fn set_states(&mut self, states: Vec<(MenuCommand, ItemState)>) {
+        if self.last_states == states {
             return;
         }
-        self.last_state = Some(state);
         #[cfg(target_os = "macos")]
-        self.appkit.apply(state);
+        self.appkit.apply(&states);
+        self.last_states = states;
     }
 
-    /// Le compte ouvert, en tête du menu Fichier (la ligne disparaît quand il est inconnu).
-    pub fn set_account(&mut self, account: Option<&str>) {
-        let account = account.map(str::to_owned);
-        if self.last_account.as_ref() == Some(&account) {
+    /// Le contenu du sous-menu « Ponts » : (identifiant, nom).
+    pub fn set_bridges(&mut self, bridges: Vec<(u64, String)>) {
+        if self.last_bridges.as_ref() == Some(&bridges) {
             return;
         }
         #[cfg(target_os = "macos")]
-        self.appkit.set_account(account.as_deref());
-        self.last_account = Some(account);
+        self.appkit.set_bridges(&bridges);
+        self.last_bridges = Some(bridges);
     }
 
     /// Texte du presse-papiers du système (Coller).
@@ -178,8 +133,23 @@ impl NativeMenu {
     }
 }
 
+/// Fait garder à macOS la taille et la place de la fenêtre titrée `title`, sous le nom `name`
+/// (préférences du système : aucun fichier de plus). `false` : la fenêtre n'existe pas encore.
+pub fn remember_frame(title: &str, name: &str) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        appkit::remember_frame(title, name)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (title, name);
+        true
+    }
+}
+
 #[cfg(target_os = "macos")]
 mod appkit {
+    use std::cell::RefCell;
     use std::sync::mpsc::Sender;
 
     use eframe::egui;
@@ -192,12 +162,21 @@ mod appkit {
     };
     use objc2_foundation::{NSObject, NSString};
 
-    use super::{EditCommand, FileMenuState, MenuCommand};
+    use crate::ui::commands::{
+        all_commands, availability, EditCommand, Entry, ItemState, MenuCommand, MenuContext, Mods,
+        System, MENUS,
+    };
 
-    /// Ce que la cible garde : où déposer la commande, et qui réveiller.
+    /// Les éléments « Ponts » portent un numéro (tag) à partir de celui-ci.
+    const BRIDGE_TAG: isize = 1000;
+
+    /// Ce que la cible garde : où déposer la commande, qui réveiller, et à quoi correspondent
+    /// les numéros des éléments.
     struct Ivars {
         tx: Sender<MenuCommand>,
         ctx: egui::Context,
+        commands: Vec<MenuCommand>,
+        bridges: RefCell<Vec<u64>>,
     }
 
     define_class!(
@@ -209,54 +188,19 @@ mod appkit {
         struct Target;
 
         impl Target {
-            #[unsafe(method(exportData:))]
-            fn export_data(&self, _sender: Option<&AnyObject>) {
-                self.send(MenuCommand::Export);
-            }
-
-            #[unsafe(method(importData:))]
-            fn import_data(&self, _sender: Option<&AnyObject>) {
-                self.send(MenuCommand::Import);
-            }
-
-            #[unsafe(method(showConnections:))]
-            fn show_connections(&self, _sender: Option<&AnyObject>) {
-                self.send(MenuCommand::Connections);
-            }
-
-            #[unsafe(method(logOut:))]
-            fn log_out(&self, _sender: Option<&AnyObject>) {
-                self.send(MenuCommand::Logout);
-            }
-
-            #[unsafe(method(quitApp:))]
-            fn quit_app(&self, _sender: Option<&AnyObject>) {
-                self.send(MenuCommand::Quit);
-            }
-
-            #[unsafe(method(editUndo:))]
-            fn edit_undo(&self, _sender: Option<&AnyObject>) {
-                self.send(MenuCommand::Edit(EditCommand::Undo));
-            }
-
-            #[unsafe(method(editCut:))]
-            fn edit_cut(&self, _sender: Option<&AnyObject>) {
-                self.send(MenuCommand::Edit(EditCommand::Cut));
-            }
-
-            #[unsafe(method(editCopy:))]
-            fn edit_copy(&self, _sender: Option<&AnyObject>) {
-                self.send(MenuCommand::Edit(EditCommand::Copy));
-            }
-
-            #[unsafe(method(editPaste:))]
-            fn edit_paste(&self, _sender: Option<&AnyObject>) {
-                self.send(MenuCommand::Edit(EditCommand::Paste));
-            }
-
-            #[unsafe(method(editSelectAll:))]
-            fn edit_select_all(&self, _sender: Option<&AnyObject>) {
-                self.send(MenuCommand::Edit(EditCommand::SelectAll));
+            #[unsafe(method(runCommand:))]
+            fn run_command(&self, sender: Option<&AnyObject>) {
+                let Some(sender) = sender else { return };
+                let tag: isize = unsafe { msg_send![sender, tag] };
+                let command = if tag >= BRIDGE_TAG {
+                    let index = (tag - BRIDGE_TAG) as usize;
+                    self.ivars().bridges.borrow().get(index).copied().map(MenuCommand::Bridge)
+                } else {
+                    self.ivars().commands.get(tag as usize).copied()
+                };
+                if let Some(command) = command {
+                    self.send(command);
+                }
             }
         }
 
@@ -270,24 +214,42 @@ mod appkit {
         }
 
         fn send(&self, command: MenuCommand) {
-            // Édition : seule la fenêtre egui, au premier plan, reçoit la commande. Une fenêtre
-            // modale (sélecteur de fichier) ou une autre fenêtre (À propos) garde l'action
-            // standard (`copy:`, `paste:`…), envoyée à la chaîne des répondeurs.
+            let app = NSApplication::sharedApplication(self.mtm());
+            let modal = app.modalWindow().is_some();
+            // Édition : seules les fenêtres egui (principales quand elles sont au premier plan)
+            // reçoivent la commande. Une fenêtre modale (alerte, sélecteur de fichier) ou un
+            // panneau (À propos) garde l'action standard (`copy:`, `paste:`…), envoyée à la
+            // chaîne des répondeurs.
             if let MenuCommand::Edit(edit) = command {
-                let app = NSApplication::sharedApplication(self.mtm());
-                let egui_is_key = app.modalWindow().is_none()
+                let egui_is_key = !modal
                     && matches!((app.keyWindow(), app.mainWindow()), (Some(k), Some(m)) if k == m);
                 if !egui_is_key {
                     let action = match edit {
                         EditCommand::Undo => sel!(undo:),
+                        EditCommand::Redo => sel!(redo:),
                         EditCommand::Cut => sel!(cut:),
                         EditCommand::Copy => sel!(copy:),
                         EditCommand::Paste => sel!(paste:),
+                        EditCommand::Delete => sel!(delete:),
                         EditCommand::SelectAll => sel!(selectAll:),
                     };
                     unsafe { app.sendAction_to_from(action, None, None) };
                     return;
                 }
+            } else if modal {
+                // Une question est posée : rien d'autre ne part pendant ce temps.
+                return;
+            }
+            // ⌘W : la fenêtre au premier plan, quelle qu'elle soit. winit en fait une demande de
+            // fermeture de ce viewport.
+            if command == MenuCommand::CloseWindow {
+                if let Some(window) = app.keyWindow() {
+                    unsafe {
+                        let _: () = msg_send![&*window, performClose: Option::<&AnyObject>::None];
+                    }
+                }
+                self.ivars().ctx.request_repaint();
+                return;
             }
             let ivars = self.ivars();
             // Le récepteur n'existe plus quand l'application se ferme : rien à faire alors.
@@ -298,32 +260,56 @@ mod appkit {
     }
 
     /// Ce qu'il faut garder en vie (AppKit ne retient pas la cible des éléments) et modifier
-    /// ensuite (les éléments grisables).
+    /// ensuite.
     pub struct Handles {
-        _target: Retained<Target>,
-        export: Retained<NSMenuItem>,
-        import: Retained<NSMenuItem>,
-        connections: Retained<NSMenuItem>,
-        logout: Retained<NSMenuItem>,
-        account: Retained<NSMenuItem>,
-        account_separator: Retained<NSMenuItem>,
+        target: Retained<Target>,
+        items: Vec<(MenuCommand, Retained<NSMenuItem>)>,
+        bridges_top: Retained<NSMenuItem>,
     }
 
     impl Handles {
-        pub fn set_account(&self, account: Option<&str>) {
-            if let Some(name) = account {
-                self.account
-                    .setTitle(&NSString::from_str(&super::account_title(name)));
+        pub fn apply(&self, states: &[(MenuCommand, ItemState)]) {
+            for (command, state) in states {
+                if let Some((_, item)) = self.items.iter().find(|(c, _)| c == command) {
+                    set_item(item, *command, state);
+                }
             }
-            self.account.setHidden(account.is_none());
-            self.account_separator.setHidden(account.is_none());
         }
 
-        pub fn apply(&self, state: FileMenuState) {
-            self.export.setEnabled(state.export);
-            self.import.setEnabled(state.import);
-            self.connections.setEnabled(state.connections);
-            self.logout.setEnabled(state.logout);
+        pub fn set_bridges(&self, bridges: &[(u64, String)]) {
+            let mtm = self.target.mtm();
+            let menu = menu_of(&self.bridges_top);
+            menu.removeAllItems();
+            *self.target.ivars().bridges.borrow_mut() = bridges.iter().map(|b| b.0).collect();
+            for (index, (_, name)) in bridges.iter().enumerate() {
+                let entry = item_to(mtm, Some(&self.target), name, sel!(runCommand:), "");
+                entry.setTag(BRIDGE_TAG + index as isize);
+                menu.addItem(&entry);
+            }
+            self.bridges_top.setEnabled(!bridges.is_empty());
+        }
+    }
+
+    /// Titre, grisé, coche et raccourci d'un élément. Un raccourci inactif est retiré : la touche
+    /// arrive alors à la fenêtre (champ de texte).
+    fn set_item(item: &NSMenuItem, command: MenuCommand, state: &ItemState) {
+        item.setTitle(&NSString::from_str(state.title));
+        item.setEnabled(state.enabled);
+        let checked: isize = state.checked.into();
+        unsafe {
+            let _: () = msg_send![item, setState: checked];
+        }
+        if let Some(shortcut) = command.shortcut() {
+            let key = if state.shortcut { shortcut.key } else { "" };
+            item.setKeyEquivalent(&NSString::from_str(key));
+            let command_key = NSEventModifierFlags::Command;
+            item.setKeyEquivalentModifierMask(match shortcut.mods {
+                Mods::None => NSEventModifierFlags::empty(),
+                Mods::Cmd => command_key,
+                Mods::CmdShift => command_key | NSEventModifierFlags::Shift,
+                Mods::CmdAlt => command_key | NSEventModifierFlags::Option,
+                Mods::CmdCtrl => command_key | NSEventModifierFlags::Control,
+            });
         }
     }
 
@@ -359,11 +345,27 @@ mod appkit {
         it
     }
 
-    fn submenu(mtm: MainThreadMarker, title: &str, items: &[&NSMenuItem]) -> Retained<NSMenuItem> {
-        let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(title));
-        for it in items {
-            menu.addItem(it);
+    fn system_item(mtm: MainThreadMarker, which: System) -> Retained<NSMenuItem> {
+        let (action, key) = match which {
+            System::About => (sel!(orderFrontStandardAboutPanel:), ""),
+            System::Hide => (sel!(hide:), "h"),
+            System::HideOthers => (sel!(hideOtherApplications:), "h"),
+            System::ShowAll => (sel!(unhideAllApplications:), ""),
+            System::Minimize => (sel!(performMiniaturize:), "m"),
+            System::Zoom => (sel!(performZoom:), ""),
+            System::BringAllToFront => (sel!(arrangeInFront:), ""),
+        };
+        let it = item_to(mtm, None, which.title(), action, key);
+        if which == System::HideOthers {
+            it.setKeyEquivalentModifierMask(
+                NSEventModifierFlags::Command | NSEventModifierFlags::Option,
+            );
         }
+        it
+    }
+
+    fn submenu(mtm: MainThreadMarker, title: &str) -> Retained<NSMenuItem> {
+        let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(title));
         let top = item(mtm, title, None, "");
         top.setSubmenu(Some(&menu));
         top
@@ -375,113 +377,75 @@ mod appkit {
 
     pub fn install(tx: Sender<MenuCommand>, ctx: egui::Context) -> Option<Handles> {
         let mtm = MainThreadMarker::new()?;
-        let target = Target::new(mtm, Ivars { tx, ctx });
-        let t = Some(&*target);
+        let commands = all_commands();
+        let target = Target::new(
+            mtm,
+            Ivars {
+                tx,
+                ctx,
+                commands: commands.clone(),
+                bridges: RefCell::new(Vec::new()),
+            },
+        );
         let app = NSApplication::sharedApplication(mtm);
-        let name = "Ostal";
-
-        // Menu de l'application.
-        let hide_others = item_to(
-            mtm,
-            None,
-            "Masquer les autres",
-            sel!(hideOtherApplications:),
-            "h",
-        );
-        hide_others.setKeyEquivalentModifierMask(
-            NSEventModifierFlags::Command | NSEventModifierFlags::Option,
-        );
-        let app_menu = submenu(
-            mtm,
-            name,
-            &[
-                &item_to(
-                    mtm,
-                    None,
-                    &format!("À propos de {name}"),
-                    sel!(orderFrontStandardAboutPanel:),
-                    "",
-                ),
-                &NSMenuItem::separatorItem(mtm),
-                &item_to(mtm, None, &format!("Masquer {name}"), sel!(hide:), "h"),
-                &hide_others,
-                &item_to(mtm, None, "Tout afficher", sel!(unhideAllApplications:), ""),
-                &NSMenuItem::separatorItem(mtm),
-                &item_to(mtm, t, &format!("Quitter {name}"), sel!(quitApp:), "q"),
-            ],
-        );
-
-        // Fichier : mêmes actions que l'ancien menu de la fenêtre.
-        let export = item_to(mtm, t, "Exporter mes données…", sel!(exportData:), "");
-        let import = item_to(mtm, t, "Importer des données…", sel!(importData:), "");
-        let connections = item_to(mtm, t, "Mes connexions…", sel!(showConnections:), "");
-        let logout = item_to(mtm, t, "Se déconnecter", sel!(logOut:), "");
-        // Qui est connecté : ligne grisée en tête, cachée tant que le compte est inconnu.
-        let account = item(mtm, "Compte", None, "");
-        account.setEnabled(false);
-        account.setHidden(true);
-        let account_separator = NSMenuItem::separatorItem(mtm);
-        account_separator.setHidden(true);
-        let file = submenu(
-            mtm,
-            "Fichier",
-            &[
-                &account,
-                &account_separator,
-                &export,
-                &import,
-                &NSMenuItem::separatorItem(mtm),
-                &connections,
-                &logout,
-            ],
-        );
-        // Griser à la main (selon la connexion), pas selon ce que la cible sait faire.
-        menu_of(&file).setAutoenablesItems(false);
-
-        // Édition : rejoue les commandes dans le champ de texte d'egui.
-        let edit = submenu(
-            mtm,
-            "Édition",
-            &[
-                &item_to(mtm, t, "Annuler", sel!(editUndo:), "z"),
-                &NSMenuItem::separatorItem(mtm),
-                &item_to(mtm, t, "Couper", sel!(editCut:), "x"),
-                &item_to(mtm, t, "Copier", sel!(editCopy:), "c"),
-                &item_to(mtm, t, "Coller", sel!(editPaste:), "v"),
-                &item_to(mtm, t, "Tout sélectionner", sel!(editSelectAll:), "a"),
-            ],
-        );
-
-        // Fenêtre.
-        let window = submenu(
-            mtm,
-            "Fenêtre",
-            &[
-                &item_to(mtm, None, "Réduire", sel!(performMiniaturize:), "m"),
-                &item_to(mtm, None, "Zoom", sel!(performZoom:), ""),
-            ],
-        );
-
+        let bridges_top = submenu(mtm, "Ponts");
+        menu_of(&bridges_top).setAutoenablesItems(false);
+        bridges_top.setEnabled(false);
+        let mut items = Vec::new();
         let bar = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(""));
-        for top in [&app_menu, &file, &edit, &window] {
-            bar.addItem(top);
+        // État de départ : rien n'est connecté.
+        let start = MenuContext::default();
+        for spec in &MENUS {
+            let top = submenu(mtm, spec.title);
+            let menu = menu_of(&top);
+            // Griser à la main (selon la situation), pas selon ce que la cible sait faire. Le
+            // menu Fenêtre ne porte que des actions de macOS, qu'il grise lui-même.
+            menu.setAutoenablesItems(spec.title == "Fenêtre");
+            for entry in spec.entries {
+                match entry {
+                    Entry::Separator => menu.addItem(&NSMenuItem::separatorItem(mtm)),
+                    Entry::System(which) => menu.addItem(&system_item(mtm, *which)),
+                    Entry::Bridges => menu.addItem(&bridges_top),
+                    Entry::Item(command) => {
+                        let it = item_to(mtm, Some(&target), "", sel!(runCommand:), "");
+                        let tag = commands.iter().position(|c| c == command)?;
+                        it.setTag(tag as isize);
+                        set_item(&it, *command, &availability(*command, &start));
+                        menu.addItem(&it);
+                        items.push((*command, it));
+                    }
+                }
+            }
+            bar.addItem(&top);
+            if spec.title == "Fenêtre" {
+                app.setWindowsMenu(Some(&menu));
+            }
+            if spec.title == "Aide" {
+                app.setHelpMenu(Some(&menu));
+            }
         }
         // Remplace le menu par défaut installé par winit.
         app.setMainMenu(Some(&bar));
-        app.setWindowsMenu(Some(&menu_of(&window)));
+        Some(Handles {
+            target,
+            items,
+            bridges_top,
+        })
+    }
 
-        // État de départ : rien n'est connecté.
-        let handles = Handles {
-            _target: target,
-            export,
-            import,
-            connections,
-            logout,
-            account,
-            account_separator,
+    pub fn remember_frame(title: &str, name: &str) -> bool {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return true;
         };
-        handles.apply(FileMenuState::new(false, false));
-        Some(handles)
+        let windows = NSApplication::sharedApplication(mtm).windows();
+        let Some(window) = windows.iter().find(|w| w.title().to_string() == title) else {
+            return false;
+        };
+        let name = NSString::from_str(name);
+        // D'abord reprendre la place gardée, puis la suivre.
+        let _: bool = unsafe { msg_send![&*window, setFrameUsingName: &*name] };
+        window.setFrameAutosaveName(&name);
+        true
     }
 
     pub fn clipboard_text() -> Option<String> {
@@ -495,32 +459,6 @@ mod appkit {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_account_line_names_who_is_connected() {
-        assert_eq!(account_title("famille"), "Compte : famille");
-        assert_eq!(account_title("  hamdi "), "Compte : hamdi");
-    }
-
-    #[test]
-    fn file_items_follow_the_connection() {
-        let off = FileMenuState::new(false, true);
-        assert!(!off.allows(MenuCommand::Export));
-        assert!(!off.allows(MenuCommand::Import));
-        assert!(off.allows(MenuCommand::Logout));
-        let on = FileMenuState::new(true, true);
-        assert!(on.allows(MenuCommand::Export) && on.allows(MenuCommand::Import));
-    }
-
-    #[test]
-    fn everything_but_quit_and_edit_is_greyed_on_the_login_screen() {
-        let s = FileMenuState::new(false, false);
-        assert!(!s.allows(MenuCommand::Export));
-        assert!(!s.allows(MenuCommand::Import));
-        assert!(!s.allows(MenuCommand::Logout));
-        assert!(s.allows(MenuCommand::Quit));
-        assert!(s.allows(MenuCommand::Edit(EditCommand::Paste)));
-    }
 
     #[test]
     fn edit_commands_become_egui_events() {
@@ -554,6 +492,27 @@ mod tests {
                 }
                 other => panic!("événement inattendu : {other:?}"),
             }
+        }
+    }
+
+    #[test]
+    fn redo_holds_shift_and_delete_is_the_bare_key() {
+        match edit_events(EditCommand::Redo, None).as_slice() {
+            [egui::Event::Key {
+                key: egui::Key::Z,
+                modifiers,
+                ..
+            }, _] => assert!(modifiers.shift && modifiers.command),
+            other => panic!("événement inattendu : {other:?}"),
+        }
+        match edit_events(EditCommand::Delete, None).as_slice() {
+            [egui::Event::Key {
+                key: egui::Key::Backspace,
+                modifiers,
+                pressed: true,
+                ..
+            }, _] => assert!(modifiers.is_none()),
+            other => panic!("événement inattendu : {other:?}"),
         }
     }
 }
