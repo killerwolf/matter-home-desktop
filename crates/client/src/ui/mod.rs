@@ -580,7 +580,8 @@ impl MatterApp {
     /// L'appareil du menu « Appareil » : la fiche ouverte, sinon la tuile qui a le focus.
     fn subject_id(&self) -> Option<u64> {
         let dialog = self.sheet_open() || self.data_dialog.is_some() || self.close_prompt.is_some();
-        if !self.connected() || dialog || self.front() != Front::Main {
+        let settings = self.settings.as_ref().is_some_and(|s| s.focused);
+        if !self.connected() || dialog || settings || self.front() != Front::Main {
             return None;
         }
         match self.view {
@@ -774,7 +775,7 @@ impl MatterApp {
             C::CoverClose => self.set_cover(id, CoverCommand::Close),
             C::ShowSheet => self.show_sheet_of(id),
             C::ShowTemperatures => self.set_view(View::Temperatures),
-            C::Rename => {
+            C::Rename if self.rename.is_none() => {
                 self.rename = Some(edit);
                 self.rename_in_editor = false;
             }
@@ -840,7 +841,7 @@ impl MatterApp {
 
     /// « Se déconnecter… » : après confirmation.
     fn log_out(&mut self) {
-        if self.session_open() && (self.ask)(&confirm::Confirmation::Logout.dialog()) {
+        if self.session_open() && self.ask_leaving(confirm::Confirmation::Logout) {
             self.backend.logout();
         }
     }
@@ -848,10 +849,34 @@ impl MatterApp {
     /// « Changer de serveur » (liaison perdue, Réglages), après confirmation : l'accès à ce
     /// serveur est gardé, seul l'écran de connexion revient.
     fn change_server(&mut self) {
-        if (self.ask)(&confirm::Confirmation::ChangeServerKeeping.dialog()) {
+        if self.ask_leaving(confirm::Confirmation::ChangeServerKeeping) {
             self.connect.arm_resume();
             self.backend.leave_server();
         }
+    }
+
+    /// Confirme un départ du serveur. L'écran de connexion efface les brouillons : l'alerte
+    /// nomme ceux qui ne peuvent pas partir ; les autres sont envoyés avant de partir.
+    fn ask_leaving(&mut self, question: confirm::Confirmation) -> bool {
+        let mut dialog = question.dialog();
+        if let Some(lost) = self.unsaved_on_exit() {
+            dialog.body = format!(
+                "{} Ces modifications seraient perdues : {lost}.",
+                dialog.body
+            );
+        }
+        if !(self.ask)(&dialog) {
+            return false;
+        }
+        if self.connected() {
+            if let Some(plan) = self.plan.poll_save_now() {
+                self.send_plan(plan);
+            }
+            if let Some(rules) = self.rules.poll_save_now() {
+                self.send_rules(rules);
+            }
+        }
+        true
     }
 
     /// Une demande qui ouvre une alerte : traitée par la logique, une fois la fenêtre dessinée.

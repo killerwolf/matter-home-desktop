@@ -265,10 +265,11 @@ impl MatterApp {
             return;
         }
         match which {
-            Which::Plan => match self.plan.show_editor(ui, &self.model) {
+            Which::Plan => match self.show_plan_editor(ui) {
                 plan::EditorAction::None => {}
                 plan::EditorAction::Rename(id) => {
-                    if let Some(d) = self.model.devices.get(&id) {
+                    let free = self.rename.is_none();
+                    if let Some(d) = self.model.devices.get(&id).filter(|_| free) {
                         self.rename = Some(customize::DeviceEdit {
                             name: d.info.name.clone(),
                             ..customize::DeviceEdit::from_info(&d.info)
@@ -303,6 +304,13 @@ impl MatterApp {
     }
 
     /// « Renommer l'étage… » : la feuille de la fenêtre du plan.
+    /// L'éditeur du plan ; sous une de ses feuilles, ses raccourcis ne touchent pas au plan.
+    pub(super) fn show_plan_editor(&mut self, ui: &mut egui::Ui) -> plan::EditorAction {
+        self.plan.keys_blocked =
+            self.floor_rename.is_some() || (self.rename.is_some() && self.rename_in_editor);
+        self.plan.show_editor(ui, &self.model)
+    }
+
     pub(super) fn ask_floor_name(&mut self) {
         if let (Some(id), Some(name)) = (self.plan.floor_id(), self.plan.floor_name()) {
             self.floor_rename = Some((id, name));

@@ -129,7 +129,7 @@ impl PlanView {
 
     /// ⌘Z, ⇧⌘Z et ⌫. Dans un champ de texte, les touches restent au texte.
     fn editor_keys(&mut self, ui: &egui::Ui) {
-        if ui.ctx().text_edit_focused() {
+        if self.keys_blocked || ui.ctx().text_edit_focused() {
             return;
         }
         let (redo, undo, delete) = ui.input_mut(|i| {

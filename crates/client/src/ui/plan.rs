@@ -52,6 +52,8 @@ pub struct PlanView {
     view: Canvas,
     /// La fenêtre « Modifier le plan ».
     editor: Canvas,
+    /// Une feuille est ouverte sur « Modifier le plan » : ⌫ et ⌘Z ne visent pas le plan.
+    pub(super) keys_blocked: bool,
     /// La sélection de la fenêtre « Modifier le plan ».
     selection: Option<Selection>,
     /// Ce que vise le menu contextuel ouvert (relevé au clic droit : ensuite la souris est sur
@@ -422,6 +424,7 @@ impl PlanView {
     pub fn new() -> Self {
         Self {
             plan: HomePlan::default(),
+            keys_blocked: false,
             view: Canvas::new(),
             editor: Canvas::new(),
             selection: None,

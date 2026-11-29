@@ -38,6 +38,8 @@ impl Pane {
 #[derive(Debug)]
 pub struct Settings {
     pub pane: Pane,
+    /// La fenêtre des Réglages est au premier plan.
+    pub(super) focused: bool,
     /// La place gardée n'est pas encore reprise (la fenêtre vient d'être créée).
     frame_pending: bool,
 }
@@ -91,6 +93,7 @@ impl MatterApp {
             }
             None => {
                 self.settings = Some(Settings {
+                    focused: false,
                     pane: pane.unwrap_or_default(),
                     frame_pending: true,
                 });
@@ -121,6 +124,10 @@ impl MatterApp {
             }
             let mut keep = true;
             if own_window {
+                let focused = ui.input(|i| i.viewport().focused).unwrap_or(false);
+                if let Some(open) = &mut self.settings {
+                    open.focused = focused;
+                }
                 // ⌘W ou le bouton rouge ; Échap, sauf si un menu est ouvert.
                 if ui.input(|i| i.viewport().close_requested()) {
                     keep = false;

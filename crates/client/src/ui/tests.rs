@@ -3432,3 +3432,26 @@ fn the_camera_page_says_where_it_came_from_and_goes_back() {
     f.app.camera_back(&ctx);
     assert!(f.app.view == View::Plan && cameras::opened(&ctx, &f.app.model).is_none());
 }
+
+/// L'écran de connexion efface les brouillons : les alertes qui y mènent les nomment.
+#[test]
+fn leaving_the_server_names_the_drafts_that_would_be_lost() {
+    let mut f = Fixture::new();
+    f.connect(snapshot(1, vec![]));
+    f.app.rules.add_webhook_rule("");
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let seen = asked.clone();
+    f.app.ask = Box::new(move |d| {
+        seen.borrow_mut().push(d.body.clone());
+        false
+    });
+    f.app.log_out();
+    f.app.change_server();
+    assert_eq!(asked.borrow().len(), 2);
+    for body in asked.borrow().iter() {
+        assert!(
+            body.contains("seraient perdues : les automatismes"),
+            "{body}"
+        );
+    }
+}
