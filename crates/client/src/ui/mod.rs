@@ -868,14 +868,8 @@ impl MatterApp {
         if !(self.ask)(&dialog) {
             return false;
         }
-        if self.connected() {
-            if let Some(plan) = self.plan.poll_save_now() {
-                self.send_plan(plan);
-            }
-            if let Some(rules) = self.rules.poll_save_now() {
-                self.send_rules(rules);
-            }
-        }
+        // Les réponses sont attendues : les fils réseau ne garantissent pas l'ordre.
+        self.send_drafts(Duration::from_secs(2));
         true
     }
 
@@ -1303,6 +1297,11 @@ impl MatterApp {
         if let Some(lost) = self.unsaved_on_exit() {
             log::warn!("fermeture avec des modifications non enregistrées : {lost}");
         }
+        self.send_drafts(cap);
+    }
+
+    /// Envoie le plan et les automatismes encore à partir, puis attend les réponses `cap` au plus.
+    fn send_drafts(&mut self, cap: Duration) {
         if !self.connected() {
             return;
         }

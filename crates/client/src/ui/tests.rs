@@ -3455,3 +3455,15 @@ fn leaving_the_server_names_the_drafts_that_would_be_lost() {
         );
     }
 }
+
+/// Les Réglages au premier plan : le menu « Appareil » ne vise plus la fiche ouverte derrière.
+#[test]
+fn the_settings_window_in_front_targets_no_device() {
+    let mut f = lamp_and_shutter_fixture();
+    let id = *f.app.model.devices.keys().next().unwrap();
+    f.app.selected = Some(id);
+    assert_eq!(f.app.subject_id(), Some(id));
+    f.app.open_settings(&egui::Context::default(), None);
+    f.app.settings.as_mut().unwrap().focused = true;
+    assert_eq!(f.app.subject_id(), None);
+}

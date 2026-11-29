@@ -223,7 +223,7 @@ en bas de ce fichier).
 - **Versions** : les numéros de version ne sont plus qu'au journal technique.
 - **Aide d'Ostal** (⌘?) ouvre `docs/utilisation.md` sur la branche `main` du dépôt GitHub, comme
   Ostal Server ouvre `docs/modes.md`. Le dépôt est public (`gh repo view`) et la page est
-  publiée ; son nouveau texte n'y sera qu'après le push.
+  publiée ; son nouveau texte n'y sera qu'après la fusion dans `main`.
 - **Mots venus du serveur** : « appairage » est réécrit « ajout » dans les messages d'ajout ; le
   nom par défaut « Nouvelle règle » et les autres textes de `protocol` et du serveur restent (par
   exemple « automatisation « Nuit à 23 h » » dans le journal d'un changement de mode). Dans le code
@@ -275,12 +275,13 @@ essayé à l'écran.
 
 Corrigé après relecture du code (`a1ae5e3`) :
 - « Se déconnecter… » et « Changer de serveur… » nomment les brouillons qui seraient perdus (essai) ;
-  ceux qui peuvent partir sont envoyés avant.
+  ceux qui peuvent partir sont envoyés avant (réponse attendue 2 s au plus).
 - Sous une feuille de « Modifier le plan », ⌫ et ⌘Z ne touchent plus au plan.
 - Les Réglages au premier plan ne visent plus aucun appareil (⌘↩, ⌘↑, ⌘↓).
 - « Renommer… » n'écrase plus une saisie ouverte dans l'autre fenêtre.
 
-Les trois derniers ne sont ni couverts par un essai ni rejoués dans l'app.
+Les Réglages au premier plan ont aussi leur essai. Les deux autres points ne sont ni couverts par un
+essai ni rejoués dans l'app, et aucune des quatre corrections n'a été rejouée à l'écran.
 
 À essayer à l'écran : le clic qui ferme un menu contextuel atteint-il la tuile dessous ?
 
