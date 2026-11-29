@@ -1,8 +1,10 @@
 # Architecture recommandée de l'app « Ostal »
 
-## À valider par Hamdi
+## Décisions (validées par Hamdi le 29/11/2026)
 
-| n° | Décision | Recommandation | Autre choix |
+Les cinq recommandations sont retenues.
+
+| n° | Décision | Retenu | Écarté |
 |---|---|---|---|
 | 1 | **Navigation** : une barre unique fondue dans la barre de titre (Appareils · Plan · Caméras), sans barre latérale ; le reste dans les menus | Oui | Barre latérale comme Ostal Server : plus cohérente, mais 184 px de large pour 3 vues |
 | 2 | **Fenêtre** : 600 × 520 par défaut, 440 × 400 au minimum, taille et place mémorisées (aujourd'hui 1280 × 800, aussi le minimum) | Oui | 440 × 640, en hauteur (2 colonnes) |

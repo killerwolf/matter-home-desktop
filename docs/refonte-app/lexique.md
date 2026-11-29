@@ -58,7 +58,7 @@ décisions du 28/11/2026) et le prolonge vers moins de mots. En cas de doute, le
 | Aucun événement ces 7 derniers jours. | **Rien depuis 7 jours** | colonne | A2 |
 | Lire le clip / Ouvrir dans QuickTime | clic sur la vignette / **Ouvrir dans QuickTime** | événement | A4 |
 | 1 h · 24 h · 1 semaine | **1 h · 24 h · 7 j** | températures, fiche | A6 |
-| Exporter mes données… / Importer des données… | **Enregistrer une sauvegarde… / Reprendre une sauvegarde…** | menu Fichier | A trancher à l'étape serveur (décision 6 : hors refonte alors) |
+| Exporter mes données… / Importer des données… | **Enregistrer une sauvegarde… / Reprendre une sauvegarde…** | menu Fichier | Validé le 29/11/2026 (décision 6 du serveur : hors refonte alors) |
 | Mes connexions…, page « Mes connexions » | **Réglages › Connexions** | | |
 | Couper « X » ? Il devra se reconnecter avec… | **Couper « X » ?** « Il faudra se reconnecter avec le mot de passe. » | alerte | A2 |
 | Se déconnecter / changer de serveur | **Se déconnecter…** et **Changer de serveur…** | Réglages › Serveur | R4 |
