@@ -45,7 +45,7 @@ décisions du 28/11/2026) et le prolonge vers moins de mots. En cas de doute, le
 | Activée | *(interrupteur seul)* | éditeur | A4 |
 | Seulement si / Alors / Quand | **Quand · Si · Alors** | éditeur | A4 |
 | Pas plus d'une exécution toutes les | **Au plus une fois toutes les** | éditeur | |
-| Appeler une adresse web | **Ouvrir une adresse web** | action | R5 |
+| Appeler une adresse web | **Envoyer à une adresse web** | action | R5 |
 | ✏ Modifier le plan / ✔ Terminer | **Modifier le plan** (menu) / **Terminé** | plan | R8 |
 | Recentrer | **Ajuster le plan** (⌘0) | menu | |
 | Ce plan est vide. Cliquez sur… | **Plan vide** + « Dessiner le plan » | état vide | A2 |

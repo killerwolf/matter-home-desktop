@@ -63,8 +63,8 @@ Contrôles 24 à 28 px de haut, boutons principaux 28 px. Rayons : boutons 6, ra
 - **Feuille** : voile rgba(4,10,13,0.6) sur la fenêtre ; carte #12202a, bord #2a3c47, rayon 10,
   400 px de large au plus, marges 18 ; boutons en bas à droite [Annuler] [Action] ; principal
   #0b5f86 blanc 28 px ; secondaire #192a35, bord #2a3c47.
-- **Alerte native** : 260 px, rayon 10, fond #192a35, titre 13 / 600 centré, une phrase 12,
-  boutons empilés : action (destructive en #f27066) puis « Annuler » (par défaut, fond #0b5f86).
+- **Alerte native** : reprendre la forme de `docs/refonte/canvas/project/A-alertes.dc.html`
+  (celle du serveur).
 - **Menu** (barre de menus, contextuel) : fond #192a35, bord #2a3c47, rayon 8, rangées de 22 px,
   raccourci à droite #9aacb5, séparateurs 1 px, élément grisé #6a8190 (seule exception), élément
   survolé fond #0b5f86.

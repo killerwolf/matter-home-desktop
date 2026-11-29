@@ -43,8 +43,8 @@ alertes natives, lexique, « on ne signale que l'anormal ».
 - **Message d'erreur** : posé en bas, par-dessus, avec « Réessayer » et « × » ; la page ne bouge pas.
 - **Ni journal, ni adresse du serveur, ni version** : dans les Réglages.
 - Sous 440 px, rien : c'est le minimum (la barre ne tient pas en dessous).
-- ⌘W ou le bouton rouge quitte l'app (une seule fenêtre principale) ; la question sur les
-  modifications non enregistrées reste posée.
+- ⌘W ferme la fenêtre au premier plan. Fermer la fenêtre principale quitte l'app ; la question sur
+  les modifications non enregistrées reste posée.
 
 ### Appareils (⌘1)
 
@@ -182,5 +182,5 @@ Hors barre de titre macOS avant (828 px avec elle).
 - 440 à 600 px : une grande maison défile, les noms longs sont coupés (complets en info-bulle).
 - Le plan d'une grande maison devient petit à 600 px : agrandir la fenêtre.
 - La fiche masque la liste à la taille par défaut.
-- ⌘W quittant l'app, chaque réouverture se reconnecte.
+- Fermer la fenêtre principale quittant l'app, chaque réouverture se reconnecte.
 - Automatismes et Températures ne sont plus visibles : on les trouve par les menus.
