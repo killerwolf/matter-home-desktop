@@ -31,6 +31,9 @@ pub enum Confirmation {
     DeleteFloor {
         name: String,
     },
+    DeleteAutomation {
+        name: String,
+    },
 }
 
 /// Ce que l'alerte affiche.
@@ -75,6 +78,11 @@ impl Confirmation {
             Confirmation::DeleteFloor { name } => (
                 format!("Supprimer l'étage « {name} » ?"),
                 "Ses pièces et ses objets sont supprimés.",
+                "Supprimer",
+            ),
+            Confirmation::DeleteAutomation { name } => (
+                format!("Supprimer « {name} » ?"),
+                "Cet automatisme ne s'exécutera plus.",
                 "Supprimer",
             ),
         };

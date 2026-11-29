@@ -281,7 +281,7 @@ fn snapshot_then_events_drive_the_interface_state() {
         .app
         .log
         .back()
-        .is_some_and(|l| l.contains("Porte ouverte") && l.contains("exécutée")));
+        .is_some_and(|l| l.contains("Porte ouverte") && l.contains("exécuté")));
 }
 
 #[test]
@@ -587,7 +587,7 @@ fn backup_summary_reads_naturally() {
     };
     let text = describe_backup(&s);
     assert!(
-        text.starts_with("12 appareils, 7 pièces, 1 règle, sauvegarde du "),
+        text.starts_with("12 appareils, 7 pièces, 1 automatisme, sauvegarde du "),
         "{text}"
     );
     assert!(!text.contains("désactivée"), "{text}");
@@ -598,7 +598,7 @@ fn backup_summary_reads_naturally() {
     };
     assert!(
         describe_backup(&with_cameras)
-            .starts_with("12 appareils, 7 pièces, 1 règle, 2 caméras, sauvegarde du "),
+            .starts_with("12 appareils, 7 pièces, 1 automatisme, 2 caméras, sauvegarde du "),
         "{}",
         describe_backup(&with_cameras)
     );
@@ -609,7 +609,7 @@ fn backup_summary_reads_naturally() {
     };
     let text = describe_backup(&with_drafts);
     assert!(
-        text.contains("2 règles désactivée(s)") && text.contains("« Alerte porte », « Test »"),
+        text.contains("2 automatismes désactivé(s)") && text.contains("« Alerte porte », « Test »"),
         "{text}"
     );
 }
@@ -987,7 +987,7 @@ fn testing_a_rule_waits_for_the_latest_version_to_be_saved() {
     f.app.pump_network();
     let test = pending_of(
         &f,
-        |p| matches!(p, Pending::Command { what, .. } if *what == "Test de la règle"),
+        |p| matches!(p, Pending::Command { what, .. } if *what == "Essai de l'automatisme"),
     );
     assert!(test.is_some(), "le test part une fois la règle enregistrée");
 }
@@ -1038,17 +1038,22 @@ fn a_plan_without_floors_never_reaches_the_drawing_code() {
     // Dessin réel du plan, sans fenêtre : ne panique pas.
     let ctx = egui::Context::default();
     ctx.run_ui(egui::RawInput::default(), |ui| {
-        let _ = f.app.plan.show(ui, &f.app.model);
+        let _ = f.app.plan.show_view(ui, &f.app.model, &f.app.expect, None);
+        let _ = f.app.plan.show_editor(ui, &f.app.model);
     })
     .textures_delta
     .clear();
     // Et même si un plan vide atteignait l'affichage (garde obligatoire, au lieu d'une panique).
     f.app.plan.force_no_floor();
     ctx.run_ui(egui::RawInput::default(), |ui| {
-        assert!(matches!(
-            f.app.plan.show(ui, &f.app.model),
+        assert_eq!(
+            f.app.plan.show_view(ui, &f.app.model, &f.app.expect, None),
             plan::PlanAction::None
-        ));
+        );
+        assert_eq!(
+            f.app.plan.show_editor(ui, &f.app.model),
+            plan::EditorAction::None
+        );
     })
     .textures_delta
     .clear();
@@ -1303,7 +1308,7 @@ fn closing_asks_before_losing_a_draft_that_cannot_be_sent() {
         panic!("la question devait être posée");
     };
     assert!(
-        text.contains("les règles") && text.contains("adresse"),
+        text.contains("les automatismes") && text.contains("adresse"),
         "{text}"
     );
     assert_eq!(f.app.close_prompt.as_deref(), Some(text.as_str()));
@@ -1361,7 +1366,7 @@ fn a_pending_draft_shows_in_the_alert_line_and_can_be_dropped() {
     f.app.rules.add_webhook_rule("");
     let alerts = f.app.sync_alerts();
     assert_eq!(alerts.len(), 1, "{alerts:?}");
-    assert_eq!(alerts[0].view, View::Rules);
+    assert_eq!(alerts[0].document, Document::Rules);
     assert_eq!(alerts[0].label, "Automatismes non enregistrés");
     assert!(alerts[0].detail.contains("adresse"), "{alerts:?}");
 
@@ -1385,8 +1390,8 @@ fn a_pending_draft_shows_in_the_alert_line_and_can_be_dropped() {
     let alerts = f.app.sync_alerts();
     assert_eq!(alerts.len(), 1, "{alerts:?}");
     assert_eq!(
-        (alerts[0].view, alerts[0].label.as_str()),
-        (View::Plan, "Plan modifié ailleurs")
+        (alerts[0].document, alerts[0].label.as_str()),
+        (Document::Plan, "Plan modifié ailleurs")
     );
     assert!(f.app.plan.revert_to_server());
     assert_eq!(f.app.plan.show_name(), "Étage d'un autre");
@@ -1397,7 +1402,7 @@ fn a_pending_draft_shows_in_the_alert_line_and_can_be_dropped() {
     disconnect(&mut f);
     let alerts = f.app.sync_alerts();
     assert!(
-        alerts.iter().any(|a| a.view == View::Plan
+        alerts.iter().any(|a| a.document == Document::Plan
             && a.label == "Plan non enregistré"
             && a.detail.contains("coupée")),
         "{alerts:?}"
@@ -1436,7 +1441,7 @@ fn leaving_for_the_login_screen_says_what_was_dropped() {
     let message = f.app.connect.message_text().expect("un message");
     assert!(
         message.contains("Votre session a expiré.")
-            && message.contains("du plan et des règles")
+            && message.contains("du plan et des automatismes")
             && message.contains("abandonnées"),
         "{message}"
     );
@@ -1454,7 +1459,7 @@ fn leaving_for_the_login_screen_says_what_was_dropped() {
     f.app.pump_network();
     let message = f.app.connect.message_text().expect("un message");
     assert!(
-        message.contains("des règles") && message.contains("abandonnées"),
+        message.contains("des automatismes") && message.contains("abandonnées"),
         "{message}"
     );
 
@@ -1482,28 +1487,20 @@ fn the_draft_widgets_draw_without_a_window() {
         panic!("question attendue");
     };
     let ctx = egui::Context::default();
-    for view in [
-        View::Devices,
-        View::Plan,
-        View::Rules,
-        View::Temperatures,
-        View::Cameras,
-    ] {
+    for view in [View::Devices, View::Plan, View::Temperatures, View::Cameras] {
         f.app.view = view;
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             f.app.chrome(ui);
             match view {
+                // Les bandeaux des brouillons sont dans leurs fenêtres.
                 View::Plan => {
-                    let _ = f.app.plan.show(ui, &f.app.model);
-                }
-                View::Rules => {
-                    let _ = f
-                        .app
-                        .rules
-                        .show(ui, &f.app.model.devices, &f.app.model.rule_runs);
+                    f.app.window_contents(ui, Which::Plan);
+                    f.app.window_contents(ui, Which::Rules);
                 }
                 View::Temperatures => f.app.temperatures_page(ui, 400.0),
-                View::Cameras => cameras::show(ui, &f.app.model, f.app.plan.plan()),
+                View::Cameras => {
+                    cameras::show(ui, &f.app.model, f.app.plan.plan(), false);
+                }
                 View::Devices => {}
             }
             f.app.close_prompt_window(&ui.ctx().clone());
@@ -1831,8 +1828,9 @@ fn a_lost_connection_closes_the_detail_and_the_add_window() {
     );
 }
 
+/// « Modifier le plan » est une fenêtre à part : l'ouvrir ne ferme pas la fiche de la principale.
 #[test]
-fn entering_the_plan_edit_mode_closes_the_detail() {
+fn the_plan_editor_window_leaves_the_sheet_open() {
     let mut f = Fixture::new();
     let caps = Capabilities {
         temperature: true,
@@ -1841,18 +1839,10 @@ fn entering_the_plan_edit_mode_closes_the_detail() {
     f.connect(snapshot(1, vec![view(node(1, "Salon", caps), vec![])]));
     f.app.view = View::Plan;
     f.app.selected = Some(1);
-    f.app.export_message = Some((true, "ok".into()));
-    // Rien ne change tant que le mode Modifier n'est pas entré.
-    f.app.sync_edit_mode(false);
-    assert_eq!(f.app.selected, Some(1));
-    f.app.plan.start_editing();
-    f.app.sync_edit_mode(false);
-    assert_eq!(f.app.selected, None);
-    assert!(f.app.export_message.is_none());
-    // Déjà en mode Modifier : une sélection de la palette n'est pas fermée à chaque image.
-    f.app.selected = Some(1);
-    f.app.sync_edit_mode(true);
-    assert_eq!(f.app.selected, Some(1));
+    let ctx = egui::Context::default();
+    f.app.run_command(&ctx, MenuCommand::EditPlan);
+    assert!(f.app.plan_window.is_some());
+    assert_eq!((f.app.view, f.app.selected), (View::Plan, Some(1)));
 }
 
 /// Une lumière allumée, et un volet, comme le serveur les décrit.
@@ -2441,14 +2431,15 @@ fn the_alert_line_only_shows_what_needs_a_look() {
     assert_eq!(two.text, "2 points à regarder");
     assert!(two.detail.contains("Lampe d'Adam ne répond plus"));
     assert!(two.detail.contains("Automatismes non enregistrés"));
-    assert_eq!(two.targets[1].1, shell::Target::Draft(View::Rules));
+    assert_eq!(two.targets[1].1, shell::Target::Draft(Document::Rules));
 
-    // « Voir » mène à la fiche, puis aux automatismes (retour d'où l'on vient).
+    // « Voir » mène à la fiche, puis ouvre la fenêtre des automatismes.
     let ctx = egui::Context::default();
     f.app.go_to(&ctx, two.targets[0].1);
     assert_eq!((f.app.view, f.app.selected), (View::Devices, Some(7)));
     f.app.go_to(&ctx, two.targets[1].1);
-    assert_eq!((f.app.view, f.app.back), (View::Rules, View::Devices));
+    assert!(f.app.rules_window.is_some());
+    assert_eq!(f.app.view, View::Devices);
 
     // Liaison perdue : le brouillon reste dit, sans « Voir ».
     disconnect(&mut f);
@@ -2579,8 +2570,8 @@ fn the_device_page_opens_the_add_sheet_and_the_temperatures() {
         ..Default::default()
     });
     assert_eq!((f.app.view, f.app.back), (View::Temperatures, View::Plan));
-    // D'une vue sans segment à une autre : le retour reste le segment d'origine.
-    f.app.set_view(View::Rules);
+    // D'une vue sans segment à elle-même : le retour reste le segment d'origine.
+    f.app.set_view(View::Temperatures);
     assert_eq!(f.app.back, View::Plan);
 }
 
@@ -2644,7 +2635,6 @@ fn every_view_draws_in_the_default_and_minimum_windows() {
             (View::Cameras, false),
             (View::Cameras, true),
             (View::Temperatures, false),
-            (View::Rules, false),
         ] {
             f.app.view = view;
             f.app.events_shown = events;
@@ -2663,16 +2653,12 @@ fn every_view_draws_in_the_default_and_minimum_windows() {
                         devices::show(ui, &f.app.model.devices, &layout, &f.app.expect, None);
                     }
                     View::Plan => {
-                        let _ = f.app.plan.show(ui, &f.app.model);
+                        let _ = f.app.plan.show_view(ui, &f.app.model, &f.app.expect, None);
                     }
-                    View::Cameras => cameras::show(ui, &f.app.model, f.app.plan.plan()),
+                    View::Cameras => {
+                        cameras::show(ui, &f.app.model, f.app.plan.plan(), false);
+                    }
                     View::Temperatures => f.app.temperatures_page(ui, h - 70.0),
-                    View::Rules => {
-                        let _ = f
-                            .app
-                            .rules
-                            .show(ui, &f.app.model.devices, &f.app.model.rule_runs);
-                    }
                 });
             });
             out.textures_delta.clear();
@@ -2740,12 +2726,12 @@ fn a_command_error_stays_and_can_be_retried() {
     assert!(f.app.error_retry.is_none());
 }
 
-/// Les segments de la barre, dans l'ordre ; les règles s'appellent Automatismes.
+/// Les segments de la barre, dans l'ordre ; les automatismes ont leur fenêtre.
 #[test]
 fn the_segments_follow_the_mockup_order() {
     let titles: Vec<_> = View::SEGMENTS.iter().map(|v| v.title()).collect();
     assert_eq!(titles, ["Appareils", "Plan", "Caméras"]);
-    assert_eq!(View::Rules.title(), "Automatismes");
+    assert_eq!(windows::RULES_TITLE, "Automatismes");
     assert_eq!(View::Temperatures.title(), "Températures");
 }
 
@@ -2969,21 +2955,27 @@ fn the_house_menu_acts_on_the_existing_screens() {
     let mut f = lamp_and_shutter_fixture();
     let ctx = egui::Context::default();
     f.app.run_command(&ctx, MenuCommand::EditPlan);
-    assert!(f.app.view == View::Plan && f.app.plan.is_editing());
-    f.app.run_command(&ctx, MenuCommand::EditPlan);
-    assert!(!f.app.plan.is_editing());
+    assert!(f.app.plan_window.is_some());
+    assert_eq!(f.app.view, View::Devices, "la vue principale ne change pas");
     f.app.run_command(&ctx, MenuCommand::RenameFloor);
-    assert!(f.app.plan.is_editing());
+    assert_eq!(
+        f.app.floor_rename.as_ref().map(|(_, n)| n.as_str()),
+        Some("Rez-de-chaussée")
+    );
     // Le dernier étage ne se supprime pas.
     answer_alerts(&mut f, true);
     f.app.run_command(&ctx, MenuCommand::DeleteFloor);
     assert_eq!(f.app.plan.plan().floors.len(), 1);
+    // Avec deux étages : confirmé, supprimé, et ⌘Z le ramène.
+    f.app.plan.add_floor();
+    f.app.run_command(&ctx, MenuCommand::DeleteFloor);
+    assert_eq!(f.app.plan.plan().floors.len(), 1);
+    f.app.plan.undo();
+    assert_eq!(f.app.plan.plan().floors.len(), 2);
     let rules = f.app.rules.rule_count();
     f.app.run_command(&ctx, MenuCommand::NewRule);
-    assert_eq!(
-        (f.app.view, f.app.rules.rule_count()),
-        (View::Rules, rules + 1)
-    );
+    assert!(f.app.rules_window.is_some());
+    assert_eq!(f.app.rules.rule_count(), rules + 1);
     f.app.run_command(&ctx, MenuCommand::AddDevice);
     assert!(f.app.add_open);
     f.app.add_open = false;
@@ -3285,4 +3277,110 @@ fn renaming_without_touching_the_name_keeps_the_device_name() {
         "le nom affiché n'est pas devenu un nom choisi : {:?}",
         body.name
     );
+}
+
+/// Les deux fenêtres se dessinent (version incluse), liées ou non, et se ferment avec la session
+/// sans rien perdre de ce qui attend.
+#[test]
+fn the_plan_and_automation_windows_draw_and_closing_them_keeps_the_drafts() {
+    let mut f = lamp_and_shutter_fixture();
+    let ctx = egui::Context::default();
+    f.app.run_command(&ctx, MenuCommand::EditPlan);
+    f.app.run_command(&ctx, MenuCommand::ShowRules);
+    let draw = |f: &mut Fixture| {
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            f.app.secondary_windows(&ui.ctx().clone());
+        });
+        out.textures_delta.clear();
+        texts_of(&out)
+    };
+    draw(&mut f);
+    let text = draw(&mut f);
+    for expected in ["+ Étage", "+ Pièce", "Aucun automatisme", "Historique"] {
+        assert!(text.contains(expected), "{expected} : {text}");
+    }
+    assert!(!text.contains("Terminé"));
+    // Fermer avec des modifications pas encore parties : l'envoi continue.
+    f.app.plan.edit_name("Étage A");
+    f.app.rules.add_webhook_rule("https://exemple.fr/ok");
+    f.app.close_window(Which::Plan);
+    f.app.close_window(Which::Rules);
+    assert!(f.app.plan_window.is_none() && f.app.rules_window.is_none());
+    f.app
+        .save_documents(Instant::now() + Duration::from_secs(5), false);
+    assert!(pending_of(&f, |p| matches!(p, Pending::PlanSave)).is_some());
+    assert!(pending_of(&f, |p| matches!(p, Pending::RulesSave)).is_some());
+    // Sans liaison, la fenêtre ouverte le dit et ne modifie rien.
+    f.app.run_command(&ctx, MenuCommand::EditPlan);
+    disconnect(&mut f);
+    draw(&mut f);
+    assert!(draw(&mut f).contains("Plus de connexion à la maison"));
+}
+
+/// « Voir » d'un brouillon ouvre la fenêtre concernée ; « Supprimer » un automatisme demande
+/// d'abord.
+#[test]
+fn a_draft_opens_its_window_and_deleting_an_automation_asks_first() {
+    let mut f = Fixture::new();
+    f.connect(snapshot(1, vec![]));
+    let ctx = egui::Context::default();
+    f.app.go_to(&ctx, shell::Target::Draft(Document::Rules));
+    assert!(f.app.rules_window.is_some() && f.app.plan_window.is_none());
+    f.app.go_to(&ctx, shell::Target::Draft(Document::Plan));
+    assert!(f.app.plan_window.is_some());
+    f.app.rules.new_rule();
+    let id = f.app.rules.selected_id().expect("choisi");
+    let asked = answer_alerts(&mut f, false);
+    f.app.window_requests = vec![windows::WindowRequest::DeleteRule(id)];
+    f.app.run_window_requests();
+    assert_eq!(f.app.rules.rule_count(), 1);
+    assert_eq!(*asked.borrow(), ["Supprimer « Nouvel automatisme » ?"]);
+    answer_alerts(&mut f, true);
+    f.app.window_requests = vec![windows::WindowRequest::DeleteRule(id)];
+    f.app.run_window_requests();
+    assert_eq!(f.app.rules.rule_count(), 0);
+}
+
+/// Les menus suivent la fenêtre au premier plan : ni appareil, ni vue principale.
+#[test]
+fn the_menus_follow_the_front_window() {
+    let mut f = lamp_and_shutter_fixture();
+    let ctx = egui::Context::default();
+    f.app.focused_tile = f.app.model.devices.keys().next().copied();
+    assert!(f.app.menu_context(&ctx).subject.is_some());
+    f.app.run_command(&ctx, MenuCommand::EditPlan);
+    if let Some(w) = f.app.plan_window.as_mut() {
+        w.focused = true;
+    }
+    let cx = f.app.menu_context(&ctx);
+    assert_eq!(cx.front, commands::Front::Plan);
+    assert!(cx.subject.is_none() && !cx.can_undo);
+    f.app.plan.add_room();
+    assert!(f.app.menu_context(&ctx).can_undo);
+}
+
+/// Un clic sur un appareil du plan fait ce que fait sa tuile ; une caméra s'ouvre dans la vue
+/// Caméras, et « ‹ Plan » y ramène.
+#[test]
+fn the_plan_view_acts_like_the_tiles() {
+    let mut f = lamp_and_shutter_fixture();
+    let ctx = egui::Context::default();
+    f.app.view = View::Plan;
+    let ids: Vec<u64> = f.app.model.devices.keys().copied().collect();
+    for id in ids {
+        let tile = devices::tile_of(&f.app.model.devices[&id], None).action;
+        f.app.pending.clear();
+        f.app.selected = None;
+        f.app.apply_plan(&ctx, plan::PlanAction::Click(id));
+        match tile {
+            devices::TileAction::Detail => assert_eq!(f.app.selected, Some(id)),
+            _ => assert!(!f.app.pending.is_empty() && f.app.selected.is_none()),
+        }
+    }
+    f.app.apply_plan(&ctx, plan::PlanAction::Camera(7));
+    assert!(f.app.view == View::Cameras && f.app.camera_from_plan);
+    f.app.set_view(View::Plan);
+    assert!(!f.app.camera_from_plan);
+    f.app.apply_plan(&ctx, plan::PlanAction::Edit);
+    assert!(f.app.plan_window.is_some());
 }

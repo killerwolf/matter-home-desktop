@@ -162,6 +162,12 @@ impl MenuCommand {
                 | C::PlanGestures
                 | C::RuleVariables
                 | C::Mode(_)
+                // Ils ouvrent leur propre fenêtre.
+                | C::EditPlan
+                | C::ShowRules
+                | C::NewRule
+                | C::RenameFloor
+                | C::DeleteFloor
         )
     }
 }
@@ -353,6 +359,16 @@ pub enum Screen {
     Plan,
     Temperatures,
     Cameras,
+}
+
+/// La fenêtre au premier plan : « Annuler », « Supprimer » et « Ajuster » agissent chez elle.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Front {
+    #[default]
+    Main,
+    /// « Modifier le plan ».
+    Plan,
+    /// « Automatismes ».
     Rules,
 }
 
@@ -389,14 +405,18 @@ pub struct MenuContext {
     pub mode: Option<HomeMode>,
     pub screen: Screen,
     pub subject: Option<Subject>,
-    /// Le plan est en mode Modifier.
-    pub plan_editing: bool,
+    pub front: Front,
+    /// Une pièce ou un objet est sélectionné dans « Modifier le plan ».
     pub plan_selection: bool,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    /// Un automatisme est choisi dans « Automatismes ».
+    pub rule_selected: bool,
     pub floors: usize,
     /// La caméra ouverte en grand : (qualité haute, elle a aussi une vidéo allégée).
     pub camera: Option<(bool, bool)>,
     pub events_shown: bool,
-    /// Un champ de texte de la fenêtre principale a le focus.
+    /// Un champ de texte de la fenêtre au premier plan a le focus.
     pub text_focus: bool,
     pub fullscreen: bool,
 }
@@ -412,7 +432,6 @@ pub struct ItemState {
 
 pub fn availability(command: MenuCommand, cx: &MenuContext) -> ItemState {
     let connected = cx.connected;
-    let on_plan = cx.screen == Screen::Plan;
     let subject = cx.subject.filter(|_| connected);
     let has = |test: fn(&Subject) -> bool| subject.as_ref().is_some_and(test);
     let shows = |screen| connected && cx.screen == screen;
@@ -428,16 +447,27 @@ pub fn availability(command: MenuCommand, cx: &MenuContext) -> ItemState {
         C::RestoreBackup => ("Reprendre une sauvegarde…", connected),
         C::CloseWindow => ("Fermer", true),
         C::Edit(edit) => match edit {
-            EditCommand::Undo => ("Annuler", true),
-            EditCommand::Redo => ("Rétablir", true),
+            // Dans « Modifier le plan », hors d'un champ : les modifications du plan.
+            EditCommand::Undo => (
+                "Annuler",
+                cx.front != Front::Plan || cx.text_focus || cx.can_undo,
+            ),
+            EditCommand::Redo => (
+                "Rétablir",
+                cx.front != Front::Plan || cx.text_focus || cx.can_redo,
+            ),
             EditCommand::Cut => ("Couper", true),
             EditCommand::Copy => ("Copier", true),
             EditCommand::Paste => ("Coller", true),
             EditCommand::Delete => {
                 // Dans un champ de texte, ⌫ reste au texte.
                 shortcut = !cx.text_focus;
-                let in_plan = connected && on_plan && cx.plan_editing && cx.plan_selection;
-                ("Supprimer", cx.text_focus || in_plan)
+                let selected = match cx.front {
+                    Front::Main => false,
+                    Front::Plan => cx.plan_selection,
+                    Front::Rules => cx.rule_selected,
+                };
+                ("Supprimer", cx.text_focus || (connected && selected))
             }
             EditCommand::SelectAll => ("Tout sélectionner", true),
         },
@@ -468,7 +498,10 @@ pub fn availability(command: MenuCommand, cx: &MenuContext) -> ItemState {
             // Sans vidéo allégée, la qualité haute est la seule : rien à choisir.
             ("Qualité haute", camera.is_some_and(|(_, sub)| sub))
         }
-        C::FitPlan => ("Ajuster le plan", shows(Screen::Plan)),
+        C::FitPlan => (
+            "Ajuster le plan",
+            connected && (cx.front == Front::Plan || shows(Screen::Plan)),
+        ),
         C::Refresh => ("Actualiser", cx.session_open),
         C::Bridge(_) => ("Pont", connected),
         C::Fullscreen => (
@@ -484,21 +517,11 @@ pub fn availability(command: MenuCommand, cx: &MenuContext) -> ItemState {
             checked = current == Some(mode);
             (mode.label(), current.is_some())
         }
-        C::EditPlan => (
-            if on_plan && cx.plan_editing {
-                "Terminer la modification"
-            } else {
-                "Modifier le plan"
-            },
-            connected,
-        ),
+        C::EditPlan => ("Modifier le plan", connected),
         C::RenameFloor => ("Renommer l'étage…", connected && cx.floors > 0),
         // Le dernier étage ne se supprime pas.
         C::DeleteFloor => ("Supprimer l'étage…", connected && cx.floors > 1),
-        C::ShowRules => {
-            checked = shows(Screen::Rules);
-            ("Automatismes", connected)
-        }
+        C::ShowRules => ("Automatismes", connected),
         C::ToggleOnOff => {
             shortcut = !cx.text_focus;
             let on = subject.and_then(|s| s.on);
@@ -731,13 +754,10 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(availability(C::ToggleOnOff, &cx).title, "Allumer");
-        assert_eq!(availability(C::EditPlan, &cx).title, "Modifier le plan");
+        // « Modifier le plan » ouvre sa fenêtre : son titre ne change plus.
         cx.screen = Screen::Plan;
-        cx.plan_editing = true;
-        assert_eq!(
-            availability(C::EditPlan, &cx).title,
-            "Terminer la modification"
-        );
+        cx.front = Front::Plan;
+        assert_eq!(availability(C::EditPlan, &cx).title, "Modifier le plan");
         cx.fullscreen = true;
         assert_eq!(
             availability(C::Fullscreen, &cx).title,
@@ -801,13 +821,36 @@ mod tests {
             let item = availability(c, &cx);
             assert!(item.enabled && !item.shortcut, "{c:?}");
         }
-        // Une sélection du plan en modification : ⌫ la supprime.
+        // Une sélection dans « Modifier le plan » ou dans « Automatismes » : ⌫ la supprime.
         cx.text_focus = false;
-        cx.screen = Screen::Plan;
-        cx.plan_editing = true;
+        cx.front = Front::Plan;
         cx.plan_selection = true;
         let item = availability(delete, &cx);
         assert!(item.enabled && item.shortcut);
+        cx.front = Front::Rules;
+        assert!(!enabled(delete, &cx));
+        cx.rule_selected = true;
+        assert!(enabled(delete, &cx));
+    }
+
+    /// Dans « Modifier le plan », ⌘Z et ⇧⌘Z suivent l'historique du plan ; dans un champ, ils
+    /// restent au texte.
+    #[test]
+    fn undo_follows_the_front_window() {
+        let undo = C::Edit(EditCommand::Undo);
+        let redo = C::Edit(EditCommand::Redo);
+        let mut cx = connected();
+        assert!(enabled(undo, &cx) && enabled(redo, &cx));
+        cx.front = Front::Plan;
+        assert!(!enabled(undo, &cx) && !enabled(redo, &cx));
+        cx.can_undo = true;
+        assert!(enabled(undo, &cx) && !enabled(redo, &cx));
+        cx.text_focus = true;
+        assert!(enabled(redo, &cx));
+        // « Ajuster le plan » agit aussi dans la fenêtre du plan.
+        assert!(enabled(C::FitPlan, &cx));
+        cx.front = Front::Main;
+        assert!(!enabled(C::FitPlan, &cx));
     }
 
     #[test]

@@ -421,7 +421,6 @@ impl MatterApp {
             || self.sheet_open()
             || self.data_dialog.is_some()
             || self.close_prompt.is_some()
-            || self.plan.has_window()
             || !ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
         {
             return;

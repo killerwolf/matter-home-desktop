@@ -130,3 +130,40 @@ en bas de ce fichier).
   feuilles ; les confirmations de la fiche sont des alertes ; tuiles, fiche (300 px, « ‹ » ou « × »)
   et « 7 j » sont refaits, page Températures comprise.
 
+
+### Lot 4 : essais dans l'app (29/11/2026, clavier AZERTY, démonstration sur 127.0.0.1:18443)
+
+- Fenêtres à part : ⌘E et ⌥⌘A les ouvrent, ⌘W et Échap les ferment ; Échap quitte d'abord un champ,
+  un menu, puis (plan) la sélection. La fenêtre du plan reste vivante quand elle recouvre la
+  principale.
+- Plan : glisser un objet, ⌘Z, ⇧⌘Z, déposer une caméra depuis la colonne, ⌫, menu au clic droit.
+  Vue : lampe basculée d'un clic, caméra en grand puis Échap vers le plan, menu du vide.
+- Pas essayé dans l'app : principale réduite avec une fenêtre ouverte (d'après le code d'eframe,
+  elle continue de dessiner), feuilles de la fenêtre du plan, alertes de suppression, thème clair.
+
+### Lot 4 : écarts
+
+- **Vue Plan** : seule la valeur est écrite (le nom au survol), sauf pour un appareil muet ou
+  inconnu et un décor nommé. « Allumée » et « Éteinte » sont dits par l'icône ; un thermomètre dont
+  la température est celle de la pièce n'écrit que l'humidité.
+- **Caméras sur le plan** : le pictogramme orienté est gardé (la maquette a un disque simple). Au
+  clic droit : « Voir en grand » et « Événements », sans « Qualité haute ». « ‹ Plan » est dans la
+  page (la barre au lot 5), avec Échap.
+- **Mots** : « Répond » et « Ne répond plus » au survol d'une caméra du plan ; la page Caméras et le
+  lecteur disent encore « injoignable » (lot 5).
+- **Modifier le plan** : « Renommer… » d'une pièce ou d'un décor donne le focus à son champ dans la
+  colonne (pas de feuille) ; une caméra ne se renomme pas. Appareil et étage : feuilles.
+  « Annuler mes changements » agit sans alerte, comme avant.
+- **⌘Z** : 100 modifications du plan, un pas par glisser ou par saisie ; l'historique est vidé quand
+  le plan est remplacé par une autre version. Les automatismes n'ont pas d'historique.
+- **Automatismes** : « Envoyer à une adresse web » (la maquette dit « Ouvrir ») ; le type d'une
+  condition ne se change pas sur sa ligne (retirer puis ajouter) ; « ↑ » et « × » suivent les
+  champs au lieu d'être à droite ; « Tous les jours à » plutôt que « Tous les soirs ».
+- **Nom par défaut** : l'app crée « Nouvel automatisme » ; `protocol` (inchangé) dit encore
+  « Nouvelle règle », comme les messages envoyés par le serveur.
+- Un message d'erreur se montre aussi dans la fenêtre à part ; les notifications restent dans la
+  principale. Les chiffres avec Maj (⇧⌘0) ne sont traités que par la principale.
+- `player()` (direct avec choix de la vidéo) ne sert plus qu'aux essais, jusqu'au lot 5.
+- **Levés depuis les lots 1 à 3** : « Modifier le plan » et « Automatismes » ont leur fenêtre,
+  ⌘Z agit sur le plan, la colonne rétrécie et la barre du plan ont disparu, les confirmations du
+  plan et des automatismes sont des alertes (la pièce et l'objet se retirent sans alerte : ⌘Z).

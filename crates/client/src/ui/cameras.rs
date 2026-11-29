@@ -265,19 +265,27 @@ fn placeholder_text(video: TileVideo, camera: &CameraView, capped: bool) -> Stri
     }
 }
 
-/// Dessine la page. `plan` donne la pièce de chaque caméra.
-pub fn show(ui: &mut egui::Ui, model: &Model, plan: &HomePlan) {
+/// Dessine la page. `plan` donne la pièce de chaque caméra. `from_plan` : la caméra en grand a
+/// été ouverte depuis le plan ; rend `true` quand « ‹ Plan » (ou Échap) y ramène.
+pub fn show(ui: &mut egui::Ui, model: &Model, plan: &HomePlan, from_plan: bool) -> bool {
     let id = page_id();
     let mut state: PageState = ui.data_mut(|d| d.get_temp(id)).unwrap_or_default();
     // Une caméra supprimée pendant qu'on la regarde : retour à la mosaïque.
     if state.open.is_some_and(|c| model.camera(c).is_none()) {
         state = PageState::default();
     }
+    let mut back_to_plan = false;
     match state.open.and_then(|c| model.camera(c)) {
-        Some(camera) => detail(ui, model, camera, plan, &mut state),
+        Some(camera) => {
+            back_to_plan = detail(ui, model, camera, plan, &mut state, from_plan);
+        }
         None => mosaic(ui, model, plan, &mut state),
     }
+    if back_to_plan {
+        state = PageState::default();
+    }
     ui.data_mut(|d| d.insert_temp(id, state));
+    back_to_plan
 }
 
 fn empty_state(ui: &mut egui::Ui) {
@@ -467,12 +475,22 @@ fn detail(
     camera: &CameraView,
     plan: &HomePlan,
     state: &mut PageState,
-) {
+    from_plan: bool,
+) -> bool {
     let p = theme::palette(ui);
     let room = plan.camera_room(camera.id).map(|r| r.name.clone());
+    let mut back_to_plan = from_plan
+        && !egui::Popup::is_any_open(ui.ctx())
+        && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
     // Une seule ligne d'en-tête : retour, nom, pièce, et le réglage de qualité à droite.
     ui.horizontal(|ui| {
-        if ui.button("‹ Mosaïque").clicked() {
+        let back = if from_plan {
+            "‹ Plan"
+        } else {
+            "‹ Mosaïque"
+        };
+        if ui.button(back).clicked() {
+            back_to_plan = from_plan;
             *state = PageState::default();
         }
         ui.label(
@@ -541,6 +559,7 @@ fn detail(
             ui.label(RichText::new(text).small().color(color));
         }
     });
+    back_to_plan
 }
 
 /// Hors du réseau de la maison, l'ouverture d'une caméra reste sur le flux réduit (`Fluide`) ;
@@ -803,7 +822,9 @@ mod tests {
         let ctx = egui::Context::default();
         let mut model = Model::default();
         let run = |model: &Model| {
-            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| show(ui, model, &plan()));
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                assert!(!show(ui, model, &plan(), false));
+            });
             out.textures_delta.clear();
         };
         run(&model);

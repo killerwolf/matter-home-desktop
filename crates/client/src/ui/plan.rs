@@ -1,46 +1,44 @@
-//! Vue « Plan de la maison » : étages, pièces rectangulaires, objets placés,
-//! avec l'état des appareils en direct. Deux modes : consultation et modification.
+//! Le plan de la maison : étages, pièces rectangulaires, objets placés, avec l'état des
+//! appareils en direct. Un seul document ([`PlanView`]), dessiné à deux endroits qui gardent
+//! chacun leur étage, leur zoom et leur place ([`canvas::Canvas`]) : la vue « Plan » de la
+//! fenêtre principale (`view.rs`) et la fenêtre « Modifier le plan » (`editor.rs`).
 
 mod camera;
+mod canvas;
+mod editor;
 pub(super) mod opening;
+mod view;
+
+pub use canvas::Canvas;
+pub use editor::EditorAction;
+pub use view::PlanAction;
 
 use std::collections::{BTreeMap, HashMap};
 use std::time::Instant;
 
-use eframe::egui::{
-    self, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2,
-};
+use eframe::egui::{self, Color32};
 
-use super::customize::{editor, DeviceEdit, EditResult};
 use super::sync::{Failure, Incoming, SyncState};
 use super::theme::{self, Palette};
 use super::Device;
-use ostal_client::model::Model;
 use protocol::format::{format_position, format_power};
 use protocol::home::{
-    self, snap, FovShape, HomePlan, Item, ItemKind, OpeningKind, Room, Symbol, ITEM_SNAP,
-    MAX_CAMERA_RANGE, MAX_FOV, MIN_CAMERA_RANGE, MIN_FOV, MIN_ROOM_SIZE, ROOM_SNAP,
+    self, snap, HomePlan, Item, ItemKind, OpeningKind, Room, Symbol, MAX_CAMERA_RANGE, MAX_FOV,
+    MIN_CAMERA_RANGE, MIN_FOV, ROOM_SNAP,
 };
-use protocol::wire::{CameraView, StreamKind, WireStatus};
+use protocol::wire::{CameraView, WireStatus};
 
-const ITEM_RADIUS: f32 = 15.0;
-const HANDLE_SIZE: f32 = 10.0;
-const MIN_SCALE: f32 = 10.0;
-const MAX_SCALE: f32 = 250.0;
+/// Les gestes du plan (Aide › Gestes du plan).
+pub const GESTURES: &str = "Fenêtre « Modifier le plan » (⌘E) : glissez un appareil, une caméra \
+    ou un décor de la colonne sur le plan. Déplacez une pièce en la faisant glisser ; \
+    redimensionnez-la par son coin bas-droit. Les objets posés dans une pièce la suivent. \
+    Caméra sélectionnée : la poignée ronde l'oriente (Maj : sans aimantation), la poignée carrée \
+    règle sa portée. ⌫ retire la sélection, ⌘Z annule. Partout : molette ou pincement pour \
+    zoomer, glisser dans le vide pour déplacer la vue, double-clic dans le vide ou ⌘0 pour \
+    ajuster.";
 
-/// Les gestes du plan (palette de la modification, et Aide › Gestes du plan).
-pub const GESTURES: &str = "Glissez un élément sur le plan. Déplacez une pièce en la faisant \
-    glisser ; redimensionnez-la par son coin bas-droit. Les objets posés dans une pièce la \
-    suivent. Suppr retire la sélection. Molette ou pincement : zoom ; glisser dans le vide : \
-    déplacer la vue.";
-
-/// Ce que l'on fait glisser depuis la palette vers le plan.
-#[derive(Debug, Clone, Copy)]
-enum Payload {
-    Device(u64),
-    Decor(Symbol),
-    Camera(u64),
-}
+/// Au plus ce nombre de modifications du plan s'annulent.
+const MAX_UNDO: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Selection {
@@ -48,69 +46,27 @@ enum Selection {
     Item(u64),
 }
 
-enum Drag {
-    Pan,
-    /// `grab` : décalage pointeur → coin de la pièce ; `carried` : objets posés dans la pièce
-    /// (décalage par rapport au coin), déplacés avec elle.
-    MoveRoom {
-        id: u64,
-        grab: Vec2,
-        carried: Vec<(u64, Vec2)>,
-    },
-    ResizeRoom {
-        id: u64,
-    },
-    MoveItem {
-        id: u64,
-        grab: Vec2,
-    },
-    /// Poignée de rotation d'une caméra.
-    RotateCamera {
-        id: u64,
-    },
-    /// Poignée de portée d'une caméra.
-    CameraRange {
-        id: u64,
-    },
-}
-
-/// Demande remontée à l'interface principale.
-pub enum PlanAction {
-    None,
-    OpenDevice(u64),
-    /// Nom et icône modifiés depuis l'inspecteur du plan.
-    Customize {
-        node_id: u64,
-        name: Option<String>,
-        icon: Option<Symbol>,
-    },
-}
-
 pub struct PlanView {
     plan: HomePlan,
-    floor: usize,
-    edit: bool,
-    /// Pixels par mètre.
-    scale: f32,
-    /// Coordonnée (m) affichée au coin haut-gauche du canevas.
-    offset: Vec2,
-    fit_pending: bool,
-    /// Largeur du canevas à la dernière image : un changement (panneau de détail, fenêtre
-    /// redimensionnée) recadre le plan.
-    canvas_width: f32,
-    drag: Option<Drag>,
+    /// La vue « Plan » de la fenêtre principale.
+    view: Canvas,
+    /// La fenêtre « Modifier le plan ».
+    editor: Canvas,
+    /// La sélection de la fenêtre « Modifier le plan ».
     selection: Option<Selection>,
-    /// Modifié pendant cette image : à signaler au suivi de synchronisation.
-    dirty: bool,
+    /// Ce que vise le menu contextuel ouvert (relevé au clic droit : ensuite la souris est sur
+    /// le menu).
+    context: Option<Selection>,
+    context_view: Option<u64>,
+    /// « Renommer… » d'une pièce ou d'un décor : donner le focus à son champ.
+    focus_name: bool,
     /// Suivi de la synchronisation avec le serveur (dernière modification gagnante).
     sync: SyncState<HomePlan>,
-    confirm_delete_floor: bool,
-    /// « Renommer l'étage… » : donner le focus au champ du nom.
-    focus_floor_name: bool,
-    /// Brouillon du nom et de l'icône de l'appareil sélectionné.
-    device_edit: Option<DeviceEdit>,
-    /// Caméra dont le direct est ouvert dans une fenêtre (clic en consultation).
-    live_camera: Option<u64>,
+    /// Les versions précédentes (⌘Z) et celles qu'on vient d'annuler (⇧⌘Z).
+    undo: Vec<HomePlan>,
+    redo: Vec<HomePlan>,
+    /// Le geste en cours (glisser, saisie) : il ne fait qu'une entrée dans l'historique.
+    gesture: Option<egui::Id>,
 }
 
 /// Ce que montre un appareil placé : pictogramme, couleur, lignes de texte.
@@ -126,19 +82,6 @@ struct Look {
     discreet: bool,
     /// Capteur d'ouverture : porte ou fenêtre, ouverte ou fermée (dessinée à part du pictogramme).
     opening: Option<opening::OpeningIcon>,
-}
-
-pub fn glyph(symbol: Option<Symbol>) -> &'static str {
-    match symbol {
-        Some(Symbol::Door) => "🚪",
-        Some(Symbol::Window) => "▦",
-        Some(Symbol::Shutter) => "▤",
-        Some(Symbol::Light) => "💡",
-        Some(Symbol::Plug) => "🔌",
-        Some(Symbol::Thermometer) => "🌡",
-        Some(Symbol::Button) => "🔘",
-        None => "●",
-    }
 }
 
 fn short(name: &str) -> String {
@@ -211,8 +154,8 @@ fn look(item: &Item, devices: &BTreeMap<u64, Device>, p: &Palette) -> Look {
                 return Look {
                     symbol: *symbol,
                     fill: p.text_secondary,
-                    name: format!("Nœud {node_id:016X}"),
-                    value: Some("inconnu".into()),
+                    name: "Appareil inconnu".into(),
+                    value: None,
                     battery_low: false,
                     value_color: p.text_secondary,
                     discreet: false,
@@ -270,7 +213,7 @@ fn look(item: &Item, devices: &BTreeMap<u64, Device>, p: &Palette) -> Look {
                 WireStatus::Unreachable { .. } => {
                     fill = p.text_secondary;
                     value = Some(super::devices::UNREACHABLE.into());
-                    value_color = p.error;
+                    value_color = p.warn;
                 }
                 WireStatus::Connecting if d.last_seen.is_none() => fill = p.text_secondary,
                 _ => {}
@@ -360,7 +303,9 @@ fn shutter_picker(
             |(_, n)| n.clone(),
         ),
     };
-    egui::ComboBox::from_label("Volet roulant")
+    ui.label("Volet roulant");
+    egui::ComboBox::from_id_salt(("shutter", item_id))
+        .width(ui.available_width() - 8.0)
         .selected_text(shown)
         .show_ui(ui, |ui| {
             ui.selectable_value(&mut chosen, None, "Aucun");
@@ -369,10 +314,7 @@ fn shutter_picker(
             }
         });
     if shutters.is_empty() && current.is_none() {
-        ui.small(
-            "Aucun volet : activez l'extension « Volets Somfy » dans les réglages du serveur \
-             (Extensions).",
-        );
+        ui.small("Aucun volet : extension « Volets Somfy » d'Ostal Server.");
     }
     if chosen != current {
         plan.set_shutter(item_id, chosen);
@@ -403,90 +345,6 @@ fn camera_look(item: &Item, cameras: &[CameraView], p: &Palette) -> Look {
         discreet: true,
         opening: None,
     }
-}
-
-/// Le canevas a changé de largeur (panneau de détail ouvert ou fermé, fenêtre redimensionnée) :
-/// le plan se recadre.
-fn width_changed(before: f32, now: f32) -> bool {
-    (now - before).abs() > 1.0
-}
-
-/// Texte sur une petite pastille `surface` : lisible quelle que soit la teinte de la pièce.
-fn backed_text(
-    painter: &Painter,
-    pos: Pos2,
-    text: &str,
-    size: f32,
-    color: Color32,
-    backing: Color32,
-) -> Rect {
-    backed_text_at(painter, pos, Align2::CENTER_TOP, text, size, color, backing)
-}
-
-fn backed_text_at(
-    painter: &Painter,
-    pos: Pos2,
-    align: Align2,
-    text: &str,
-    size: f32,
-    color: Color32,
-    backing: Color32,
-) -> Rect {
-    let galley = painter.layout_no_wrap(text.to_owned(), FontId::proportional(size), color);
-    let rect = align.anchor_size(pos, galley.size());
-    painter.rect_filled(rect.expand2(Vec2::new(3.0, 1.0)), 3.0, backing);
-    painter.galley(rect.min, galley, color);
-    rect
-}
-
-/// Petite légende en bas à gauche du plan : l'échelle de température et « Sans capteur ».
-fn paint_legend(painter: &Painter, rect: Rect, pal: &Palette) {
-    let stops = &theme::tokens().temperature.stops;
-    let (sw, sh, gap) = (22.0, 10.0, 6.0);
-    let font = FontId::proportional(11.0);
-    let low = format!("{:.0}", stops.first().map_or(16.0, |s| s.at));
-    let high = format!("{:.0} °C", stops.last().map_or(24.0, |s| s.at));
-    let galley = |t: &str| painter.layout_no_wrap(t.to_owned(), font.clone(), pal.text_secondary);
-    let (g_low, g_high, g_none) = (galley(&low), galley(&high), galley("Sans capteur"));
-    let scale_w = g_low.size().x + gap + sw * stops.len() as f32 + gap + g_high.size().x;
-    let total = scale_w + 16.0 + sw + gap + g_none.size().x;
-    let height = 22.0;
-    let origin = Pos2::new(rect.left() + 12.0, rect.bottom() - 12.0 - height);
-    painter.rect_filled(
-        Rect::from_min_size(origin, Vec2::new(total + 16.0, height)),
-        4.0,
-        pal.surface,
-    );
-    let mid = origin.y + height / 2.0;
-    let mut x = origin.x + 8.0;
-    painter.galley(
-        Pos2::new(x, mid - g_low.size().y / 2.0),
-        g_low.clone(),
-        pal.text_secondary,
-    );
-    x += g_low.size().x + gap;
-    for stop in stops {
-        let r = Rect::from_min_size(Pos2::new(x, mid - sh / 2.0), Vec2::new(sw, sh));
-        painter.rect_filled(r, 0.0, pal.surface);
-        painter.rect_filled(r, 0.0, theme::temperature_fill(pal, Some(stop.at)));
-        x += sw;
-    }
-    x += gap;
-    painter.galley(
-        Pos2::new(x, mid - g_high.size().y / 2.0),
-        g_high.clone(),
-        pal.text_secondary,
-    );
-    x += g_high.size().x + 16.0;
-    let r = Rect::from_min_size(Pos2::new(x, mid - sh / 2.0), Vec2::new(sw, sh));
-    painter.rect_filled(r, 0.0, theme::temperature_fill(pal, None));
-    painter.rect_stroke(r, 0.0, Stroke::new(1.0, pal.line), StrokeKind::Inside);
-    x += sw + gap;
-    painter.galley(
-        Pos2::new(x, mid - g_none.size().y / 2.0),
-        g_none.clone(),
-        pal.text_secondary,
-    );
 }
 
 /// Sans nouvelles de l'appareil : sa dernière mesure ne compte plus.
@@ -564,83 +422,243 @@ impl PlanView {
     pub fn new() -> Self {
         Self {
             plan: HomePlan::default(),
-            floor: 0,
-            edit: false,
-            scale: 50.0,
-            offset: Vec2::new(-1.0, -1.0),
-            fit_pending: true,
-            canvas_width: 0.0,
-            drag: None,
+            view: Canvas::new(),
+            editor: Canvas::new(),
             selection: None,
-            dirty: false,
+            context: None,
+            context_view: None,
+            focus_name: false,
             sync: SyncState::with_check(plan_problem),
-            confirm_delete_floor: false,
-            focus_floor_name: false,
-            device_edit: None,
-            live_camera: None,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            gesture: None,
         }
     }
 
-    /// Passe en mode Modifier.
-    pub fn start_editing(&mut self) {
-        self.edit = true;
+    /// La fenêtre « Modifier le plan » s'ouvre : sur l'étage que montre la vue.
+    pub fn open_editor(&mut self) {
+        self.editor = Canvas::new();
+        self.editor.floor = self.view.floor;
         self.selection = None;
+        self.context = None;
+        self.gesture = None;
     }
 
-    /// Le mode Modifier est actif.
-    pub fn is_editing(&self) -> bool {
-        self.edit
-    }
-
-    /// « Modifier le plan » / « Terminer ».
-    pub fn toggle_editing(&mut self) {
-        self.edit = !self.edit;
+    /// Elle se ferme : plus de sélection. L'envoi de ses modifications continue.
+    pub fn close_editor(&mut self) {
         self.selection = None;
-        self.confirm_delete_floor = false;
+        self.context = None;
+        self.gesture = None;
+        self.editor.drag = None;
     }
 
-    /// Une pièce ou un objet est sélectionné.
+    /// Une pièce ou un objet est sélectionné dans la fenêtre de modification.
     pub fn has_selection(&self) -> bool {
         self.selection.is_some()
     }
 
+    /// Échap : d'abord désélectionner.
+    pub fn clear_selection(&mut self) -> bool {
+        self.selection.take().is_some()
+    }
+
     /// « Ajuster le plan » : tout le plan dans la vue, au prochain dessin.
     pub fn fit_view(&mut self) {
-        self.fit_pending = true;
+        self.view.fit_pending = true;
     }
 
-    /// « Renommer l'étage… » : le champ du nom, en modification, prend le focus.
-    pub fn rename_floor(&mut self) {
-        self.start_editing();
-        self.focus_floor_name = true;
+    pub fn fit_editor(&mut self) {
+        self.editor.fit_pending = true;
     }
 
-    /// Le nom de l'étage affiché.
-    /// Montre l'étage `id` (« Voir sur le plan »).
+    /// La vue montre l'étage `id` (« Voir sur le plan »).
     pub fn show_floor(&mut self, id: u64) {
         if let Some(i) = self.plan.floors.iter().position(|f| f.id == id) {
-            if i != self.floor {
-                self.floor = i;
-                self.selection = None;
-                self.fit_pending = true;
+            self.view.show_floor(i);
+        }
+    }
+
+    /// Le nom de l'étage de la fenêtre de modification.
+    pub fn floor_name(&self) -> Option<String> {
+        self.plan
+            .floors
+            .get(self.editor.floor)
+            .map(|f| f.name.clone())
+    }
+
+    /// Son identifiant.
+    pub fn floor_id(&self) -> Option<u64> {
+        self.plan.floors.get(self.editor.floor).map(|f| f.id)
+    }
+
+    /// « Renommer l'étage… ».
+    pub fn set_floor_name(&mut self, id: u64, name: &str) {
+        let name = name.trim();
+        if name.is_empty() {
+            return;
+        }
+        let before = self.plan.clone();
+        if let Some(floor) = self.plan.floors.iter_mut().find(|f| f.id == id) {
+            if floor.name != name {
+                floor.name = name.into();
+                self.changed(before);
             }
         }
     }
 
-    pub fn floor_name(&self) -> Option<String> {
-        self.plan.floors.get(self.floor).map(|f| f.name.clone())
-    }
-
-    /// Supprime l'étage affiché et son contenu (déjà confirmé). Le dernier reste.
+    /// Supprime l'étage de la fenêtre de modification et son contenu (déjà confirmé). Le dernier
+    /// reste.
     pub fn delete_floor(&mut self) {
-        if self.plan.floors.len() <= 1 || self.floor >= self.plan.floors.len() {
+        if self.plan.floors.len() <= 1 || self.editor.floor >= self.plan.floors.len() {
             return;
         }
-        self.plan.floors.remove(self.floor);
-        self.floor = self.floor.saturating_sub(1);
+        let before = self.plan.clone();
+        self.plan.floors.remove(self.editor.floor);
+        self.editor.show_floor(self.editor.floor.saturating_sub(1));
+        self.editor.fit_pending = true;
         self.selection = None;
-        self.confirm_delete_floor = false;
+        self.changed(before);
+        self.clamp_floor();
+    }
+
+    pub fn add_floor(&mut self) {
+        let before = self.plan.clone();
+        let id = self.plan.next_id();
+        let name = format!("Étage {}", self.plan.floors.len());
+        self.plan.floors.push(home::Floor {
+            id,
+            name,
+            rooms: Vec::new(),
+            items: Vec::new(),
+        });
+        self.editor.show_floor(self.plan.floors.len() - 1);
+        self.selection = None;
+        self.changed(before);
+    }
+
+    /// Une pièce de 4 × 3 m près du coin haut-gauche visible, sélectionnée.
+    pub fn add_room(&mut self) {
+        if self.plan.floors.is_empty() {
+            return;
+        }
+        let before = self.plan.clone();
+        let center = self.editor.offset + egui::Vec2::new(4.0, 3.0);
+        let id = self.plan.next_id();
+        let floor = &mut self.plan.floors[self.editor.floor];
+        let n = floor.rooms.len() + 1;
+        floor.rooms.push(Room {
+            id,
+            name: format!("Pièce {n}"),
+            x: snap(center.x, ROOM_SNAP),
+            y: snap(center.y, ROOM_SNAP),
+            w: 4.0,
+            h: 3.0,
+        });
+        self.selection = Some(Selection::Room(id));
+        self.changed(before);
+    }
+
+    /// Retire la pièce ou l'objet sélectionné (⌫). Les objets d'une pièce restent.
+    pub fn delete_selection(&mut self) {
+        let floor = self.editor.floor;
+        if floor >= self.plan.floors.len() {
+            return;
+        }
+        let before = self.plan.clone();
+        match self.selection.take() {
+            Some(Selection::Room(id)) => self.plan.floors[floor].rooms.retain(|r| r.id != id),
+            Some(Selection::Item(id)) => self.plan.floors[floor].items.retain(|i| i.id != id),
+            None => return,
+        }
+        if self.plan != before {
+            self.changed(before);
+        }
+    }
+
+    /// Un ancien pictogramme propre au plan : retiré quand l'icône de l'appareil est choisie.
+    pub fn forget_symbol(&mut self, node: u64) {
+        let before = self.plan.clone();
+        for item in self.plan.floors.iter_mut().flat_map(|f| &mut f.items) {
+            if let ItemKind::Device {
+                node_id, symbol, ..
+            } = &mut item.kind
+            {
+                if *node_id == node {
+                    *symbol = None;
+                }
+            }
+        }
+        if self.plan != before {
+            self.changed(before);
+        }
+    }
+
+    /// Une modification locale, avec la version d'avant : à envoyer, et annulable.
+    fn changed(&mut self, before: HomePlan) {
+        self.remember(before);
+        self.gesture = None;
         self.sync.mark_changed(Instant::now());
+    }
+
+    fn remember(&mut self, before: HomePlan) {
+        // Une suppression depuis la colonne ou le menu est déjà enregistrée quand le dessin la
+        // constate : un seul pas.
+        if self.undo.last() == Some(&before) {
+            return;
+        }
+        self.undo.push(before);
+        if self.undo.len() > MAX_UNDO {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+    }
+
+    /// Le plan a été remplacé par une autre version : l'historique ne vaut plus.
+    fn forget_history(&mut self) {
+        self.undo.clear();
+        self.redo.clear();
+        self.gesture = None;
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
+
+    /// ⌘Z : la version d'avant la dernière modification.
+    pub fn undo(&mut self) {
+        if let Some(previous) = self.undo.pop() {
+            let current = std::mem::replace(&mut self.plan, previous);
+            self.redo.push(current);
+            self.after_history();
+        }
+    }
+
+    /// ⇧⌘Z.
+    pub fn redo(&mut self) {
+        if let Some(next) = self.redo.pop() {
+            let current = std::mem::replace(&mut self.plan, next);
+            self.undo.push(current);
+            self.after_history();
+        }
+    }
+
+    fn after_history(&mut self) {
+        self.gesture = None;
+        self.sync.mark_changed(Instant::now());
+        self.clamp_floor();
+        let floor = self.plan.floors.get(self.editor.floor);
+        let there = match self.selection {
+            Some(Selection::Room(id)) => floor.is_some_and(|f| f.rooms.iter().any(|r| r.id == id)),
+            Some(Selection::Item(id)) => floor.is_some_and(|f| f.items.iter().any(|i| i.id == id)),
+            None => true,
+        };
+        if !there {
+            self.selection = None;
+        }
     }
 
     /// Le plan tel qu'il est affiché (brouillon local compris).
@@ -650,7 +668,7 @@ impl PlanView {
 
     /// Une modification locale n'est pas encore arrivée au serveur.
     pub fn editing(&self) -> bool {
-        self.dirty || self.sync.editing()
+        self.sync.editing()
     }
 
     #[cfg(test)]
@@ -691,17 +709,20 @@ impl PlanView {
     /// défaut : l'affichage suppose qu'il y en a toujours un.
     pub fn on_server(&mut self, mut incoming: HomePlan) {
         incoming.ensure_floor();
-        if self.sync.on_server(incoming, &mut self.plan) == Incoming::Adopted {
+        let before = self.plan.clone();
+        if self.sync.on_server(incoming, &mut self.plan) == Incoming::Adopted && self.plan != before
+        {
             self.selection = None;
-            self.device_edit = None;
-            self.confirm_delete_floor = false;
+            self.forget_history();
         }
         self.clamp_floor();
     }
 
-    /// L'étage affiché existe toujours (le plan a pu être remplacé par une autre version).
+    /// Les étages montrés existent toujours (le plan a pu être remplacé par une autre version).
     fn clamp_floor(&mut self) {
-        self.floor = self.floor.min(self.plan.floors.len().saturating_sub(1));
+        let last = self.plan.floors.len().saturating_sub(1);
+        self.view.floor = self.view.floor.min(last);
+        self.editor.floor = self.editor.floor.min(last);
     }
 
     /// Modification à envoyer maintenant, s'il y en a une. `holding` : le pointeur est
@@ -723,7 +744,11 @@ impl PlanView {
         if let Some(stored) = stored.as_mut() {
             stored.ensure_floor();
         }
+        let before = self.plan.clone();
         self.sync.on_saved(request_id, stored, &mut self.plan);
+        if self.plan != before {
+            self.forget_history();
+        }
         self.clamp_floor();
     }
 
@@ -736,6 +761,7 @@ impl PlanView {
             .on_failed(request_id, failure, now, &mut self.plan);
         if was_ours && reverted {
             self.selection = None;
+            self.forget_history();
         }
         self.clamp_floor();
         was_ours
@@ -750,7 +776,7 @@ impl PlanView {
 
     /// Un envoi est à faire ou en vol (réveil de l'interface).
     pub fn needs_tick(&self) -> bool {
-        self.dirty || self.sync.needs_tick(&self.plan)
+        self.sync.needs_tick(&self.plan)
     }
 
     /// Ce qu'il faut dire d'un plan qui n'est pas (encore) parti.
@@ -758,48 +784,9 @@ impl PlanView {
         self.sync.notice(&self.plan)
     }
 
-    fn floor_mut(&mut self) -> &mut home::Floor {
-        &mut self.plan.floors[self.floor]
-    }
-
-    /// Garde de l'affichage : il y a au moins un étage, et l'étage affiché existe. Un plan sans
-    /// étage (jamais envoyé par ce serveur, mais l'interface ne doit pas en dépendre) est
-    /// signalé avec de quoi le réparer, au lieu de planter.
-    fn has_floor(&mut self, ui: &mut egui::Ui) -> bool {
-        if self.plan.floors.is_empty() {
-            ui.colored_label(theme::palette(ui).error, "Le plan n'a aucun étage.");
-            if ui.button("Créer un étage").clicked() {
-                self.plan = HomePlan::default();
-                self.floor = 0;
-                self.sync.mark_changed(Instant::now());
-            }
-            return false;
-        }
-        self.clamp_floor();
-        true
-    }
-
-    /// Plan non envoyé (brouillon incomplet, refus du serveur, panne passagère), avec de quoi
-    /// en sortir : revenir à la version du serveur.
-    fn draft_banner(&mut self, ui: &mut egui::Ui) {
-        let Some(text) = self.notice() else { return };
-        let mut revert = false;
-        theme::banner_frame(ui, theme::Banner::Warn).show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(text);
-                revert = ui
-                    .add_enabled(
-                        self.sync.can_revert(),
-                        egui::Button::new("Revenir à la version du serveur"),
-                    )
-                    .on_hover_text("Abandonne vos modifications non enregistrées du plan.")
-                    .on_disabled_hover_text("Un envoi est en cours : réessayez dans un instant.")
-                    .clicked();
-            });
-        });
-        if revert {
-            self.revert_to_server();
-        }
+    /// Peut-on abandonner le brouillon ?
+    pub fn can_revert(&self) -> bool {
+        self.sync.can_revert()
     }
 
     /// Abandonne le brouillon : le plan affiché redevient celui du serveur. `false` si c'est
@@ -808,13 +795,20 @@ impl PlanView {
         if !self.sync.revert(&mut self.plan) {
             return false;
         }
-        self.dirty = false;
         self.selection = None;
-        self.device_edit = None;
-        self.confirm_delete_floor = false;
+        self.forget_history();
         self.plan.ensure_floor();
         self.clamp_floor();
         true
+    }
+
+    /// « Voir l'autre ».
+    fn accept_remote(&mut self) {
+        self.sync.accept_remote(&mut self.plan);
+        self.selection = None;
+        self.forget_history();
+        self.plan.ensure_floor();
+        self.clamp_floor();
     }
 
     /// Pourquoi le plan affiché ne peut pas être enregistré tel quel (rien ne partira avant
@@ -823,1027 +817,17 @@ impl PlanView {
         self.sync.blocked(&self.plan)
     }
 
-    /// Fenêtre du direct d'une caméra, ouverte par un clic sur le plan.
-    fn live_window(&mut self, ui: &egui::Ui, model: &Model) {
-        let Some(id) = self.live_camera else {
-            return;
-        };
-        let title = model
-            .camera(id)
-            .map_or_else(|| "Caméra".to_string(), |c| c.name.clone());
-        let mut open = true;
-        let width = (ui.ctx().content_rect().width() - 40.0).min(480.0);
-        egui::Window::new(title)
-            .open(&mut open)
-            .default_size([width, width * 0.62])
-            .show(ui.ctx(), |ui| {
-                super::player::player(ui, model, id, StreamKind::Sub);
-            });
-        if !open {
-            self.live_camera = None;
-        }
-    }
-
-    /// Une fenêtre du plan (le direct d'une caméra) est ouverte au premier plan.
-    pub fn has_window(&self) -> bool {
-        self.live_camera.is_some()
-    }
-
     /// Un autre client a modifié le plan pendant l'édition : un choix attend.
     pub fn conflict_pending(&self) -> bool {
         self.sync.remote().is_some()
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui, model: &Model) -> PlanAction {
-        let devices = &model.devices;
-        let cameras = &model.cameras[..];
-        if !self.has_floor(ui) {
-            return PlanAction::None;
-        }
-        self.remote_banner(ui);
-        self.draft_banner(ui);
-        if !self.has_floor(ui) {
-            return PlanAction::None;
-        }
-        self.toolbar(ui);
-        ui.separator();
-
-        let mut palette_action = None;
-        if self.edit {
-            // Fenêtre étroite : la palette rétrécit, le plan garde la place.
-            let width = (ui.available_width() * 0.45).clamp(180.0, 250.0);
-            egui::Panel::right("plan_palette")
-                .resizable(false)
-                .exact_size(width)
-                .show(ui, |ui| {
-                    palette_action = egui::ScrollArea::both()
-                        .show(ui, |ui| self.palette(ui, devices, cameras))
-                        .inner;
-                });
-        }
-        let action = self.canvas(ui, devices, cameras);
-        self.live_window(ui, model);
-        if std::mem::take(&mut self.dirty) {
-            self.sync.mark_changed(Instant::now());
-        }
-        match (action, palette_action) {
-            (PlanAction::None, Some(a)) => a,
-            (a, _) => a,
-        }
-    }
-
-    /// Un autre client a modifié le plan pendant que nous l'éditions.
-    fn remote_banner(&mut self, ui: &mut egui::Ui) {
-        if self.sync.remote().is_none() {
-            return;
-        }
-        theme::banner_frame(ui, theme::Banner::Info).show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.label("Le plan a été modifié par un autre client pendant votre édition.");
-                if ui.button("Afficher sa version").clicked() {
-                    self.sync.accept_remote(&mut self.plan);
-                    self.selection = None;
-                    self.device_edit = None;
-                }
-                if ui.button("Garder la mienne").clicked() {
-                    self.sync.keep_mine(Instant::now());
-                }
-            });
-        });
-    }
-
-    fn toolbar(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal_wrapped(|ui| {
-            for (i, f) in self.plan.floors.iter().enumerate() {
-                if ui.selectable_label(self.floor == i, &f.name).clicked() && self.floor != i {
-                    self.floor = i;
-                    self.selection = None;
-                    self.fit_pending = true;
-                }
-            }
-            if self.edit && ui.button("+ Étage").clicked() {
-                let id = self.plan.next_id();
-                let name = format!("Étage {}", self.plan.floors.len());
-                self.plan.floors.push(home::Floor {
-                    id,
-                    name,
-                    rooms: Vec::new(),
-                    items: Vec::new(),
-                });
-                self.floor = self.plan.floors.len() - 1;
-                self.dirty = true;
-            }
-            ui.separator();
-            let label = if self.edit {
-                "✔ Terminer"
-            } else {
-                "✏ Modifier le plan"
-            };
-            if ui.selectable_label(self.edit, label).clicked() {
-                self.toggle_editing();
-            }
-            if ui.button("Recentrer").clicked() {
-                self.fit_view();
-            }
-        });
-        if !self.edit {
-            return;
-        }
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("+ Pièce").clicked() {
-                let center = self.offset + Vec2::new(4.0, 3.0);
-                let id = self.plan.next_id();
-                let n = self.plan.floors[self.floor].rooms.len() + 1;
-                self.floor_mut().rooms.push(Room {
-                    id,
-                    name: format!("Pièce {n}"),
-                    x: snap(center.x, ROOM_SNAP),
-                    y: snap(center.y, ROOM_SNAP),
-                    w: 4.0,
-                    h: 3.0,
-                });
-                self.selection = Some(Selection::Room(id));
-                self.dirty = true;
-            }
-            ui.label("Nom de l'étage :");
-            let floor = self.floor;
-            let name = ui.add(
-                egui::TextEdit::singleline(&mut self.plan.floors[floor].name).desired_width(140.0),
-            );
-            if std::mem::take(&mut self.focus_floor_name) {
-                name.request_focus();
-            }
-            if name.changed() {
-                self.dirty = true;
-            }
-            if self.plan.floors.len() > 1 {
-                if !self.confirm_delete_floor {
-                    if ui.button("Supprimer l'étage").clicked() {
-                        self.confirm_delete_floor = true;
-                    }
-                } else {
-                    ui.colored_label(
-                        theme::palette(ui).error,
-                        "Supprimer l'étage et son contenu ?",
-                    );
-                    if ui.button("Oui, supprimer").clicked() {
-                        self.plan.floors.remove(floor);
-                        self.floor = floor.saturating_sub(1);
-                        self.selection = None;
-                        self.confirm_delete_floor = false;
-                        self.dirty = true;
-                    }
-                    if ui.button("Annuler").clicked() {
-                        self.confirm_delete_floor = false;
-                    }
-                }
-            }
-        });
-    }
-
-    fn palette(
-        &mut self,
-        ui: &mut egui::Ui,
-        devices: &BTreeMap<u64, Device>,
-        cameras: &[CameraView],
-    ) -> Option<PlanAction> {
-        let mut action = None;
-        // Inspecteur de la sélection.
-        let floor = self.floor;
-        match self.selection {
-            Some(Selection::Room(id)) => {
-                if let Some(idx) = self.plan.floors[floor]
-                    .rooms
-                    .iter()
-                    .position(|r| r.id == id)
-                {
-                    ui.strong("Pièce sélectionnée");
-                    let room = &mut self.plan.floors[floor].rooms[idx];
-                    if ui.text_edit_singleline(&mut room.name).changed() {
-                        self.dirty = true;
-                    }
-                    ui.label(format!("{:.1} × {:.1} m", room.w, room.h).replace('.', ","));
-                    if ui.button("Supprimer la pièce").clicked() {
-                        self.plan.floors[floor].rooms.remove(idx);
-                        self.selection = None;
-                        self.dirty = true;
-                    }
-                    ui.separator();
-                }
-            }
-            Some(Selection::Item(id)) => {
-                if let Some(idx) = self.plan.floors[floor]
-                    .items
-                    .iter()
-                    .position(|i| i.id == id)
-                {
-                    ui.strong("Objet sélectionné");
-                    let item = &mut self.plan.floors[floor].items[idx];
-                    let mut changed = false;
-                    match &mut item.kind {
-                        ItemKind::Camera {
-                            camera_id,
-                            fov,
-                            range,
-                            shape,
-                        } => {
-                            let camera = cameras.iter().find(|c| c.id == *camera_id);
-                            let state = camera::CameraState::of(camera);
-                            match camera {
-                                Some(c) => ui.label(format!("📹 {}", c.name)),
-                                None => ui.label("📹 Caméra supprimée"),
-                            };
-                            ui.colored_label(state.color(theme::palette(ui)), state.label());
-                            if camera.is_none() {
-                                ui.small(
-                                    "Le serveur ne connaît plus cette caméra. Retirez-la du plan.",
-                                );
-                            } else {
-                                ui.small(
-                                    "Orientation : tirez la poignée ronde (Maj : sans aimantation). \
-                                     Portée : tirez la poignée carrée au bout du champ.",
-                                );
-                            }
-                            // Ni plafond à 359 ni 359,x : on laisse dépasser puis on ramène dans
-                            // [0, 360) (359 puis un cran de plus = 0).
-                            let turned = ui
-                                .add(
-                                    egui::DragValue::new(&mut item.rotation)
-                                        .range(-720.0..=720.0)
-                                        .speed(1.0)
-                                        .fixed_decimals(0)
-                                        .suffix(" °"),
-                                )
-                                .on_hover_text("Orientation (0 ° = vers le haut du plan)")
-                                .changed();
-                            if turned || !(0.0..360.0).contains(&item.rotation) {
-                                item.rotation = protocol::home::normalize_rotation(item.rotation);
-                            }
-                            changed |= turned;
-                            changed |= ui
-                                .add(
-                                    egui::Slider::new(fov, MIN_FOV..=MAX_FOV)
-                                        .text("Ouverture")
-                                        .suffix(" °")
-                                        .fixed_decimals(0),
-                                )
-                                .changed();
-                            changed |= ui
-                                .add(
-                                    egui::Slider::new(range, MIN_CAMERA_RANGE..=MAX_CAMERA_RANGE)
-                                        .logarithmic(true)
-                                        .text("Portée")
-                                        .suffix(" m")
-                                        .step_by(0.25)
-                                        .clamping(egui::SliderClamping::Always),
-                                )
-                                .changed();
-                            ui.horizontal(|ui| {
-                                for s in FovShape::ALL {
-                                    changed |= ui.selectable_value(shape, s, s.label()).changed();
-                                }
-                            });
-                        }
-                        ItemKind::Device {
-                            node_id,
-                            symbol,
-                            opening,
-                        } => match devices.get(node_id) {
-                            Some(d) => {
-                                if self.device_edit.as_ref().map(|e| e.node_id) != Some(*node_id) {
-                                    self.device_edit = Some(DeviceEdit::from_info(&d.info));
-                                }
-                                ui.label(format!("{} {}", glyph(icon_of(d)), d.info.name));
-                                if d.info.caps.contact {
-                                    // Matter ne distingue pas une porte d'une fenêtre.
-                                    let current = opening.unwrap_or(
-                                        if d.info.icon.or(*symbol) == Some(Symbol::Window) {
-                                            OpeningKind::Window
-                                        } else {
-                                            OpeningKind::Door
-                                        },
-                                    );
-                                    egui::ComboBox::from_label("Porte / Fenêtre")
-                                        .selected_text(current.label())
-                                        .show_ui(ui, |ui| {
-                                            for k in OpeningKind::ALL {
-                                                if ui
-                                                    .selectable_label(current == k, k.label())
-                                                    .clicked()
-                                                    && current != k
-                                                {
-                                                    *opening = Some(k);
-                                                    changed = true;
-                                                }
-                                            }
-                                        });
-                                }
-                                let edit = self.device_edit.as_mut().expect("brouillon");
-                                match editor(ui, edit, &d.info.device_name) {
-                                    Some(EditResult::Save) => {
-                                        // L'icône devient celle de l'appareil, partout.
-                                        if symbol.take().is_some() {
-                                            changed = true;
-                                        }
-                                        action = Some(PlanAction::Customize {
-                                            node_id: *node_id,
-                                            name: Some(edit.name.clone()),
-                                            icon: edit.icon,
-                                        });
-                                    }
-                                    Some(EditResult::Cancel) => {
-                                        self.device_edit = Some(DeviceEdit::from_info(&d.info))
-                                    }
-                                    None => {}
-                                }
-                            }
-                            None => {
-                                ui.label(format!("Nœud {node_id:016X} (inconnu)"));
-                            }
-                        },
-                        ItemKind::Decor { symbol, label } => {
-                            changed |= ui.text_edit_singleline(label).changed();
-                            egui::ComboBox::from_label("Pictogramme")
-                                .selected_text(symbol.label())
-                                .show_ui(ui, |ui| {
-                                    for s in Symbol::ALL {
-                                        changed |=
-                                            ui.selectable_value(symbol, s, s.label()).changed();
-                                    }
-                                });
-                        }
-                    }
-                    // Une porte ou une fenêtre peut être équipée d'un volet roulant (extension Somfy) :
-                    // il n'est pas posé librement, il est rattaché à l'ouverture.
-                    if is_opening_item(&self.plan.floors[floor].items[idx], devices) {
-                        changed |= shutter_picker(ui, &mut self.plan, id, devices);
-                    }
-                    self.dirty |= changed;
-                    if ui.button("Retirer du plan").clicked() {
-                        self.plan.floors[floor].items.remove(idx);
-                        self.selection = None;
-                        self.dirty = true;
-                    }
-                    ui.separator();
-                }
-            }
-            None => {}
-        }
-
-        ui.strong("Appareils à placer");
-        let placed = self.plan.placed_devices();
-        let mut any = false;
-        for (id, d) in devices.iter().filter(|(id, _)| !placed.contains(id)) {
-            any = true;
-            ui.dnd_drag_source(
-                egui::Id::unique(("plan_dev", *id)),
-                Payload::Device(*id),
-                |ui| {
-                    ui.label(format!(
-                        "⠿ {} {}",
-                        glyph(default_symbol(d)),
-                        short(&d.info.name)
-                    ));
-                },
-            );
-        }
-        if !any {
-            ui.small("Tous les appareils sont placés.");
-        }
-        ui.add_space(6.0);
-        ui.strong("Caméras à placer");
-        let placed_cameras = self.plan.placed_cameras();
-        let mut any = false;
-        for c in cameras.iter().filter(|c| !placed_cameras.contains(&c.id)) {
-            any = true;
-            ui.dnd_drag_source(
-                egui::Id::unique(("plan_cam", c.id)),
-                Payload::Camera(c.id),
-                |ui| {
-                    let state = camera::CameraState::of(Some(c));
-                    ui.horizontal(|ui| {
-                        ui.label(format!("⠿ 📹 {}", short(&c.name)));
-                        ui.colored_label(state.color(theme::palette(ui)), "●");
-                    });
-                },
-            );
-        }
-        if !any {
-            ui.small(if cameras.is_empty() {
-                "Aucune caméra : ajoutez-en dans l'application du serveur."
-            } else {
-                "Toutes les caméras sont placées."
-            });
-        }
-        ui.add_space(6.0);
-        ui.strong("Objets non connectés");
-        for s in Symbol::ALL {
-            ui.dnd_drag_source(
-                egui::Id::unique(("plan_decor", s.label())),
-                Payload::Decor(s),
-                |ui| {
-                    ui.label(format!("⠿ {} {}", glyph(Some(s)), s.label()));
-                },
-            );
-        }
-        ui.add_space(8.0);
-        ui.separator();
-        ui.small(GESTURES);
-        action
-    }
-
-    fn fit(&mut self, rect: Rect) {
-        let f = &self.plan.floors[self.floor];
-        let mut min = Vec2::splat(f32::INFINITY);
-        let mut max = Vec2::splat(f32::NEG_INFINITY);
-        for r in &f.rooms {
-            min = min.min(Vec2::new(r.x, r.y));
-            max = max.max(Vec2::new(r.x + r.w, r.y + r.h));
-        }
-        for i in &f.items {
-            min = min.min(Vec2::new(i.x, i.y));
-            max = max.max(Vec2::new(i.x, i.y));
-        }
-        if !min.x.is_finite() {
-            min = Vec2::ZERO;
-            max = Vec2::new(10.0, 8.0);
-        }
-        let margin = Vec2::splat(1.5);
-        let world = (max - min) + margin * 2.0;
-        let scale = (rect.width() / world.x).min(rect.height() / world.y);
-        self.scale = scale.clamp(MIN_SCALE, MAX_SCALE);
-        // Centre le contenu dans le canevas.
-        let visible = rect.size() / self.scale;
-        self.offset = min - margin - (visible - world) / 2.0;
-    }
-
-    fn canvas(
-        &mut self,
-        ui: &mut egui::Ui,
-        devices: &BTreeMap<u64, Device>,
-        cameras: &[CameraView],
-    ) -> PlanAction {
-        let size = ui.available_size().max(Vec2::new(200.0, 200.0));
-        let (resp, painter) = ui.allocate_painter(size, Sense::click_and_drag());
-        let rect = resp.rect;
-        if width_changed(self.canvas_width, rect.width()) {
-            self.canvas_width = rect.width();
-            self.fit_pending = true;
-        }
-        if self.fit_pending {
-            self.fit(rect);
-            self.fit_pending = false;
-        }
-
-        // Zoom autour du pointeur (molette ou pincement).
-        if let Some(hover) = resp.hover_pos() {
-            let (scroll, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
-            let factor = pinch * (scroll * 0.002).exp();
-            if (factor - 1.0).abs() > 1e-4 {
-                let world = (hover - rect.min) / self.scale + self.offset;
-                self.scale = (self.scale * factor).clamp(MIN_SCALE, MAX_SCALE);
-                self.offset = world - (hover - rect.min) / self.scale;
-            }
-        }
-
-        let action = self.interact(ui, &resp, devices, cameras);
-        self.paint(ui, &painter, rect, &resp, devices, cameras);
-        action
-    }
-
-    fn to_world(&self, rect: Rect, p: Pos2) -> Vec2 {
-        (p - rect.min) / self.scale + self.offset
-    }
-
-    fn to_screen(&self, rect: Rect, x: f32, y: f32) -> Pos2 {
-        rect.min + (Vec2::new(x, y) - self.offset) * self.scale
-    }
-
-    fn item_at(&self, rect: Rect, p: Pos2) -> Option<u64> {
-        let f = &self.plan.floors[self.floor];
-        f.items
-            .iter()
-            .rev()
-            .find(|i| self.to_screen(rect, i.x, i.y).distance(p) <= ITEM_RADIUS + 3.0)
-            .map(|i| i.id)
-    }
-
-    /// Caméra sélectionnée (mode modification) : `(id, centre écran, rotation, portée en px)`.
-    fn selected_camera(&self, rect: Rect) -> Option<(u64, Pos2, f32, f32)> {
-        let Some(Selection::Item(id)) = self.selection else {
-            return None;
-        };
-        let item = self.plan.floors[self.floor]
-            .items
-            .iter()
-            .find(|i| i.id == id)?;
-        let ItemKind::Camera { range, .. } = item.kind else {
-            return None;
-        };
-        Some((
-            id,
-            self.to_screen(rect, item.x, item.y),
-            item.rotation,
-            range * self.scale,
-        ))
-    }
-
-    fn handle_at(&self, rect: Rect, p: Pos2) -> Option<u64> {
-        let f = &self.plan.floors[self.floor];
-        f.rooms
-            .iter()
-            .rev()
-            .find(|r| self.to_screen(rect, r.x + r.w, r.y + r.h).distance(p) <= HANDLE_SIZE)
-            .map(|r| r.id)
-    }
-
-    fn room_at(&self, rect: Rect, p: Pos2) -> Option<u64> {
-        let w = self.to_world(rect, p);
-        self.plan.floors[self.floor].room_at(w.x, w.y).map(|r| r.id)
-    }
-
-    fn interact(
-        &mut self,
-        ui: &egui::Ui,
-        resp: &egui::Response,
-        devices: &BTreeMap<u64, Device>,
-        cameras: &[CameraView],
-    ) -> PlanAction {
-        let rect = resp.rect;
-        let mut action = PlanAction::None;
-
-        // Dépôt depuis la palette.
-        if let Some(payload) = resp.dnd_release_payload::<Payload>() {
-            if let Some(p) = ui.input(|i| i.pointer.interact_pos()) {
-                let w = self.to_world(rect, p);
-                let id = self.plan.next_id();
-                let kind = match *payload {
-                    Payload::Device(node_id) => ItemKind::Device {
-                        node_id,
-                        symbol: None,
-                        opening: None,
-                    },
-                    Payload::Decor(symbol) => ItemKind::Decor {
-                        symbol,
-                        label: String::new(),
-                    },
-                    Payload::Camera(camera_id) => ItemKind::camera(camera_id),
-                };
-                // Une caméra n'a qu'un objet sur le plan : déjà placée, on ignore le dépôt.
-                let twice = matches!(kind, ItemKind::Camera { camera_id, .. }
-                    if self.plan.placed_cameras().contains(&camera_id));
-                if !twice {
-                    self.floor_mut().items.push(Item {
-                        id,
-                        kind,
-                        x: snap(w.x, ITEM_SNAP),
-                        y: snap(w.y, ITEM_SNAP),
-                        rotation: 0.0,
-                    });
-                    self.selection = Some(Selection::Item(id));
-                    self.dirty = true;
-                }
-            }
-        }
-
-        if resp.drag_started() {
-            let origin = ui
-                .input(|i| i.pointer.press_origin())
-                .or(resp.interact_pointer_pos());
-            self.drag = Some(Drag::Pan);
-            if let (true, Some(o)) = (self.edit, origin) {
-                let w = self.to_world(rect, o);
-                let floor = &self.plan.floors[self.floor];
-                let camera_handle =
-                    self.selected_camera(rect)
-                        .and_then(|(id, c, rot, range_px)| {
-                            if camera::rotate_handle(c, rot).distance(o)
-                                <= camera::HANDLE_RADIUS + 4.0
-                            {
-                                Some(Drag::RotateCamera { id })
-                            } else {
-                                camera::range_handle(c, rot, range_px)
-                                    .filter(|h| h.distance(o) <= camera::HANDLE_RADIUS + 4.0)
-                                    .map(|_| Drag::CameraRange { id })
-                            }
-                        });
-                if let Some(handle) = camera_handle {
-                    self.drag = Some(handle);
-                } else if let Some(id) = self.item_at(rect, o) {
-                    let item = floor.items.iter().find(|i| i.id == id).expect("objet");
-                    self.drag = Some(Drag::MoveItem {
-                        id,
-                        grab: Vec2::new(item.x, item.y) - w,
-                    });
-                    self.selection = Some(Selection::Item(id));
-                } else if let Some(id) = self.handle_at(rect, o) {
-                    self.drag = Some(Drag::ResizeRoom { id });
-                    self.selection = Some(Selection::Room(id));
-                } else if let Some(id) = self.room_at(rect, o) {
-                    let room = floor
-                        .rooms
-                        .iter()
-                        .find(|r| r.id == id)
-                        .expect("pièce")
-                        .clone();
-                    let carried = floor
-                        .items
-                        .iter()
-                        .filter(|i| floor.room_at(i.x, i.y).map(|r| r.id) == Some(id))
-                        .map(|i| (i.id, Vec2::new(i.x - room.x, i.y - room.y)))
-                        .collect();
-                    self.drag = Some(Drag::MoveRoom {
-                        id,
-                        grab: Vec2::new(room.x, room.y) - w,
-                        carried,
-                    });
-                    self.selection = Some(Selection::Room(id));
-                }
-            }
-        }
-
-        if resp.dragged() {
-            if let Some(p) = resp.interact_pointer_pos() {
-                let w = self.to_world(rect, p);
-                let scale = self.scale;
-                let floor = self.floor;
-                let f = &mut self.plan.floors[floor];
-                match &self.drag {
-                    Some(Drag::Pan) => self.offset -= resp.drag_delta() / scale,
-                    Some(Drag::MoveItem { id, grab }) => {
-                        if let Some(item) = f.items.iter_mut().find(|i| i.id == *id) {
-                            item.x = snap(w.x + grab.x, ITEM_SNAP);
-                            item.y = snap(w.y + grab.y, ITEM_SNAP);
-                            self.dirty = true;
-                        }
-                    }
-                    Some(Drag::RotateCamera { id }) => {
-                        let free = ui.input(|i| i.modifiers.shift);
-                        if let Some(item) = f.items.iter_mut().find(|i| i.id == *id) {
-                            if let Some(r) =
-                                camera::rotation_from_pointer(w.x - item.x, w.y - item.y, free)
-                            {
-                                item.rotation = r;
-                                self.dirty = true;
-                            }
-                        }
-                    }
-                    Some(Drag::CameraRange { id }) => {
-                        if let Some(item) = f.items.iter_mut().find(|i| i.id == *id) {
-                            let new = camera::range_from_pointer(w.x - item.x, w.y - item.y);
-                            if let ItemKind::Camera { range, .. } = &mut item.kind {
-                                *range = new;
-                                self.dirty = true;
-                            }
-                        }
-                    }
-                    Some(Drag::MoveRoom { id, grab, carried }) => {
-                        if let Some(room) = f.rooms.iter_mut().find(|r| r.id == *id) {
-                            room.x = snap(w.x + grab.x, ROOM_SNAP);
-                            room.y = snap(w.y + grab.y, ROOM_SNAP);
-                            let (rx, ry) = (room.x, room.y);
-                            for (item_id, off) in carried {
-                                if let Some(item) = f.items.iter_mut().find(|i| i.id == *item_id) {
-                                    item.x = rx + off.x;
-                                    item.y = ry + off.y;
-                                }
-                            }
-                            self.dirty = true;
-                        }
-                    }
-                    Some(Drag::ResizeRoom { id }) => {
-                        if let Some(room) = f.rooms.iter_mut().find(|r| r.id == *id) {
-                            room.w = snap(w.x - room.x, ROOM_SNAP).max(MIN_ROOM_SIZE);
-                            room.h = snap(w.y - room.y, ROOM_SNAP).max(MIN_ROOM_SIZE);
-                            self.dirty = true;
-                        }
-                    }
-                    None => {}
-                }
-            }
-        }
-        if resp.drag_stopped() {
-            self.drag = None;
-        }
-
-        if resp.clicked() {
-            if let Some(p) = resp.interact_pointer_pos() {
-                let item = self.item_at(rect, p);
-                if self.edit {
-                    self.selection = item
-                        .map(Selection::Item)
-                        .or_else(|| self.room_at(rect, p).map(Selection::Room));
-                } else if let Some(id) = item {
-                    let f = &self.plan.floors[self.floor];
-                    match f.items.iter().find(|i| i.id == id).map(|i| &i.kind) {
-                        Some(ItemKind::Device { node_id, .. }) if devices.contains_key(node_id) => {
-                            action = PlanAction::OpenDevice(*node_id);
-                        }
-                        // Une caméra que le serveur ne connaît plus n'ouvre rien.
-                        Some(ItemKind::Camera { camera_id, .. })
-                            if cameras.iter().any(|c| c.id == *camera_id) =>
-                        {
-                            self.live_camera = Some(*camera_id);
-                        }
-                        _ => {}
-                    }
-                }
-            }
-        }
-
-        // Suppr / retour arrière : retire la sélection (sauf pendant la saisie d'un texte).
-        let typing = ui.ctx().memory(|m| m.focused().is_some());
-        if self.edit
-            && !typing
-            && ui.input(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace))
-        {
-            let floor = self.floor;
-            match self.selection.take() {
-                Some(Selection::Room(id)) => self.plan.floors[floor].rooms.retain(|r| r.id != id),
-                Some(Selection::Item(id)) => self.plan.floors[floor].items.retain(|i| i.id != id),
-                None => {}
-            }
-            self.dirty = true;
-        }
-        action
-    }
-
-    fn paint(
-        &self,
-        ui: &egui::Ui,
-        painter: &egui::Painter,
-        rect: Rect,
-        resp: &egui::Response,
-        devices: &BTreeMap<u64, Device>,
-        cameras: &[CameraView],
-    ) {
-        let visuals = ui.visuals();
-
-        let pal = theme::palette(ui);
-        painter.rect_filled(rect, 0.0, pal.bg);
-        let painter = painter.with_clip_rect(rect);
-        let text_color = pal.text;
-        let hover = resp.hover_pos();
-
-        // Grille d'un mètre en mode modification.
-        if self.edit {
-            let grid = pal.line;
-            let tl = self.to_world(rect, rect.min);
-            let br = self.to_world(rect, rect.max);
-            let mut x = tl.x.floor();
-            while x <= br.x {
-                let sx = self.to_screen(rect, x, 0.0).x;
-                painter.line_segment(
-                    [Pos2::new(sx, rect.top()), Pos2::new(sx, rect.bottom())],
-                    Stroke::new(1.0, grid),
-                );
-                x += 1.0;
-            }
-            let mut y = tl.y.floor();
-            while y <= br.y {
-                let sy = self.to_screen(rect, 0.0, y).y;
-                painter.line_segment(
-                    [Pos2::new(rect.left(), sy), Pos2::new(rect.right(), sy)],
-                    Stroke::new(1.0, grid),
-                );
-                y += 1.0;
-            }
-        }
-
-        let floor = &self.plan.floors[self.floor];
-        if floor.rooms.is_empty() && floor.items.is_empty() {
-            let msg = if self.edit {
-                "Cliquez sur « + Pièce » pour dessiner une première pièce,\npuis glissez vos appareils depuis la colonne de droite."
-            } else {
-                "Ce plan est vide. Cliquez sur « ✏ Modifier le plan » pour le dessiner."
-            };
-            painter.text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                msg,
-                FontId::proportional(16.0),
-                pal.text_secondary,
-            );
-        }
-
-        // Pièces, teintées selon la température moyenne de leurs capteurs.
-        let averages = room_temperatures(&self.plan, devices);
-        for room in &floor.rooms {
-            let r = Rect::from_min_max(
-                self.to_screen(rect, room.x, room.y),
-                self.to_screen(rect, room.x + room.w, room.y + room.h),
-            );
-            let selected = self.selection == Some(Selection::Room(room.id));
-            let average = averages.get(&(floor.id, room.id)).copied();
-            painter.rect_filled(r, 2.0, pal.surface);
-            painter.rect_filled(r, 2.0, theme::temperature_fill(pal, average));
-            if selected {
-                painter.rect_filled(r, 2.0, visuals.selection.bg_fill.linear_multiply(0.35));
-            }
-            let wall = pal.text_secondary;
-            painter.rect_stroke(r, 2.0, Stroke::new(3.0, wall), StrokeKind::Inside);
-            painter.text(
-                r.min + Vec2::new(8.0, 6.0),
-                Align2::LEFT_TOP,
-                &room.name,
-                FontId::proportional(15.0),
-                text_color,
-            );
-            let mut y = 26.0;
-            if let Some(t) = average {
-                painter.text(
-                    r.min + Vec2::new(8.0, y),
-                    Align2::LEFT_TOP,
-                    format!("{t:.1} °C").replace('.', ","),
-                    FontId::proportional(theme::tokens().font.size.heading + 4.0),
-                    text_color,
-                );
-                y += 28.0;
-            }
-            if let Some(open) = room_openings(room, &floor.items, devices) {
-                backed_text_at(
-                    &painter,
-                    r.min + Vec2::new(8.0, y),
-                    Align2::LEFT_TOP,
-                    &open,
-                    12.0,
-                    pal.warn,
-                    pal.surface,
-                );
-            }
-            if self.edit {
-                let h = Rect::from_center_size(r.max, Vec2::splat(HANDLE_SIZE));
-                painter.rect_filled(
-                    h,
-                    2.0,
-                    if selected {
-                        visuals.selection.stroke.color
-                    } else {
-                        wall
-                    },
-                );
-            }
-        }
-
-        // Champs filmés des caméras, sous les objets.
-        for item in &floor.items {
-            let ItemKind::Camera {
-                camera_id,
-                fov,
-                range,
-                shape,
-            } = &item.kind
-            else {
-                continue;
-            };
-            let selected = self.selection == Some(Selection::Item(item.id));
-            // Le champ filmé n'apparaît qu'au survol, à la sélection ou en mode Modifier.
-            let c = self.to_screen(rect, item.x, item.y);
-            let hovered = hover.is_some_and(|h| h.distance(c) <= ITEM_RADIUS + 3.0);
-            if !(self.edit || selected || hovered) {
-                continue;
-            }
-            let state = camera::CameraState::of(cameras.iter().find(|c| c.id == *camera_id));
-            let field = camera::Field {
-                rotation: item.rotation,
-                fov: *fov,
-                range_px: range * self.scale,
-                shape: *shape,
-            };
-            camera::paint_fov(&painter, c, field, state, selected, pal);
-        }
-
-        // Objets.
-        let mut hovered: Option<(&Item, Look)> = None;
-        for item in &floor.items {
-            let c = self.to_screen(rect, item.x, item.y);
-            let is_camera = matches!(item.kind, ItemKind::Camera { .. });
-            let mut lk = if is_camera {
-                camera_look(item, cameras, pal)
-            } else {
-                look(item, devices, pal)
-            };
-            if let Some(shutter) = shutter_text(&self.plan, devices, item.id) {
-                lk.value = Some(match lk.value.take() {
-                    Some(v) => format!("{v} · {shutter}"),
-                    None => shutter,
-                });
-            }
-            // Caméras et volets : plus petits, sans couleur vive.
-            let radius = if lk.discreet {
-                ITEM_RADIUS * 0.7
-            } else {
-                ITEM_RADIUS
-            };
-            let decor = matches!(item.kind, ItemKind::Decor { .. });
-            let selected = self.selection == Some(Selection::Item(item.id));
-            let ring = if selected {
-                Stroke::new(3.0, visuals.selection.stroke.color)
-            } else {
-                Stroke::new(1.5, if decor { pal.text_secondary } else { pal.line })
-            };
-            if let ItemKind::Camera { camera_id, .. } = &item.kind {
-                let state = camera::CameraState::of(cameras.iter().find(|c| c.id == *camera_id));
-                camera::paint_icon(&painter, c, radius, item.rotation, state, ring, pal);
-            } else {
-                if let Some(icon) = lk.opening {
-                    painter.circle_filled(c, radius, icon.disc(pal));
-                    painter.circle_stroke(c, radius, ring);
-                    opening::paint(&painter, c, radius, icon);
-                } else {
-                    painter.circle_filled(c, radius, lk.fill);
-                    painter.circle_stroke(c, radius, ring);
-                    painter.text(
-                        c,
-                        Align2::CENTER_CENTER,
-                        glyph(lk.symbol),
-                        FontId::proportional(if lk.discreet { 11.0 } else { 15.0 }),
-                        pal.on_accent,
-                    );
-                }
-            }
-            if lk.battery_low {
-                painter.circle_filled(c + Vec2::new(radius * 0.75, -radius * 0.75), 5.0, pal.error);
-            }
-            let is_hover = hover.is_some_and(|h| h.distance(c) <= ITEM_RADIUS + 3.0);
-            // Caméras et volets : leur nom n'apparaît qu'au survol ou à la sélection (en mode
-            // Modifier, il n'y a pas de bulle : les noms restent).
-            if !lk.discreet || self.edit || selected || is_hover {
-                let mut y = c.y + radius + 2.0;
-                let name_rect = backed_text(
-                    &painter,
-                    Pos2::new(c.x, y),
-                    &lk.name,
-                    11.0,
-                    text_color,
-                    pal.surface,
-                );
-                y = name_rect.bottom();
-                if let Some(v) = &lk.value {
-                    backed_text(
-                        &painter,
-                        Pos2::new(c.x, y),
-                        v,
-                        if lk.discreet { 11.0 } else { 12.0 },
-                        lk.value_color,
-                        pal.surface,
-                    );
-                }
-            }
-            if is_hover {
-                hovered = Some((item, lk));
-            }
-        }
-
-        paint_legend(&painter, rect, pal);
-
-        // Poignées de la caméra sélectionnée (rotation, portée).
-        if self.edit {
-            if let Some((_, c, rot, range_px)) = self.selected_camera(rect) {
-                camera::paint_handles(
-                    &painter,
-                    c,
-                    rot,
-                    range_px,
-                    visuals.selection.stroke.color,
-                    pal,
-                );
-            }
-        }
-
-        // Survol en consultation : bulle avec le nom et un rappel du clic.
-        if let (false, Some((item, lk)), Some(h)) = (self.edit, hovered, hover) {
-            let mut text = lk.name.clone();
-            if let Some(v) = &lk.value {
-                text.push_str(&format!("\n{v}"));
-            }
-            if matches!(item.kind, ItemKind::Device { .. }) {
-                text.push_str("\nCliquer pour le détail");
-            }
-            if let ItemKind::Camera { camera_id, .. } = &item.kind {
-                let camera = cameras.iter().find(|c| c.id == *camera_id);
-                text = camera::tooltip(camera);
-                if camera.is_some() {
-                    text.push_str("\nCliquer pour le direct");
-                }
-            }
-            let galley = painter.layout_no_wrap(text, FontId::proportional(13.0), text_color);
-            let bubble =
-                Rect::from_min_size(h + Vec2::new(14.0, 14.0), galley.size() + Vec2::splat(12.0));
-            painter.rect_filled(bubble, 4.0, visuals.window_fill);
-            painter.rect_stroke(bubble, 4.0, visuals.window_stroke, StrokeKind::Inside);
-            painter.galley(bubble.min + Vec2::splat(6.0), galley, text_color);
-        }
-
-        // Cadre accentué pendant un glisser-déposer depuis la palette.
-        if resp.dnd_hover_payload::<Payload>().is_some() {
-            painter.rect_stroke(
-                rect,
-                0.0,
-                Stroke::new(3.0, visuals.selection.stroke.color),
-                StrokeKind::Inside,
-            );
-        }
+    /// Garde de l'affichage : il y a au moins un étage.
+    fn repair_floors(&mut self) {
+        let before = self.plan.clone();
+        self.plan = HomePlan::default();
+        self.clamp_floor();
+        self.changed(before);
     }
 }
 
@@ -1854,7 +838,9 @@ mod tests {
         theme::tokens().palette(true)
     }
 
+    use ostal_client::model::Model;
     use protocol::events::Capabilities;
+    use protocol::home::FovShape;
     use protocol::wire::{Metric, WireNode};
 
     fn device(caps: Capabilities) -> Device {
@@ -2180,8 +1166,8 @@ mod tests {
         };
         let lk = look(&window, &devices, pal());
         assert_eq!(
-            (lk.symbol, lk.value.as_deref()),
-            (Some(Symbol::Window), Some("inconnu"))
+            (lk.symbol, lk.name.as_str(), lk.value.as_deref()),
+            (Some(Symbol::Window), "Appareil inconnu", None)
         );
     }
 
@@ -2312,6 +1298,7 @@ mod tests {
 
     #[test]
     fn the_plan_is_fitted_again_when_the_canvas_width_changes() {
+        use canvas::width_changed;
         assert!(width_changed(0.0, 1180.0), "première image");
         assert!(width_changed(1180.0, 720.0), "le panneau s'ouvre");
         assert!(width_changed(720.0, 1180.0), "le panneau se ferme");
@@ -2319,10 +1306,73 @@ mod tests {
             !width_changed(1180.0, 1180.4),
             "pas de recadrage pour un demi-pixel"
         );
+        // La fenêtre de modification a son propre cadrage et son étage, ceux de la vue ne
+        // bougent pas.
         let mut view = PlanView::new();
-        view.fit_pending = false;
-        view.start_editing();
-        assert!(view.is_editing());
+        view.view.fit_pending = false;
+        view.add_floor();
+        view.open_editor();
+        assert!(view.editor.fit_pending && !view.view.fit_pending);
+        assert_eq!((view.view.floor, view.editor.floor), (0, 0));
+    }
+
+    /// ⌘Z et ⇧⌘Z : chaque modification se défait ; une version venue d'ailleurs vide
+    /// l'historique.
+    #[test]
+    fn plan_changes_can_be_undone_and_redone() {
+        let mut view = PlanView::new();
+        view.on_server(HomePlan::default());
+        assert!(!view.can_undo() && !view.can_redo());
+        view.add_room();
+        let id = view.floor_id().expect("étage");
+        view.set_floor_name(id, "Bas");
+        view.selection = view.plan.floors[0]
+            .rooms
+            .first()
+            .map(|r| Selection::Room(r.id));
+        view.delete_selection();
+        assert!(view.plan.floors[0].rooms.is_empty() && view.editing());
+        view.undo();
+        assert_eq!(view.plan.floors[0].rooms.len(), 1, "la pièce revient");
+        view.undo();
+        assert_eq!(view.floor_name().as_deref(), Some("Rez-de-chaussée"));
+        view.redo();
+        assert_eq!(view.floor_name().as_deref(), Some("Bas"));
+        assert!(view.can_redo());
+        view.add_floor();
+        assert!(
+            !view.can_redo(),
+            "une nouvelle modification oublie le rétabli"
+        );
+        view.delete_floor();
+        assert_eq!(view.plan.floors.len(), 1);
+        view.undo();
+        assert_eq!(view.plan.floors.len(), 2, "un étage supprimé revient");
+        // Supprimer depuis la colonne, puis le constat en fin de dessin : un seul ⌘Z.
+        let mut view = PlanView::new();
+        view.add_room();
+        view.forget_history();
+        view.selection = view.plan.floors[0]
+            .rooms
+            .first()
+            .map(|r| Selection::Room(r.id));
+        let before = view.plan.clone();
+        view.delete_selection();
+        view.remember(before);
+        view.undo();
+        assert_eq!(view.plan.floors[0].rooms.len(), 1);
+        assert!(!view.can_undo());
+        // Sans modification en attente, la version du serveur remplace tout.
+        let mut view = PlanView::new();
+        view.add_room();
+        view.revert_to_server();
+        let mut other = HomePlan::default();
+        other.floors[0].name = "Ailleurs".into();
+        let mut view2 = PlanView::new();
+        view2.on_server(HomePlan::default());
+        view2.undo.push(HomePlan::default());
+        view2.on_server(other);
+        assert!(!view2.can_undo());
     }
 
     #[test]
@@ -2441,7 +1491,7 @@ mod tests {
         let lk = camera_look(&item, &cameras, pal());
         assert_eq!(
             (lk.value.as_deref(), lk.fill),
-            (Some("injoignable"), pal().error)
+            (Some("ne répond plus"), pal().error)
         );
         cameras[0].status = protocol::wire::CameraStatus::Unknown;
         assert_eq!(
@@ -2480,30 +1530,42 @@ mod tests {
         plan.floors[0].items.push(camera_item(6, gone, 3.0, 300.0));
         view.on_server(plan);
         let ctx = egui::Context::default();
-        let run = |view: &mut PlanView| {
+        let run = |view: &mut PlanView, edit: bool| {
             ctx.run_ui(egui::RawInput::default(), |ui| {
-                let _ = view.show(ui, &model);
+                if edit {
+                    let _ = view.show_editor(ui, &model);
+                } else {
+                    let _ = view.show_view(ui, &model, &Default::default(), None);
+                }
             })
             .textures_delta
             .clear();
         };
-        // Consultation : dessin sans panique, rien d'ouvert.
-        run(&mut view);
-        assert_eq!(view.live_camera, None);
+        // Consultation : dessin sans panique.
+        run(&mut view, false);
         // Modification : la caméra sélectionnée a ses poignées, l'orpheline aussi (à retirer).
-        view.edit = true;
+        view.open_editor();
         for id in [5, 6] {
             view.selection = Some(Selection::Item(id));
-            run(&mut view);
+            run(&mut view, true);
             let (sel, _, rot, range_px) = view
-                .selected_camera(Rect::from_min_size(Pos2::ZERO, Vec2::splat(400.0)))
+                .editor
+                .selected_camera(
+                    &view.plan,
+                    view.selection,
+                    egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::splat(400.0)),
+                )
                 .unwrap();
             assert_eq!(sel, id);
             assert!(rot > 0.0 && range_px > 0.0);
         }
         // Une pièce sélectionnée n'a pas de poignée de caméra.
         view.selection = Some(Selection::Room(2));
-        assert!(view.selected_camera(Rect::ZERO).is_none());
+        assert!(view
+            .editor
+            .selected_camera(&view.plan, view.selection, egui::Rect::ZERO)
+            .is_none());
+        assert!(!view.editing(), "dessiner ne modifie rien");
         // La caméra posée est dans la pièce (même règle que pour les appareils).
         assert_eq!(
             view.plan().camera_room(cam).map(|r| r.name.as_str()),

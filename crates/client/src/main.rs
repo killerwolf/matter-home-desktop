@@ -6,7 +6,7 @@
 //!
 //! - `ostal`           : lance l'interface
 //! - `ostal --plan`    : ouvre directement le plan de la maison
-//! - `ostal --rules`   : ouvre directement les automatismes
+//! - `ostal --rules`   : ouvre la fenêtre « Automatismes »
 //! - `ostal --temperatures` : ouvre directement la page Températures
 //! - `ostal --device X`: ouvre la fiche du premier appareil dont le nom contient X
 
@@ -24,10 +24,10 @@ ostal — client Ostal (interface)
 Usage :
   ostal             lance l'interface et se connecte au serveur
   ostal --plan      ouvre directement le plan de la maison
-  ostal --rules     ouvre directement les automatismes
+  ostal --rules     ouvre la fenêtre « Automatismes »
   ostal --temperatures  ouvre directement la page Températures
   ostal --period P  avec --temperatures : période affichée (1h, 24h ou 1w)
-  ostal --edit-plan ouvre le plan en mode Modifier
+  ostal --edit-plan ouvre le plan et « Modifier le plan »
   ostal --cameras   ouvre directement la mosaïque des caméras
   ostal --camera X  ouvre en grand la première caméra dont le nom contient X
   ostal --add      ouvre directement la fenêtre « Ajouter un appareil »

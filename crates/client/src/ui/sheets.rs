@@ -201,14 +201,57 @@ fn icon_choice(ui: &mut egui::Ui, selected: bool, icon: Option<Symbol>) -> egui:
 
 impl MatterApp {
     /// Une feuille de saisie ou de lecture est à l'écran : les menus et Échap lui reviennent.
+    /// Une feuille est ouverte dans la fenêtre principale.
     pub(super) fn sheet_open(&self) -> bool {
-        self.add_open || self.rename.is_some() || self.tech.is_some()
+        self.add_open || (self.rename.is_some() && !self.rename_in_editor) || self.tech.is_some()
     }
 
     pub(super) fn sheets(&mut self, ctx: &egui::Context) {
         self.add_window(ctx);
-        self.rename_sheet(ctx);
+        if !self.rename_in_editor {
+            self.rename_sheet(ctx);
+        }
         self.tech_sheet(ctx);
+    }
+
+    /// Les feuilles de la fenêtre « Modifier le plan ».
+    pub(super) fn editor_sheets(&mut self, ctx: &egui::Context) {
+        if self.rename_in_editor {
+            self.rename_sheet(ctx);
+        }
+        self.floor_sheet(ctx);
+    }
+
+    /// « Renommer l'étage… ».
+    fn floor_sheet(&mut self, ctx: &egui::Context) {
+        let Some((id, name)) = self.floor_rename.as_mut() else {
+            return;
+        };
+        let id = *id;
+        let answer = sheet(
+            ctx,
+            Sheet {
+                title: "Renommer l'étage",
+                cancel: Some("Annuler"),
+                primary: Some("Enregistrer"),
+                enabled: !name.trim().is_empty(),
+            },
+            |ui| {
+                let field = ui.add(egui::TextEdit::singleline(name).desired_width(f32::INFINITY));
+                if ui.memory(|m| m.focused()).is_none() {
+                    field.request_focus();
+                }
+            },
+        );
+        match answer {
+            Answer::Primary => {
+                if let Some((_, name)) = self.floor_rename.take() {
+                    self.plan.set_floor_name(id, &name);
+                }
+            }
+            Answer::Cancel => self.floor_rename = None,
+            Answer::Open => {}
+        }
     }
 
     /// « Ajouter un appareil… » : le code, puis l'avancement et le résultat.
@@ -290,6 +333,7 @@ impl MatterApp {
         };
         let Some(device) = self.model.devices.get(&edit.node_id) else {
             self.rename = None;
+            self.rename_in_editor = false;
             return;
         };
         let device_name = device.info.device_name.clone();
@@ -341,10 +385,17 @@ impl MatterApp {
                     } else {
                         edit.name
                     };
+                    // Depuis le plan : l'icône devient celle de l'appareil, partout.
+                    if std::mem::take(&mut self.rename_in_editor) {
+                        self.plan.forget_symbol(edit.node_id);
+                    }
                     self.customize(edit.node_id, Some(name), edit.icon);
                 }
             }
-            Answer::Cancel => self.rename = None,
+            Answer::Cancel => {
+                self.rename = None;
+                self.rename_in_editor = false;
+            }
             Answer::Open => {}
         }
     }

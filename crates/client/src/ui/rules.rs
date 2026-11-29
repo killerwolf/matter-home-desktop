@@ -1,13 +1,14 @@
-//! Onglet « Automatisations » : liste des règles, éditeur « Quand / Si / Alors », journal.
+//! La fenêtre « Automatismes » : liste (interrupteur, nom, une ligne), éditeur « Quand · Si ·
+//! Alors », historique à la demande. Dans le code et le protocole, un automatisme est une `Rule`.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::time::Instant;
 
 use eframe::egui::{self, RichText};
 
-use super::plan::{glyph, icon_of};
 use super::sync::{Failure, Incoming, SyncState};
 use super::theme;
+use super::windows::{conflict_banner, draft_banner, ConflictChoice};
 use super::{ago, Device};
 use protocol::automation::{
     is_webhook_url, Action, Condition, CoverCommand, OnOffCommand, Rule, RuleSet, Trigger,
@@ -26,11 +27,16 @@ const MEASURES: [MeasureKind; 5] = [
 ];
 
 /// Les variables des textes d'une action (aussi dans Aide › Variables des automatismes).
-pub const VARIABLES: &str = "Variables dans les textes : {appareil}, {valeur}, {heure}, {regle} ; pour une détection aussi {description} et {niveau} (la règle attend alors la description) ; pour un changement de mode, {source} (raccourci iPhone, app web…).";
+pub const VARIABLES: &str = "Variables dans les textes : {appareil}, {valeur}, {heure}, {regle} ; pour une détection aussi {description} et {niveau} (l'automatisme attend alors la description) ; pour un changement de mode, {source} (raccourci iPhone, app web…).";
 
+const LIST_W: f32 = 220.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RulesAction {
     None,
     Test(u64),
+    /// Supprimer (pas encore confirmé : une alerte suit).
+    Delete(u64),
 }
 
 pub struct RulesView {
@@ -39,7 +45,6 @@ pub struct RulesView {
     pub cameras: Vec<(u64, String)>,
     set: RuleSet,
     selected: Option<u64>,
-    confirm_delete: bool,
     /// L'historique des exécutions est ouvert (depuis la barre d'état).
     history_open: bool,
     /// Rectangle du premier interrupteur de la liste (tests : où cliquer).
@@ -67,8 +72,8 @@ fn rules_problem(set: &RuleSet) -> Option<String> {
         .find_map(|rule| {
             rule.actions.iter().find_map(|action| match action {
                 Action::Webhook { url, .. } if !is_webhook_url(url) => Some(format!(
-                    "l'action « Appeler une adresse web » de la règle « {} » n'a pas d'adresse valable \
-                 (http:// ou https://, sans espace)",
+                    "l'action « Envoyer à une adresse web » de l'automatisme « {} » n'a pas d'adresse \
+                     valable (http:// ou https://, sans espace)",
                     rule.name
                 )),
                 // Le serveur refuse ce couple (anti-boucle) : on le dit avant d'envoyer.
@@ -77,7 +82,7 @@ fn rules_problem(set: &RuleSet) -> Option<String> {
                         && rule.cooldown_s < protocol::automation::MIN_MODE_COOLDOWN_S =>
                 {
                     Some(format!(
-                        "la règle « {} » change le mode quand le mode change : son délai entre deux exécutions doit être d'au moins {} s",
+                        "l'automatisme « {} » change le mode quand le mode change : son délai entre deux exécutions doit être d'au moins {} s",
                         rule.name,
                         protocol::automation::MIN_MODE_COOLDOWN_S
                     ))
@@ -103,7 +108,7 @@ fn unknown_part_problem(rule: &Rule) -> Option<String> {
         return None;
     };
     Some(format!(
-        "la règle « {} » a {what} d'une version plus récente du serveur : {other}",
+        "l'automatisme « {} » a {what} d'une version plus récente du serveur : {other}",
         rule.name
     ))
 }
@@ -148,7 +153,7 @@ fn suits(d: &Device, need: Need) -> bool {
 fn device_label(devices: &BTreeMap<u64, Device>, id: u64) -> String {
     devices
         .get(&id)
-        .map(|d| format!("{} {}", glyph(icon_of(d)), d.info.name))
+        .map(|d| d.info.name.clone())
         .unwrap_or_else(|| {
             if id == 0 {
                 "— choisir —".into()
@@ -173,11 +178,7 @@ fn device_picker(
         .show_ui(ui, |ui| {
             for (node_id, d) in devices.iter().filter(|(_, d)| suits(d, need)) {
                 changed |= ui
-                    .selectable_value(
-                        id,
-                        *node_id,
-                        format!("{} {}", glyph(icon_of(d)), d.info.name),
-                    )
+                    .selectable_value(id, *node_id, d.info.name.as_str())
                     .changed();
             }
         });
@@ -327,18 +328,18 @@ fn trigger_kind(t: &Trigger) -> usize {
 /// Les déclencheurs qu'on peut choisir. `Trigger::Unknown` (indice `UNKNOWN_TRIGGER_KIND` de
 /// `trigger_kind`) n'en fait jamais partie : il ne vient que d'un serveur plus récent.
 const TRIGGER_KINDS: [&str; 7] = [
-    "Une porte / fenêtre change",
+    "Une porte ou une fenêtre change",
     "Une mesure franchit un seuil",
-    "Une prise / lampe change",
-    "Un appareil reste injoignable",
+    "Une prise ou une lampe change",
+    "Un appareil ne répond plus",
     "À une heure donnée",
     "Le mode de la maison change",
-    "Une caméra détecte quelqu'un ou quelque chose",
+    "Une caméra détecte quelque chose",
 ];
 
 /// Indice de `Trigger::Unknown` pour `trigger_kind` : hors de `TRIGGER_KINDS`.
 const UNKNOWN_TRIGGER_KIND: usize = TRIGGER_KINDS.len();
-const UNKNOWN_TRIGGER_LABEL: &str = "Inconnu (version plus récente du serveur)";
+const UNKNOWN_TRIGGER_LABEL: &str = "Inconnu";
 
 fn trigger_kind_label(kind: usize) -> &'static str {
     TRIGGER_KINDS
@@ -409,13 +410,18 @@ fn summary(rule: &Rule, devices: &BTreeMap<u64, Device>) -> String {
     summary_with(rule, devices, &[])
 }
 
-fn summary_with(rule: &Rule, devices: &BTreeMap<u64, Device>, cameras: &[(u64, String)]) -> String {
+/// Le déclencheur en un morceau de phrase : « Porte s'ouvre », « à 23:00 ».
+fn trigger_text(
+    trigger: &Trigger,
+    devices: &BTreeMap<u64, Device>,
+    cameras: &[(u64, String)],
+) -> String {
     let name = |id: u64| {
         devices
             .get(&id)
             .map_or_else(|| "?".to_string(), |d| d.info.name.clone())
     };
-    let when = match &rule.trigger {
+    match trigger {
         Trigger::Unknown => "un déclencheur inconnu".to_string(),
         Trigger::Contact { node_id, open } => format!(
             "{} {}",
@@ -447,7 +453,11 @@ fn summary_with(rule: &Rule, devices: &BTreeMap<u64, Device>, cameras: &[(u64, S
             if *on { "s'allume" } else { "s'éteint" }
         ),
         Trigger::Unreachable { node_id, for_s } => {
-            format!("{} injoignable {} min", name(*node_id), for_s / 60)
+            format!(
+                "{} ne répond plus depuis {} min",
+                name(*node_id),
+                for_s / 60
+            )
         }
         Trigger::Time { hour, minute, .. } => format!("à {hour:02}:{minute:02}"),
         Trigger::Mode { to } => format!("le mode devient {}", to.label()),
@@ -461,7 +471,33 @@ fn summary_with(rule: &Rule, devices: &BTreeMap<u64, Device>, cameras: &[(u64, S
             };
             format!("{camera} détecte {}", classes_text(classes))
         }
+    }
+}
+
+/// La ligne de la liste, sous le nom.
+fn short_line(rule: &Rule, devices: &BTreeMap<u64, Device>, cameras: &[(u64, String)]) -> String {
+    match &rule.trigger {
+        Trigger::Time { hour, minute, days } if *days == [true; 7] => {
+            format!("Tous les jours à {hour:02}:{minute:02}")
+        }
+        Trigger::Mode { to } => format!("En mode {}", to.label()),
+        trigger => {
+            let text = trigger_text(trigger, devices, cameras);
+            let mut chars = text.chars();
+            chars.next().map_or_else(String::new, |first| {
+                first.to_uppercase().chain(chars).collect()
+            })
+        }
+    }
+}
+
+fn summary_with(rule: &Rule, devices: &BTreeMap<u64, Device>, cameras: &[(u64, String)]) -> String {
+    let name = |id: u64| {
+        devices
+            .get(&id)
+            .map_or_else(|| "?".to_string(), |d| d.info.name.clone())
     };
+    let when = trigger_text(&rule.trigger, devices, cameras);
     let then: Vec<String> = rule
         .actions
         .iter()
@@ -474,7 +510,7 @@ fn summary_with(rule: &Rule, devices: &BTreeMap<u64, Device>, cameras: &[(u64, S
             Action::SetCover { node_id, command } => {
                 format!("{} {}", command.label().to_lowercase(), name(*node_id))
             }
-            Action::Webhook { .. } => "appeler une adresse web".to_string(),
+            Action::Webhook { .. } => "envoyer à une adresse web".to_string(),
             Action::Delay { seconds } => format!("attendre {seconds} s"),
             Action::SetMode { mode } => format!("passer en mode {}", mode.label()),
         })
@@ -540,7 +576,6 @@ impl RulesView {
             cameras: Vec::new(),
             set: RuleSet::default(),
             selected: None,
-            confirm_delete: false,
             history_open: false,
             #[cfg(test)]
             first_switch: egui::Rect::NOTHING,
@@ -577,10 +612,13 @@ impl RulesView {
         self.set.rules.len()
     }
 
-    /// « + Nouvelle règle » (et Fichier › Nouvel automatisme).
+    /// « Nouvel automatisme » (menu Fichier, « + » de la liste).
     pub fn new_rule(&mut self) {
         let id = self.set.next_id();
-        self.set.rules.push(Rule::new(id));
+        let mut rule = Rule::new(id);
+        // Le nom par défaut du protocole dit « règle » : le mot de l'app est « automatisme ».
+        rule.name = "Nouvel automatisme".into();
+        self.set.rules.push(rule);
         self.selected = Some(id);
         self.sync.mark_changed(Instant::now());
     }
@@ -604,7 +642,6 @@ impl RulesView {
     }
 
     fn fix_selection(&mut self) {
-        self.confirm_delete = false;
         if !self
             .selected
             .is_some_and(|id| self.set.rules.iter().any(|r| r.id == id))
@@ -677,228 +714,82 @@ impl RulesView {
     ) -> RulesAction {
         let mut action = RulesAction::None;
         let mut changed = false;
-        let mut retry: Option<u64> = None;
+        let p = *theme::palette(ui);
 
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("+ Nouvelle règle").clicked() {
-                self.new_rule();
-            }
-            // Une ligne discrète, au lieu d'un paragraphe sous le titre.
-            ui.label(
-                RichText::new("Les règles s'exécutent sur le serveur, tant qu'il tourne.")
-                    .small()
-                    .color(theme::palette(ui).text_secondary),
-            );
-        });
-        self.remote_banner(ui);
-        self.draft_banner(ui);
-        ui.separator();
-
-        // Barre d'état : la dernière exécution et un bouton qui ouvre l'historique.
-        let history_open = &mut self.history_open;
-        egui::Panel::bottom("rules_status")
-            .resizable(false)
-            .show(ui, |ui| {
-                let p = theme::palette(ui);
-                ui.horizontal(|ui| {
-                    let now = now_unix();
-                    match runs.back() {
-                        Some(r) => {
-                            let color = if r.ok { p.ok } else { p.error };
-                            ui.colored_label(color, "●");
-                            ui.label(
-                                RichText::new(format!(
-                                    "Dernière exécution : {} ({})",
-                                    r.name,
-                                    ago(now - r.at)
-                                ))
-                                .small()
-                                .color(p.text_secondary),
-                            );
-                        }
-                        None => {
-                            ui.label(
-                                RichText::new("Aucune exécution depuis le démarrage du serveur.")
-                                    .small()
-                                    .color(p.text_secondary),
-                            );
-                        }
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let text = if *history_open {
-                            "Historique ▾"
-                        } else {
-                            "Historique ▸"
-                        };
-                        if ui.small_button(text).clicked() {
-                            *history_open = !*history_open;
-                        }
-                    });
-                });
-                if *history_open {
-                    egui::ScrollArea::vertical()
-                        .max_height(160.0)
-                        .auto_shrink([false, true])
-                        .show(ui, |ui| {
-                            let now = now_unix();
-                            if runs.is_empty() {
-                                ui.small("Aucune exécution depuis le démarrage du serveur.");
-                            }
-                            for r in runs.iter().rev() {
-                                let color = if r.ok { p.ok } else { p.error };
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.colored_label(color, if r.ok { "✔" } else { "✖" });
-                                    ui.small(format!(
-                                        "{} — {} ({})",
-                                        r.name,
-                                        r.detail,
-                                        ago(now - r.at)
-                                    ));
-                                });
-                            }
-                        });
-                }
+        // ⌫ supprime l'automatisme choisi, sauf pendant la saisie d'un texte.
+        if !ui.ctx().text_edit_focused() {
+            let delete = ui.input_mut(|i| {
+                i.consume_key(egui::Modifiers::NONE, egui::Key::Delete)
+                    | i.consume_key(egui::Modifiers::NONE, egui::Key::Backspace)
             });
+            if let (true, Some(id)) = (delete, self.selected_id()) {
+                action = RulesAction::Delete(id);
+            }
+        }
 
-        // Fenêtre étroite : la liste rétrécit, l'éditeur défile aussi en largeur.
-        let list_width = (ui.available_width() * 0.42).clamp(170.0, 420.0);
         egui::Panel::left("rules_list")
             .resizable(false)
-            .exact_size(list_width)
-            .frame(egui::Frame::new().inner_margin(egui::Margin {
-                left: 0,
-                right: 12,
-                top: 0,
-                bottom: 0,
-            }))
-            .show_separator_line(false)
+            .exact_size(LIST_W)
+            .frame(
+                egui::Frame::new()
+                    .fill(p.surface)
+                    .inner_margin(egui::Margin::same(8)),
+            )
             .show(ui, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 10.0;
-                    if self.set.rules.is_empty() {
-                        ui.label("Aucune règle. Cliquez sur « + Nouvelle règle ».");
-                    }
-                    for (row, rule) in self.set.rules.iter_mut().enumerate() {
-                        let _ = row; // (utilisé seulement par les tests)
-                        let selected = self.selected == Some(rule.id);
-                        let p = theme::palette(ui);
-                        let (fill, line) = if selected {
-                            (p.accent_soft, egui::Stroke::new(1.0, p.accent))
-                        } else {
-                            (p.surface, egui::Stroke::new(1.0, p.line))
-                        };
-                        // Le clic de la ligne est posé AVANT son contenu (`sense` du scope) : un
-                        // clic sur l'interrupteur, posé après, l'emporte sur lui.
-                        let row_scope = ui.scope_builder(
-                            egui::UiBuilder::new().sense(egui::Sense::click()),
-                            |ui| {
-                                egui::Frame::new()
-                                    .fill(fill)
-                                    .stroke(line)
-                                    .corner_radius(theme::tokens().radius.card)
-                                    .inner_margin(egui::Margin::symmetric(14, 12))
-                                    .show(ui, |ui| {
-                                        ui.set_width(ui.available_width());
-                                        ui.horizontal(|ui| {
-                                            let switch = theme::toggle_switch(
-                                                ui,
-                                                &mut rule.enabled,
-                                                "Activée",
-                                            )
-                                            .on_hover_text("Activée");
-                                            #[cfg(test)]
-                                            if row == 0 {
-                                                self.first_switch = switch.rect;
-                                            }
-                                            changed |= switch.changed();
-                                            let name_color = if rule.enabled {
-                                                p.text
-                                            } else {
-                                                p.text_secondary
-                                            };
-                                            let name = RichText::new(&rule.name)
-                                                .strong()
-                                                .color(name_color);
-                                            ui.add(egui::Label::new(name).truncate());
-                                        });
-                                        ui.label(
-                                            RichText::new(summary_with(
-                                                rule,
-                                                devices,
-                                                &self.cameras,
-                                            ))
-                                            .color(p.text),
-                                        );
-                                        // « Dernière exécution », et en échec : l'icône, la cause et
-                                        // « Réessayer ».
-                                        match runs.iter().rev().find(|r| r.rule_id == rule.id) {
-                                            Some(last) if last.ok => {
-                                                ui.label(
-                                                    RichText::new(format!(
-                                                        "Dernière exécution : {}",
-                                                        when(last.at)
-                                                    ))
-                                                    .size(12.0)
-                                                    .color(p.text_secondary),
-                                                );
-                                            }
-                                            Some(last) => {
-                                                ui.horizontal_wrapped(|ui| {
-                                                    ui.label(
-                                                        RichText::new("✖").strong().color(p.error),
-                                                    );
-                                                    ui.label(
-                                                        RichText::new(format!(
-                                                            "Dernière exécution {} : {}",
-                                                            when(last.at),
-                                                            last.detail
-                                                        ))
-                                                        .size(12.0)
-                                                        .color(p.error),
-                                                    );
-                                                    if ui.small_button("Réessayer").clicked() {
-                                                        retry = Some(rule.id);
-                                                    }
-                                                });
-                                            }
-                                            None => {
-                                                ui.label(
-                                                    RichText::new("Pas encore exécutée")
-                                                        .size(12.0)
-                                                        .color(p.text_secondary),
-                                                );
-                                            }
-                                        }
-                                    })
-                            },
-                        );
-                        if row_scope.response.clicked() {
-                            self.selected = Some(rule.id);
-                            self.confirm_delete = false;
-                        }
-                    }
-                });
+                self.list_footer(ui, runs);
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, |ui| {
+                        changed |= self.list(ui, devices, runs, &mut action);
+                    });
             });
 
-        if let Some(id) = retry {
-            action = RulesAction::Test(id);
-        }
-        egui::CentralPanel::default().show(ui, |ui| {
-            let Some(idx) = self
-                .selected
-                .and_then(|id| self.set.rules.iter().position(|r| r.id == id))
-            else {
-                ui.label("Sélectionnez ou créez une règle.");
-                return;
-            };
-            egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
-                let (c, a) = self.editor(ui, idx, devices);
-                changed |= c;
-                if let Some(a) = a {
-                    action = a;
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::new()
+                    .fill(p.bg)
+                    .inner_margin(egui::Margin::symmetric(16, 12)),
+            )
+            .show(ui, |ui| {
+                self.banners(ui);
+                if self.set.rules.is_empty() {
+                    let rect = ui.available_rect_before_wrap();
+                    let area = egui::Rect::from_center_size(rect.center(), egui::vec2(260.0, 60.0));
+                    let mut child = ui.new_child(
+                        egui::UiBuilder::new()
+                            .max_rect(area)
+                            .layout(egui::Layout::top_down(egui::Align::Center)),
+                    );
+                    child.label("Aucun automatisme");
+                    child.add_space(4.0);
+                    if theme::primary_button(&mut child, "Nouvel automatisme").clicked() {
+                        self.new_rule();
+                    }
+                    return;
                 }
+                let Some(idx) = self
+                    .selected
+                    .and_then(|id| self.set.rules.iter().position(|r| r.id == id))
+                else {
+                    ui.centered_and_justified(|ui| {
+                        ui.label(
+                            RichText::new("Sélectionnez ou créez un automatisme")
+                                .color(p.text_secondary),
+                        );
+                    });
+                    return;
+                };
+                egui::ScrollArea::vertical()
+                    .id_salt(("rule-editor", self.set.rules[idx].id))
+                    .auto_shrink(false)
+                    .show(ui, |ui| {
+                        let (c, a) = self.editor(ui, idx, devices, runs);
+                        changed |= c;
+                        if let Some(a) = a {
+                            action = a;
+                        }
+                    });
             });
-        });
 
         if changed {
             self.sync.mark_changed(Instant::now());
@@ -906,31 +797,223 @@ impl RulesView {
         action
     }
 
-    /// Règles non envoyées (brouillon incomplet, refus du serveur, panne passagère), avec de quoi
-    /// en sortir : revenir à la version du serveur.
-    fn draft_banner(&mut self, ui: &mut egui::Ui) {
-        let Some(text) = self.notice() else { return };
-        let mut revert = false;
-        theme::banner_frame(ui, theme::Banner::Warn).show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(text);
-                revert = ui
-                    .add_enabled(
-                        self.sync.can_revert(),
-                        egui::Button::new("Revenir à la version du serveur"),
-                    )
-                    .on_hover_text("Abandonne vos modifications non enregistrées des règles.")
-                    .on_disabled_hover_text("Un envoi est en cours : réessayez dans un instant.")
-                    .clicked();
+    /// Les lignes de la liste : interrupteur, nom, une ligne. Rend `true` si un automatisme a
+    /// changé.
+    fn list(
+        &mut self,
+        ui: &mut egui::Ui,
+        devices: &BTreeMap<u64, Device>,
+        runs: &VecDeque<RuleRunView>,
+        action: &mut RulesAction,
+    ) -> bool {
+        let mut changed = false;
+        ui.spacing_mut().item_spacing.y = 4.0;
+        for (row, rule) in self.set.rules.iter_mut().enumerate() {
+            let _ = row; // (utilisé seulement par les tests)
+            let selected = self.selected == Some(rule.id);
+            let p = theme::palette(ui);
+            let line_color = if selected {
+                p.accent_text
+            } else {
+                egui::Color32::TRANSPARENT
+            };
+            let last = runs.iter().rev().find(|r| r.rule_id == rule.id);
+            // Le clic de la ligne est posé AVANT son contenu (`sense` du scope) : un clic sur
+            // l'interrupteur, posé après, l'emporte sur lui.
+            let row_scope = ui.scope_builder(
+                egui::UiBuilder::new()
+                    .id_salt(("rule-row", rule.id))
+                    .sense(egui::Sense::click()),
+                |ui| {
+                    egui::Frame::new()
+                        .stroke(egui::Stroke::new(1.5, line_color))
+                        .fill(if selected { p.surface_alt } else { p.surface })
+                        .corner_radius(theme::tokens().radius.md)
+                        .inner_margin(egui::Margin::symmetric(8, 6))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.horizontal(|ui| {
+                                let switch = theme::toggle_switch(ui, &mut rule.enabled, "Activé")
+                                    .on_hover_text("Activé");
+                                #[cfg(test)]
+                                if row == 0 {
+                                    self.first_switch = switch.rect;
+                                }
+                                changed |= switch.changed();
+                                ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = 1.0;
+                                    let color = if rule.enabled {
+                                        p.text
+                                    } else {
+                                        p.text_secondary
+                                    };
+                                    let name = RichText::new(&rule.name).strong().color(color);
+                                    ui.add(egui::Label::new(name).truncate().selectable(false));
+                                    // L'échec d'abord : c'est ce qui demande un regard.
+                                    let (text, color) = match last.filter(|r| !r.ok) {
+                                        Some(r) => (format!("Échec {}", when(r.at)), p.error),
+                                        None => (
+                                            short_line(rule, devices, &self.cameras),
+                                            p.text_secondary,
+                                        ),
+                                    };
+                                    let text = RichText::new(text).size(12.0).color(color);
+                                    ui.add(egui::Label::new(text).truncate().selectable(false));
+                                });
+                            });
+                        });
+                },
+            );
+            let response =
+                row_scope
+                    .response
+                    .on_hover_text(summary_with(rule, devices, &self.cameras));
+            if response.clicked() || response.secondary_clicked() {
+                self.selected = Some(rule.id);
+            }
+            response.context_menu(|ui| {
+                ui.set_min_width(160.0);
+                if ui.button("Essayer").clicked() {
+                    *action = RulesAction::Test(rule.id);
+                    ui.close();
+                }
+                let toggle = if rule.enabled {
+                    "Désactiver"
+                } else {
+                    "Activer"
+                };
+                if ui.button(toggle).clicked() {
+                    rule.enabled = !rule.enabled;
+                    changed = true;
+                    ui.close();
+                }
+                if ui.button("Supprimer…").clicked() {
+                    *action = RulesAction::Delete(rule.id);
+                    ui.close();
+                }
             });
-        });
-        if revert {
-            self.revert_to_server();
+        }
+        changed
+    }
+
+    /// Au pied de la liste : « + », « Historique » ; au-dessus, l'historique à la demande ou le
+    /// dernier échec.
+    fn list_footer(&mut self, ui: &mut egui::Ui, runs: &VecDeque<RuleRunView>) {
+        let p = *theme::palette(ui);
+        egui::Panel::bottom("rules_footer")
+            .resizable(false)
+            .frame(egui::Frame::new().inner_margin(egui::Margin {
+                top: 6,
+                ..Default::default()
+            }))
+            .show(ui, |ui| {
+                let now = now_unix();
+                let small = |text: String, color| RichText::new(text).size(12.0).color(color);
+                if self.history_open {
+                    egui::ScrollArea::vertical()
+                        .id_salt("rules-history")
+                        .max_height(180.0)
+                        .auto_shrink([false, true])
+                        .show(ui, |ui| {
+                            if runs.is_empty() {
+                                ui.label(small(
+                                    "Aucune exécution depuis le démarrage du serveur".into(),
+                                    p.text_secondary,
+                                ));
+                            }
+                            for r in runs.iter().rev() {
+                                let (mark, color) =
+                                    if r.ok { ("●", p.ok) } else { ("×", p.error) };
+                                let text = if r.ok {
+                                    r.name.clone()
+                                } else {
+                                    format!("{} : {}", r.name, r.detail)
+                                };
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(small(mark.into(), color));
+                                    ui.label(small(text, p.text));
+                                    ui.label(small(ago(now - r.at), p.text_secondary));
+                                });
+                            }
+                        });
+                    ui.separator();
+                } else if let Some(r) = runs.back().filter(|r| !r.ok) {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(small("●".into(), p.error));
+                        ui.label(small(
+                            format!("{} en échec, {}", r.name, when(r.at)),
+                            p.text,
+                        ));
+                    });
+                }
+                ui.horizontal(|ui| {
+                    let add = ui.add(egui::Button::new("+").min_size(egui::vec2(28.0, 24.0)));
+                    if add.on_hover_text("Nouvel automatisme").clicked() {
+                        self.new_rule();
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .add(egui::Button::new("Historique").selected(self.history_open))
+                            .clicked()
+                        {
+                            self.history_open = !self.history_open;
+                        }
+                    });
+                });
+            });
+    }
+
+    /// Conflit et brouillon non envoyé, avec de quoi en sortir.
+    fn banners(&mut self, ui: &mut egui::Ui) {
+        if self.sync.remote().is_some() {
+            theme::banner_frame(ui, theme::Banner::Info).show(ui, |ui| match conflict_banner(ui) {
+                Some(ConflictChoice::Theirs) => {
+                    self.sync.accept_remote(&mut self.set);
+                    self.fix_selection();
+                }
+                Some(ConflictChoice::Mine) => self.sync.keep_mine(Instant::now()),
+                None => {}
+            });
+        }
+        if let Some(text) = self.notice() {
+            let can = self.sync.can_revert();
+            let revert = theme::banner_frame(ui, theme::Banner::Warn)
+                .show(ui, |ui| draft_banner(ui, &text, can))
+                .inner;
+            if revert {
+                self.revert_to_server();
+            }
         }
     }
 
-    /// Abandonne le brouillon : les règles affichées redeviennent celles du serveur. `false` si
-    /// c'est impossible pour l'instant (envoi en cours, liaison coupée).
+    pub fn selected_id(&self) -> Option<u64> {
+        self.selected
+            .filter(|id| self.set.rules.iter().any(|r| r.id == *id))
+    }
+
+    pub fn name_of(&self, id: u64) -> Option<String> {
+        self.set
+            .rules
+            .iter()
+            .find(|r| r.id == id)
+            .map(|r| r.name.clone())
+    }
+
+    /// Supprime l'automatisme (déjà confirmé).
+    pub fn delete(&mut self, id: u64) {
+        let Some(i) = self.set.rules.iter().position(|r| r.id == id) else {
+            return;
+        };
+        self.set.rules.remove(i);
+        if self.selected == Some(id) {
+            let next = i.min(self.set.rules.len().saturating_sub(1));
+            self.selected = self.set.rules.get(next).map(|r| r.id);
+        }
+        self.sync.mark_changed(Instant::now());
+    }
+
+    /// Abandonne le brouillon : les automatismes affichés redeviennent ceux du serveur. `false`
+    /// si c'est impossible pour l'instant (envoi en cours, liaison coupée).
     pub fn revert_to_server(&mut self) -> bool {
         if !self.sync.revert(&mut self.set) {
             return false;
@@ -939,79 +1022,68 @@ impl RulesView {
         true
     }
 
-    /// Un autre client a modifié les règles pendant l'édition : un choix attend.
+    /// Un autre client a modifié les automatismes pendant l'édition : un choix attend.
     pub fn conflict_pending(&self) -> bool {
         self.sync.remote().is_some()
     }
 
-    /// Un autre client a modifié les règles pendant que nous les éditions.
-    fn remote_banner(&mut self, ui: &mut egui::Ui) {
-        if self.sync.remote().is_none() {
-            return;
-        }
-        theme::banner_frame(ui, theme::Banner::Info).show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.label("Les règles ont été modifiées par un autre client pendant votre édition.");
-                if ui.button("Afficher sa version").clicked() {
-                    self.sync.accept_remote(&mut self.set);
-                    self.fix_selection();
-                }
-                if ui.button("Garder la mienne").clicked() {
-                    self.sync.keep_mine(Instant::now());
-                }
-            });
-        });
-    }
-
-    /// Éditeur d'une règle. Retourne (modifiée ?, action demandée).
+    /// Éditeur d'un automatisme. Retourne (modifié ?, action demandée).
     fn editor(
         &mut self,
         ui: &mut egui::Ui,
         idx: usize,
         devices: &BTreeMap<u64, Device>,
+        runs: &VecDeque<RuleRunView>,
     ) -> (bool, Option<RulesAction>) {
         let mut changed = false;
         let mut request = None;
-        let mut delete = false;
+        let p = *theme::palette(ui);
         let rule = &mut self.set.rules[idx];
         let rid = rule.id;
+        let heading = |text: &str| RichText::new(text).strong();
 
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Nom :");
+        ui.horizontal(|ui| {
+            let width = (ui.available_width() - 130.0).max(120.0);
             changed |= ui
-                .add(egui::TextEdit::singleline(&mut rule.name).desired_width(260.0))
+                .add(egui::TextEdit::singleline(&mut rule.name).desired_width(width))
                 .changed();
-            changed |= theme::toggle_switch(ui, &mut rule.enabled, "Activée").changed();
-            ui.label("Activée");
+            changed |= theme::toggle_switch(ui, &mut rule.enabled, "Activé")
+                .on_hover_text("Activé")
+                .changed();
             if ui
-                .button("Essayer maintenant")
+                .button("Essayer")
                 .on_hover_text(
-                    "Exécute les actions tout de suite, sans vérifier « Quand » ni « Seulement si ».",
+                    "Exécute les actions tout de suite, sans vérifier « Quand » ni « Si ».",
                 )
                 .clicked()
             {
                 request = Some(RulesAction::Test(rid));
             }
-            if !self.confirm_delete {
-                if ui.button("Supprimer").clicked() {
-                    self.confirm_delete = true;
-                }
-            } else {
-                if ui
-                    .button(RichText::new("Oui, supprimer").color(theme::palette(ui).error))
-                    .clicked()
-                {
-                    delete = true;
-                }
-                if ui.button("Annuler").clicked() {
-                    self.confirm_delete = false;
-                }
-            }
         });
-        ui.add_space(6.0);
+        if let Some(failed) = runs
+            .iter()
+            .rev()
+            .find(|r| r.rule_id == rid)
+            .filter(|r| !r.ok)
+        {
+            egui::Frame::new()
+                .stroke(egui::Stroke::new(1.0, p.error))
+                .corner_radius(theme::tokens().radius.md)
+                .inner_margin(egui::Margin::symmetric(10, 6))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(format!("{} ({})", failed.detail, when(failed.at)));
+                        if ui.button("Essayer").clicked() {
+                            request = Some(RulesAction::Test(rid));
+                        }
+                    });
+                });
+        }
+        ui.add_space(8.0);
 
         // QUAND
-        ui.heading("Quand");
+        ui.label(heading("Quand"));
         let mut kind = trigger_kind(&rule.trigger);
         egui::ComboBox::from_id_salt(("trig_kind", rid))
             .selected_text(trigger_kind_label(kind))
@@ -1146,10 +1218,10 @@ impl RulesView {
                     });
             }
         });
-        ui.add_space(6.0);
+        ui.add_space(8.0);
 
         // SI
-        ui.heading("Seulement si");
+        ui.label(heading("Si"));
         let mut remove_cond = None;
         for (i, cond) in rule.conditions.iter_mut().enumerate() {
             ui.horizontal_wrapped(|ui| {
@@ -1216,7 +1288,7 @@ impl RulesView {
                     }
                 }
                 if ui
-                    .small_button("✖")
+                    .small_button("×")
                     .on_hover_text("Retirer la condition")
                     .clicked()
                 {
@@ -1228,81 +1300,92 @@ impl RulesView {
             rule.conditions.remove(i);
             changed = true;
         }
-        ui.horizontal(|ui| {
-            ui.menu_button("+ Condition", |ui| {
-                if ui.button("Plage horaire").clicked() {
-                    rule.conditions.push(Condition::TimeBetween {
-                        from: (22, 0),
-                        to: (7, 0),
-                    });
-                    changed = true;
-                    ui.close();
-                }
-                if ui.button("Porte / fenêtre ouverte ou fermée").clicked() {
-                    rule.conditions.push(Condition::Contact {
-                        node_id: first_device(devices, Need::Contact),
-                        open: true,
-                    });
-                    changed = true;
-                    ui.close();
-                }
-                if ui.button("Prise / lampe allumée ou éteinte").clicked() {
-                    rule.conditions.push(Condition::Switch {
-                        node_id: first_device(devices, Need::Switch),
-                        on: true,
-                    });
-                    changed = true;
-                    ui.close();
-                }
-                if ui.button("Mode de la maison").clicked() {
-                    rule.conditions.push(Condition::Mode {
-                        is: vec![HomeMode::Absent],
-                    });
-                    changed = true;
-                    ui.close();
-                }
-                if ui.button("Mesure au-dessus / en dessous").clicked() {
-                    rule.conditions.push(Condition::Threshold {
-                        node_id: first_device(devices, Need::Measure(MeasureKind::Temperature)),
-                        measure: MeasureKind::Temperature,
-                        above: true,
-                        value: 20.0,
-                    });
-                    changed = true;
-                    ui.close();
-                }
-            });
+        ui.menu_button("+ Condition", |ui| {
+            if ui.button("Plage horaire").clicked() {
+                rule.conditions.push(Condition::TimeBetween {
+                    from: (22, 0),
+                    to: (7, 0),
+                });
+                changed = true;
+                ui.close();
+            }
+            if ui.button("Porte ou fenêtre ouverte ou fermée").clicked() {
+                rule.conditions.push(Condition::Contact {
+                    node_id: first_device(devices, Need::Contact),
+                    open: true,
+                });
+                changed = true;
+                ui.close();
+            }
+            if ui.button("Prise ou lampe allumée ou éteinte").clicked() {
+                rule.conditions.push(Condition::Switch {
+                    node_id: first_device(devices, Need::Switch),
+                    on: true,
+                });
+                changed = true;
+                ui.close();
+            }
+            if ui.button("Mode de la maison").clicked() {
+                rule.conditions.push(Condition::Mode {
+                    is: vec![HomeMode::Absent],
+                });
+                changed = true;
+                ui.close();
+            }
+            if ui.button("Mesure au-dessus ou en dessous").clicked() {
+                rule.conditions.push(Condition::Threshold {
+                    node_id: first_device(devices, Need::Measure(MeasureKind::Temperature)),
+                    measure: MeasureKind::Temperature,
+                    above: true,
+                    value: 20.0,
+                });
+                changed = true;
+                ui.close();
+            }
         });
-        ui.add_space(6.0);
+        ui.add_space(8.0);
 
         // ALORS
-        ui.heading("Alors");
+        ui.horizontal(|ui| {
+            ui.label(heading("Alors"));
+            let help = ui.small_button("?").on_hover_text("Variables des textes");
+            egui::Popup::menu(&help)
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                .show(variables_help);
+        });
         let mut remove_act = None;
         let mut move_up = None;
         let n_actions = rule.actions.len();
         for (i, act) in rule.actions.iter_mut().enumerate() {
             egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
                     match act {
                         Action::Unknown => {
                             ui.label("Action d'une version plus récente du serveur");
                         }
                         Action::Notify { title, message } => {
-                            ui.label("Notifier :");
-                            changed |= ui
-                                .add(
-                                    egui::TextEdit::singleline(title)
-                                        .hint_text("titre")
-                                        .desired_width(160.0),
-                                )
-                                .changed();
-                            changed |= ui
-                                .add(
-                                    egui::TextEdit::singleline(message)
-                                        .hint_text("message")
-                                        .desired_width(260.0),
-                                )
-                                .changed();
+                            ui.vertical(|ui| {
+                                // La place de « ↑ » et « × » à droite.
+                                ui.set_max_width((ui.available_width() - 60.0).max(120.0));
+                                ui.label("Notifier");
+                                changed |= ui
+                                    .add(
+                                        egui::TextEdit::singleline(title)
+                                            .hint_text("Titre")
+                                            .desired_width(f32::INFINITY),
+                                    )
+                                    .on_hover_text(VARIABLES)
+                                    .changed();
+                                changed |= ui
+                                    .add(
+                                        egui::TextEdit::singleline(message)
+                                            .hint_text("Message")
+                                            .desired_width(f32::INFINITY),
+                                    )
+                                    .on_hover_text(VARIABLES)
+                                    .changed();
+                            });
                         }
                         Action::SetOnOff { node_id, command } => {
                             egui::ComboBox::from_id_salt(("a_cmd", rid, i))
@@ -1349,21 +1432,26 @@ impl RulesView {
                                 device_picker(ui, ("a_dev", rid, i), node_id, Need::Cover, devices);
                         }
                         Action::Webhook { url, body } => {
-                            ui.label("Appeler une adresse web :");
-                            changed |= ui
-                                .add(
-                                    egui::TextEdit::singleline(url)
-                                        .hint_text("https://…")
-                                        .desired_width(260.0),
-                                )
-                                .changed();
-                            changed |= ui
-                                .add(
-                                    egui::TextEdit::singleline(body)
-                                        .hint_text("corps (vide = GET)")
-                                        .desired_width(200.0),
-                                )
-                                .changed();
+                            ui.vertical(|ui| {
+                                ui.set_max_width((ui.available_width() - 60.0).max(120.0));
+                                ui.label("Envoyer à une adresse web");
+                                changed |= ui
+                                    .add(
+                                        egui::TextEdit::singleline(url)
+                                            .hint_text("https://…")
+                                            .desired_width(f32::INFINITY),
+                                    )
+                                    .on_hover_text("Adresse")
+                                    .changed();
+                                changed |= ui
+                                    .add(
+                                        egui::TextEdit::singleline(body)
+                                            .hint_text("Contenu à envoyer (facultatif)")
+                                            .desired_width(f32::INFINITY),
+                                    )
+                                    .on_hover_text(VARIABLES)
+                                    .changed();
+                            });
                         }
                         Action::SetMode { mode } => {
                             ui.label("Passer en mode");
@@ -1387,7 +1475,7 @@ impl RulesView {
                         move_up = Some(i);
                     }
                     if ui
-                        .small_button("✖")
+                        .small_button("×")
                         .on_hover_text("Retirer l'action")
                         .clicked()
                     {
@@ -1397,7 +1485,7 @@ impl RulesView {
             });
         }
         if n_actions == 0 {
-            ui.small("Aucune action.");
+            ui.label(RichText::new("Aucune action").color(p.text_secondary));
         }
         if let Some(i) = move_up {
             rule.actions.swap(i - 1, i);
@@ -1416,7 +1504,10 @@ impl RulesView {
                 changed = true;
                 ui.close();
             }
-            if ui.button("Allumer / éteindre une prise ou lampe").clicked() {
+            if ui
+                .button("Allumer ou éteindre une prise ou lampe")
+                .clicked()
+            {
                 rule.actions.push(Action::SetOnOff {
                     node_id: first_device(devices, Need::Switch),
                     command: OnOffCommand::On,
@@ -1424,7 +1515,7 @@ impl RulesView {
                 changed = true;
                 ui.close();
             }
-            if ui.button("Ouvrir / fermer un volet").clicked() {
+            if ui.button("Ouvrir ou fermer un volet").clicked() {
                 rule.actions.push(Action::SetCover {
                     node_id: first_device(devices, Need::Cover),
                     command: CoverCommand::Close,
@@ -1432,7 +1523,7 @@ impl RulesView {
                 changed = true;
                 ui.close();
             }
-            if ui.button("Appeler une adresse web").clicked() {
+            if ui.button("Envoyer à une adresse web").clicked() {
                 rule.actions.push(Action::Webhook {
                     url: String::new(),
                     body: String::new(),
@@ -1453,10 +1544,9 @@ impl RulesView {
                 ui.close();
             }
         });
-        ui.small(VARIABLES);
-        ui.add_space(6.0);
+        ui.add_space(8.0);
         ui.horizontal(|ui| {
-            ui.label("Pas plus d'une exécution toutes les");
+            ui.label("Au plus une fois toutes les");
             let mut minutes = rule.cooldown_s / 60;
             if ui
                 .add(
@@ -1471,14 +1561,30 @@ impl RulesView {
             }
         });
 
-        if delete {
-            self.set.rules.remove(idx);
-            self.selected = self.set.rules.first().map(|r| r.id);
-            self.confirm_delete = false;
-            changed = true;
-        }
         (changed, request)
     }
+}
+
+/// Les variables des textes, à la demande (« ? » à côté de « Alors »).
+fn variables_help(ui: &mut egui::Ui) {
+    egui::Grid::new("variables")
+        .num_columns(2)
+        .spacing([16.0, 3.0])
+        .show(ui, |ui| {
+            for (name, meaning) in [
+                ("{appareil}", "l'appareil déclencheur"),
+                ("{valeur}", "sa valeur"),
+                ("{heure}", "l'heure"),
+                ("{regle}", "le nom de l'automatisme"),
+                ("{description}", "détection : ce qui est vu"),
+                ("{niveau}", "détection : le niveau de menace"),
+                ("{source}", "changement de mode : son origine"),
+            ] {
+                ui.monospace(name);
+                ui.label(meaning);
+                ui.end_row();
+            }
+        });
 }
 
 /// « aujourd'hui 18:30 », « hier 22:30 », sinon « 03/11 22:30 » (heure locale).

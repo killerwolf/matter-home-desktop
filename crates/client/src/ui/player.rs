@@ -52,6 +52,8 @@ type Shared = Arc<Mutex<State>>;
 /// (page quittée, fenêtre fermée) coupe la connexion (aucun spectateur côté serveur).
 ///
 /// `kind` est le flux voulu au départ. Une caméra sans flux réduit n'a que le flux principal.
+// Le plan ne l'appelle plus (une caméra s'ouvre dans Caméras) ; les essais du lecteur oui.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn player(ui: &mut egui::Ui, model: &Model, camera_id: u64, kind: StreamKind) {
     show(ui, model, camera_id, kind, true);
 }

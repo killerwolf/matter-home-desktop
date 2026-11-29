@@ -28,6 +28,7 @@ mod sync;
 mod temperatures;
 mod theme;
 mod tile_icons;
+mod windows;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -43,7 +44,7 @@ pub use ostal_client::model::Device;
 pub fn apply_theme(ctx: &egui::Context) {
     theme::apply(ctx);
 }
-use commands::{EditCommand, MenuCommand, MenuContext, Screen, Subject};
+use commands::{EditCommand, Front, MenuCommand, MenuContext, Screen, Subject};
 use ostal_client::model::{Change, Model};
 use ostal_client::net::error::api_message;
 use ostal_client::net::files::MAX_BACKUP_BYTES;
@@ -59,6 +60,7 @@ use protocol::wire::{
     ImportResponse, ImportSummary, ModeRequest, OnOffRequest, PairRequest, Snapshot, TextIds,
     WireEvent, WireStatus, HISTORY_MAX_LIMIT,
 };
+use windows::Which;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum View {
@@ -66,6 +68,12 @@ enum View {
     Devices,
     Temperatures,
     Cameras,
+}
+
+/// Un document que l'on modifie et que le serveur partage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Document {
+    Plan,
     Rules,
 }
 
@@ -79,7 +87,6 @@ impl View {
         match self {
             View::Devices => "Appareils",
             View::Plan => "Plan",
-            View::Rules => "Automatismes",
             View::Temperatures => "Températures",
             View::Cameras => "Caméras",
         }
@@ -220,6 +227,18 @@ pub struct MatterApp {
     /// Option `--edit-plan` : passer en mode Modifier dès l'arrivée de l'état complet (le plan
     /// est remis à zéro à la connexion).
     edit_plan_on_arrival: bool,
+    /// Option `--rules` : ouvrir les automatismes dès l'arrivée de l'état complet.
+    rules_on_arrival: bool,
+    /// Les fenêtres « Modifier le plan » et « Automatismes », ouvertes ou non.
+    plan_window: Option<windows::Secondary>,
+    rules_window: Option<windows::Secondary>,
+    window_requests: Vec<windows::WindowRequest>,
+    /// La feuille « Renommer l'étage… » : (étage, nom saisi).
+    floor_rename: Option<(u64, String)>,
+    /// La feuille « Renommer » est celle de la fenêtre du plan.
+    rename_in_editor: bool,
+    /// La caméra en grand a été ouverte depuis le plan : « ‹ Plan » y ramène.
+    camera_from_plan: bool,
     /// Option `--camera` : nom (en minuscules) de la caméra à ouvrir en grand.
     open_camera_on_arrival: Option<String>,
     window: TimeWindow,
@@ -323,7 +342,7 @@ enum CloseDecision {
 /// Un brouillon ou un choix en attente, montré dans la ligne d'alerte.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SyncAlert {
-    view: View,
+    document: Document,
     /// Court, pour la ligne d'alerte.
     label: String,
     /// Complet, au survol.
@@ -353,6 +372,13 @@ impl MatterApp {
             import_preview_on_arrival: false,
             error_preview_on_arrival: false,
             edit_plan_on_arrival: false,
+            rules_on_arrival: false,
+            plan_window: None,
+            rules_window: None,
+            window_requests: Vec::new(),
+            floor_rename: None,
+            rename_in_editor: false,
+            camera_from_plan: false,
             open_camera_on_arrival: None,
             window: TimeWindow::Hour24,
             temp_window: TimeWindow::Hour24,
@@ -407,9 +433,9 @@ impl MatterApp {
         self.view = View::Devices;
     }
 
-    /// Ouvre les automatismes.
+    /// Ouvre la fenêtre des automatismes, dès que la liaison est établie.
     pub fn show_rules(&mut self) {
-        self.view = View::Rules;
+        self.rules_on_arrival = true;
     }
 
     /// Ouvre l'onglet « Températures ».
@@ -446,8 +472,9 @@ impl MatterApp {
     fn open_import_preview(&mut self) {
         self.data_dialog = Some(DataDialog::ConfirmImport {
             path: PathBuf::from("maison-2026-11-20.ostal"),
-            summary: "10 appareils · 5 pièces · 3 règles · 2 caméras · sauvegardée le 20/11/2026"
-                .into(),
+            summary:
+                "10 appareils · 5 pièces · 3 automatismes · 2 caméras · sauvegardée le 20/11/2026"
+                    .into(),
             bytes: Arc::new(Vec::new()),
             server: None,
             identity_warning: Some(
@@ -471,7 +498,7 @@ impl MatterApp {
         self.open_camera_on_arrival = Some(filter.to_lowercase());
     }
 
-    /// Ouvre l'onglet « Plan » directement en mode Modifier (essais, captures).
+    /// Ouvre aussi la fenêtre « Modifier le plan » (essais, captures).
     pub fn show_plan_editing(&mut self) {
         self.view = View::Plan;
         self.edit_plan_on_arrival = true;
@@ -538,14 +565,14 @@ impl MatterApp {
     /// L'appareil du menu « Appareil » : la fiche ouverte, sinon la tuile qui a le focus.
     fn subject_id(&self) -> Option<u64> {
         let dialog = self.sheet_open() || self.data_dialog.is_some() || self.close_prompt.is_some();
-        if !self.connected() || dialog {
+        if !self.connected() || dialog || self.front() != Front::Main {
             return None;
         }
         match self.view {
             View::Devices => self.selected_device().or(self
                 .focused_tile
                 .filter(|id| self.model.devices.contains_key(id))),
-            View::Plan if !self.plan.is_editing() => self.selected_device(),
+            View::Plan => self.selected_device(),
             _ => None,
         }
     }
@@ -566,21 +593,28 @@ impl MatterApp {
                 View::Plan => Screen::Plan,
                 View::Temperatures => Screen::Temperatures,
                 View::Cameras => Screen::Cameras,
-                View::Rules => Screen::Rules,
             },
             subject,
-            plan_editing: self.plan.is_editing(),
+            front: self.front(),
             plan_selection: self.plan.has_selection(),
+            can_undo: self.plan.can_undo(),
+            can_redo: self.plan.can_redo(),
+            rule_selected: self.rules.selected_id().is_some(),
             floors: self.plan.plan().floors.len(),
             camera: cameras::quality(ctx, &self.model),
             events_shown: self.events_shown,
-            text_focus: ctx.text_edit_focused(),
+            text_focus: match self.front() {
+                Front::Main => ctx.text_edit_focused(),
+                Front::Plan => self.plan_window.as_ref().is_some_and(|w| w.text_focus),
+                Front::Rules => self.rules_window.as_ref().is_some_and(|w| w.text_focus),
+            },
             fullscreen: ctx.input(|i| i.viewport().fullscreen == Some(true)),
         }
     }
 
     /// Change de vue, comme un clic sur son segment.
     fn set_view(&mut self, view: View) {
+        self.camera_from_plan = false;
         if view != self.view {
             self.close_detail();
             self.focused_tile = None;
@@ -595,7 +629,8 @@ impl MatterApp {
     fn run_command(&mut self, ctx: &egui::Context, command: MenuCommand) {
         use MenuCommand as C;
         let root = egui::ViewportId::ROOT;
-        if command.needs_main_window() {
+        let fit_editor = command == C::FitPlan && self.front() == Front::Plan;
+        if command.needs_main_window() && !fit_editor {
             ctx.send_viewport_cmd_to(root, egui::ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd_to(root, egui::ViewportCommand::Focus);
         }
@@ -615,7 +650,7 @@ impl MatterApp {
             C::CloseWindow => ctx.send_viewport_cmd_to(root, egui::ViewportCommand::Close),
             C::AddDevice => self.open_add(),
             C::NewRule => {
-                self.set_view(View::Rules);
+                self.open_window(ctx, Which::Rules);
                 self.rules.new_rule();
             }
             C::SaveBackup => self.export_data(),
@@ -635,7 +670,7 @@ impl MatterApp {
             C::ShowPlan => self.set_view(View::Plan),
             C::ShowCameras => self.set_view(View::Cameras),
             C::ShowTemperatures => self.set_view(View::Temperatures),
-            C::ShowRules => self.set_view(View::Rules),
+            C::ShowRules => self.open_window(ctx, Which::Rules),
             C::ShowSheet => {
                 if let Some(id) = self.subject_id() {
                     self.select(id);
@@ -650,6 +685,7 @@ impl MatterApp {
                 }
             }
             C::HighQuality => cameras::toggle_quality(ctx, &self.model),
+            C::FitPlan if fit_editor => self.plan.fit_editor(),
             C::FitPlan => self.plan.fit_view(),
             C::Refresh => self.refresh(),
             C::Bridge(id) => {
@@ -666,29 +702,14 @@ impl MatterApp {
                     self.set_mode(mode);
                 }
             }
-            C::EditPlan => {
-                if self.view == View::Plan {
-                    self.plan.toggle_editing();
-                } else {
-                    self.set_view(View::Plan);
-                    self.plan.start_editing();
-                }
-                if self.plan.is_editing() {
-                    self.close_detail();
-                }
-            }
+            C::EditPlan => self.open_window(ctx, Which::Plan),
             C::RenameFloor => {
-                self.set_view(View::Plan);
-                self.close_detail();
-                self.plan.rename_floor();
+                self.open_window(ctx, Which::Plan);
+                self.ask_floor_name();
             }
             C::DeleteFloor => {
-                self.set_view(View::Plan);
-                if let Some(name) = self.plan.floor_name() {
-                    if (self.ask)(&confirm::Confirmation::DeleteFloor { name }.dialog()) {
-                        self.plan.delete_floor();
-                    }
-                }
+                self.open_window(ctx, Which::Plan);
+                self.delete_floor();
             }
             C::ToggleOnOff
             | C::CoverOpen
@@ -712,7 +733,7 @@ impl MatterApp {
     /// La fiche de `id`, sur la vue où l'on est si elle en montre une (« ‹ Plan » depuis le
     /// plan), sinon sur les appareils.
     fn show_sheet_of(&mut self, id: u64) {
-        if !matches!(self.view, View::Devices | View::Plan) || self.plan.is_editing() {
+        if !matches!(self.view, View::Devices | View::Plan) {
             self.set_view(View::Devices);
         }
         self.select(id);
@@ -737,7 +758,10 @@ impl MatterApp {
             C::CoverClose => self.set_cover(id, CoverCommand::Close),
             C::ShowSheet => self.show_sheet_of(id),
             C::ShowTemperatures => self.set_view(View::Temperatures),
-            C::Rename => self.rename = Some(edit),
+            C::Rename => {
+                self.rename = Some(edit);
+                self.rename_in_editor = false;
+            }
             C::ExportCsv => {
                 // La fiche ouverte : c'est elle qui dit comment l'export s'est passé.
                 self.show_sheet_of(id);
@@ -943,6 +967,41 @@ impl MatterApp {
         self.request(Pending::Command { what, node: None }, request);
     }
 
+    /// Un clic sur un appareil du plan : le même effet que sur sa tuile.
+    fn click_device(&mut self, id: u64) {
+        let now = Instant::now();
+        let Some(d) = self.model.devices.get(&id) else {
+            return;
+        };
+        let pending = self.expect.get(&id).filter(|e| e.pending(d, now));
+        let busy = pending.is_some_and(|e| e.blocks_click(now));
+        match devices::tile_of(d, pending).action {
+            devices::TileAction::Detail => self.select(id),
+            _ if busy => {}
+            devices::TileAction::Toggle => self.toggle_device(id),
+            devices::TileAction::Cover(command) => self.set_cover(id, command),
+        }
+    }
+
+    /// Ce que demande la vue « Plan ».
+    fn apply_plan(&mut self, ctx: &egui::Context, action: plan::PlanAction) {
+        use plan::PlanAction as A;
+        match action {
+            A::None => {}
+            A::Click(id) => self.click_device(id),
+            A::Command(command, id) => self.queued.push((command, id)),
+            A::Camera(id) => {
+                self.go_to(ctx, shell::Target::Camera(id));
+                self.camera_from_plan = true;
+            }
+            A::Events => {
+                self.set_view(View::Cameras);
+                self.events_shown = true;
+            }
+            A::Edit => self.open_window(ctx, Which::Plan),
+        }
+    }
+
     /// Demande au serveur de changer le mode de la maison. Le sélecteur n'affiche que le mode
     /// que le serveur confirme (`mode_changed`) : un refus passe par le message d'erreur habituel.
     fn set_mode(&mut self, mode: HomeMode) {
@@ -1137,7 +1196,7 @@ impl MatterApp {
 
     fn test_rule_now(&mut self, id: u64) {
         self.command(
-            "Test de la règle",
+            "Essai de l'automatisme",
             Request::new("POST", format!("/api/rules/{id}/test")),
         );
     }
@@ -1215,7 +1274,11 @@ impl MatterApp {
         let mut lost: Vec<String> = Vec::new();
         for (name, editing, blocked) in [
             ("le plan", self.plan.editing(), self.plan.blocked()),
-            ("les règles", self.rules.editing(), self.rules.blocked()),
+            (
+                "les automatismes",
+                self.rules.editing(),
+                self.rules.blocked(),
+            ),
         ] {
             if !editing {
                 continue;
@@ -1248,17 +1311,17 @@ impl MatterApp {
     /// Brouillons et choix en attente, pour la ligne d'alerte : visibles depuis toutes les vues.
     fn sync_alerts(&self) -> Vec<SyncAlert> {
         let mut alerts = Vec::new();
-        // (vue, [« modifié ailleurs », « non enregistré »] accordés avec le nom, état)
-        for (view, names, editing, conflict, notice) in [
+        // (document, [« modifié ailleurs », « non enregistré »] accordés avec le nom, état)
+        for (document, names, editing, conflict, notice) in [
             (
-                View::Plan,
+                Document::Plan,
                 ["Plan modifié ailleurs", "Plan non enregistré"],
                 self.plan.editing(),
                 self.plan.conflict_pending(),
                 self.plan.notice(),
             ),
             (
-                View::Rules,
+                Document::Rules,
                 [
                     "Automatismes modifiés ailleurs",
                     "Automatismes non enregistrés",
@@ -1270,7 +1333,7 @@ impl MatterApp {
         ] {
             if conflict {
                 alerts.push(SyncAlert {
-                    view,
+                    document,
                     label: names[0].into(),
                     detail: "Modifié ailleurs pendant votre édition : choisissez quelle version \
                              garder."
@@ -1278,13 +1341,13 @@ impl MatterApp {
                 });
             } else if let Some(detail) = notice {
                 alerts.push(SyncAlert {
-                    view,
+                    document,
                     label: names[1].into(),
                     detail,
                 });
             } else if editing && !self.connected() {
                 alerts.push(SyncAlert {
-                    view,
+                    document,
                     label: names[1].into(),
                     detail: "La liaison avec le serveur est coupée : vos modifications sont \
                              gardées et repartiront à la reconnexion."
@@ -1588,6 +1651,9 @@ impl MatterApp {
         self.pairing = Pairing::Idle;
         self.code.clear();
         self.rename = None;
+        self.rename_in_editor = false;
+        self.floor_rename = None;
+        self.window_requests.clear();
         self.tech = None;
         self.queued.clear();
         self.selected = None;
@@ -1622,7 +1688,7 @@ impl MatterApp {
             what.push("du plan");
         }
         if self.rules.editing() {
-            what.push("des règles");
+            what.push("des automatismes");
         }
         (!what.is_empty()).then(|| {
             format!(
@@ -1740,7 +1806,10 @@ impl MatterApp {
             self.import_path(path);
         }
         if std::mem::take(&mut self.edit_plan_on_arrival) {
-            self.plan.start_editing();
+            self.new_window(Which::Plan);
+        }
+        if std::mem::take(&mut self.rules_on_arrival) {
+            self.new_window(Which::Rules);
         }
         self.try_select_on_arrival();
     }
@@ -1812,9 +1881,9 @@ impl MatterApp {
             }
             Change::RuleRun(run) => {
                 self.push_log(format!(
-                    "Règle « {} » {} : {}",
+                    "Automatisme « {} » {} : {}",
                     run.name,
-                    if run.ok { "exécutée" } else { "en échec" },
+                    if run.ok { "exécuté" } else { "en échec" },
                     run.detail
                 ));
             }
@@ -1976,11 +2045,14 @@ impl MatterApp {
                         self.test_after_save = None;
                         self.show_error(if kept {
                             format!(
-                                "Les règles n'ont pas été enregistrées (brouillon gardé) : {}",
+                                "Les automatismes n'ont pas été enregistrés (brouillon gardé) : {}",
                                 e.message()
                             )
                         } else {
-                            format!("Les règles n'ont pas été enregistrées : {}", e.message())
+                            format!(
+                                "Les automatismes n'ont pas été enregistrés : {}",
+                                e.message()
+                            )
                         });
                     }
                 }
@@ -2412,12 +2484,6 @@ impl MatterApp {
     // -----------------------------------------------------------------------
 
     /// Entrer en mode Modifier ferme le détail : sélection, nom en cours, confirmation.
-    fn sync_edit_mode(&mut self, was_editing: bool) {
-        if !was_editing && self.plan.is_editing() {
-            self.close_detail();
-        }
-    }
-
     /// Ferme la fiche.
     fn close_detail(&mut self) {
         self.selected = None;
@@ -2573,7 +2639,7 @@ fn describe_backup(s: &ImportSummary) -> String {
         "{}, {}, {}, sauvegarde du {when}.",
         plural(s.devices, "appareil", "appareils"),
         plural(s.rooms, "pièce", "pièces"),
-        plural(s.rules, "règle", "règles"),
+        plural(s.rules, "automatisme", "automatismes"),
     );
     if s.cameras > 0 {
         text.insert_str(
@@ -2588,9 +2654,9 @@ fn describe_backup(s: &ImportSummary) -> String {
             .map(|n| format!("« {n} »"))
             .collect();
         text.push_str(&format!(
-            " {} désactivée(s) à l'import, adresse de webhook incomplète (contenu conservé, à \
+            " {} désactivé(s) à l'import, adresse de webhook incomplète (contenu conservé, à \
              corriger puis réactiver) : {}.",
-            plural(s.disabled_rules.len(), "règle", "règles"),
+            plural(s.disabled_rules.len(), "automatisme", "automatismes"),
             names.join(", ")
         ));
     }
@@ -2614,6 +2680,7 @@ impl eframe::App for MatterApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.pump_network();
         self.run_settings_requests();
+        self.run_window_requests();
         self.pump_native_menu(ctx);
         self.run_queued();
         if ctx.input(|i| i.viewport().close_requested())
@@ -2661,6 +2728,9 @@ impl eframe::App for MatterApp {
             self.link,
             Link::LoggedOut { .. } | Link::CertificateChanged { .. } | Link::Incompatible { .. }
         ) {
+            // Les fenêtres du plan et des automatismes partent avec la session.
+            self.close_window(Which::Plan);
+            self.close_window(Which::Rules);
             self.window_menu(ui);
             shell::title_strip(ui);
             self.connect.show(ui, &self.link, &self.backend);
@@ -2668,6 +2738,7 @@ impl eframe::App for MatterApp {
             return;
         }
 
+        self.secondary_windows(&ui.ctx().clone());
         self.chrome(ui);
         self.toasts_ui(&ui.ctx().clone());
         self.data_dialog_window(&ui.ctx().clone());
@@ -2695,19 +2766,13 @@ impl eframe::App for MatterApp {
         // Vue Appareils : les tuiles rangées sont calculées une fois par image, pour la
         // grille et pour le panneau de détail (au clic sur une tuile, ou sur un appareil du plan).
         self.purge_expect(Instant::now());
-        let show_detail = match self.view {
-            View::Devices => true,
-            // Sur le plan en mode Modifier, un clic sélectionne l'objet : pas de panneau.
-            View::Plan => !self.plan.is_editing(),
-            _ => false,
-        };
+        let show_detail = matches!(self.view, View::Devices | View::Plan);
         let layout = if show_detail {
             devices::groups(&self.model.devices, self.plan.plan())
         } else {
             devices::Layout::default()
         };
 
-        let was_editing = self.plan.is_editing();
         if show_detail {
             self.detail_panel(ui, &layout);
         }
@@ -2730,16 +2795,13 @@ impl eframe::App for MatterApp {
                     self.focused_tile = out.focused;
                     self.apply_tiles(out);
                 }
-                View::Plan => match self.plan.show(ui, &self.model) {
-                    // Le même panneau de détail que dans Appareils, à côté du plan.
-                    plan::PlanAction::OpenDevice(id) => self.select(id),
-                    plan::PlanAction::Customize {
-                        node_id,
-                        name,
-                        icon,
-                    } => self.customize(node_id, name, icon),
-                    plan::PlanAction::None => {}
-                },
+                View::Plan => {
+                    let action = self
+                        .plan
+                        .show_view(ui, &self.model, &self.expect, self.selected);
+                    let ctx = ui.ctx().clone();
+                    self.apply_plan(&ctx, action);
+                }
                 View::Temperatures => {
                     // Fenêtre basse : la page défile, le graphique garde une hauteur lisible.
                     let height = ui.available_height();
@@ -2759,25 +2821,15 @@ impl eframe::App for MatterApp {
                             .exact_size(280.0)
                             .show(ui, |ui| self.events_view.show(ui, &self.model));
                     }
-                    cameras::show(ui, &self.model, self.plan.plan());
-                }
-                View::Rules => {
-                    self.rules.cameras = self
-                        .model
-                        .cameras
-                        .iter()
-                        .map(|c| (c.id, c.name.clone()))
-                        .collect();
-                    if let rules::RulesAction::Test(id) =
-                        self.rules
-                            .show(ui, &self.model.devices, &self.model.rule_runs)
-                    {
-                        self.test_rule(id);
+                    if cameras::quality(ui.ctx(), &self.model).is_none() {
+                        self.camera_from_plan = false;
+                    }
+                    if cameras::show(ui, &self.model, self.plan.plan(), self.camera_from_plan) {
+                        self.set_view(View::Plan);
                     }
                 }
             }
         });
-        self.sync_edit_mode(was_editing);
         // La sélection, le focus d'un champ ou d'une tuile ont pu changer pendant ce dessin.
         self.sync_menu(&ui.ctx().clone());
     }
@@ -2788,7 +2840,7 @@ impl MatterApp {
     /// relu ici à chaque passage (jamais gardé d'un dessin à l'autre) : un clic sur un onglet
     /// pendant le délai de calme ne doit pas bloquer l'envoi pour toujours.
     fn tick(&mut self, ctx: &egui::Context, now: Instant) {
-        let holding = ctx.input(|i| i.pointer.any_down());
+        let holding = ctx.input(|i| i.pointer.any_down()) || self.window_holding();
         self.save_documents(now, holding);
         self.maintain_series();
         self.maintain_temperatures();

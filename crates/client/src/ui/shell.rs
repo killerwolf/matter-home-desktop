@@ -39,8 +39,8 @@ pub(super) enum Target {
     /// La liste des appareils (panne d'ensemble).
     Devices,
     Camera(u64),
-    /// La vue d'un brouillon en attente.
-    Draft(View),
+    /// La fenêtre d'un brouillon en attente.
+    Draft(Document),
 }
 
 /// La ligne d'alerte : ce qu'elle dit, le détail au survol et ce que « Voir » peut ouvrir (nom,
@@ -112,7 +112,7 @@ impl MatterApp {
             items.push(Item {
                 target: self
                     .connected()
-                    .then(|| (draft.label.clone(), Target::Draft(draft.view))),
+                    .then(|| (draft.label.clone(), Target::Draft(draft.document))),
                 detail: format!("{} : {}", draft.label, draft.detail),
                 text: draft.label,
             });
@@ -155,7 +155,8 @@ impl MatterApp {
                 }
                 cameras::open(ctx, id);
             }
-            Target::Draft(view) => self.set_view(view),
+            Target::Draft(Document::Plan) => self.open_window(ctx, Which::Plan),
+            Target::Draft(Document::Rules) => self.open_window(ctx, Which::Rules),
         }
     }
 
@@ -378,11 +379,7 @@ impl MatterApp {
 
     /// La fiche qui remplace la page : (appareil, nom, ce que ses menus savent de lui).
     fn fiche_in_bar(&self, ctx: &egui::Context) -> Option<(u64, String, commands::Subject)> {
-        let page = match self.view {
-            View::Devices => true,
-            View::Plan => !self.plan.is_editing(),
-            _ => false,
-        };
+        let page = matches!(self.view, View::Devices | View::Plan);
         if !page || !self.connected() || !Self::detail_is_narrow(ctx) {
             return None;
         }
@@ -520,7 +517,7 @@ impl MatterApp {
 
     /// Message d'erreur : posé en bas, par-dessus la page (qui ne bouge pas). Il reste jusqu'au ×
     /// et porte « Réessayer » quand l'erreur vient d'une commande.
-    fn error_overlay(&mut self, ctx: &egui::Context) {
+    pub(super) fn error_overlay(&mut self, ctx: &egui::Context) {
         let Some((_, text)) = self.error_banner.clone() else {
             return;
         };

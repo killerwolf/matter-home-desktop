@@ -111,7 +111,7 @@ pub fn api_message(
             "Le plan doit garder au moins un étage : il n'a pas été enregistré.".into()
         }
         ErrorCode::NotFound => {
-            "Introuvable sur le serveur (appareil ou règle peut-être supprimé).".into()
+            "Introuvable sur le serveur (appareil ou automatisme peut-être supprimé).".into()
         }
         ErrorCode::PayloadTooLarge => "Le fichier est trop volumineux pour le serveur.".into(),
         ErrorCode::MethodNotAllowed => {
