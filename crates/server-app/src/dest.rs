@@ -124,10 +124,14 @@ pub enum Sheet {
     LinkBox,
     Protected,
     DemoAccess,
+    /// Le lieu de la météo extérieure.
+    Weather,
+    /// Le compte Somfy et les volets montrés.
+    Somfy,
 }
 
 impl Sheet {
-    pub const ALL: [Sheet; 10] = [
+    pub const ALL: [Sheet; 12] = [
         Sheet::AddDevice,
         Sheet::AddCamera,
         Sheet::ApiKey,
@@ -138,6 +142,8 @@ impl Sheet {
         Sheet::LinkBox,
         Sheet::Protected,
         Sheet::DemoAccess,
+        Sheet::Weather,
+        Sheet::Somfy,
     ];
 
     pub fn key(self) -> &'static str {
@@ -152,6 +158,8 @@ impl Sheet {
             Sheet::LinkBox => "relier-box",
             Sheet::Protected => "listes-agents",
             Sheet::DemoAccess => "acces-demo",
+            Sheet::Weather => "meteo",
+            Sheet::Somfy => "volets-somfy",
         }
     }
 
@@ -167,6 +175,7 @@ impl Sheet {
             Sheet::LinkBox => Page::Presence,
             Sheet::Protected => Page::Agents,
             Sheet::DemoAccess => Page::Overview,
+            Sheet::Weather | Sheet::Somfy => Page::Extensions,
         }
     }
 }

@@ -39,6 +39,8 @@ pub(super) fn sheet_title(sheet: Sheet) -> &'static str {
         Sheet::LinkBox => "Relier la box",
         Sheet::Protected => "Droits des agents",
         Sheet::DemoAccess => "Accès à la démonstration",
+        Sheet::Weather => "Météo extérieure",
+        Sheet::Somfy => "Volets Somfy",
     }
 }
 

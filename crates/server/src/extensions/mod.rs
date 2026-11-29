@@ -455,6 +455,12 @@ impl Extensions {
             .cloned()
     }
 
+    /// Un secret déclaré est-il défini ? (Sa valeur ne sort pas : pour Ostal Server, qui dit
+    /// « défini » sans jamais le réafficher.)
+    pub fn secret_is_set(&self, id: &str, key: &str) -> bool {
+        self.secret(id, key).is_some()
+    }
+
     /// La configuration d'une extension (objet vide si elle n'a rien), champs privés compris : pour
     /// le serveur lui-même.
     pub fn config(&self, id: &str) -> Value {
@@ -525,6 +531,11 @@ impl Extensions {
         if id == bbox::ID {
             // Une autre adresse sans le mot de passe : il est effacé, jamais envoyé ailleurs.
             bbox::guard_url_change(&mut update, &self.config(id));
+        }
+        if id == somfy::ID {
+            // Un autre identifiant sans le mot de passe : il est effacé, jamais envoyé pour un
+            // autre compte.
+            somfy::guard_email_change(&mut update, &self.config(id));
         }
         let result = self.update_for(d, update);
         // Mot de passe de la box effacé (ou adresse changée) : les copies de l'ancien `box.json`, qui

@@ -116,6 +116,20 @@ fn normalize(value: &Value) -> Result<Value, &'static str> {
     Ok(json!({"email": email, "exposed": exposed}))
 }
 
+/// Changer l'identifiant **sans redonner le mot de passe** efface le mot de passe : le mot de passe
+/// gardé ne part jamais chez Somfy avec un autre compte (même règle que l'adresse de la box). Seul
+/// l'identifiant compte : cocher un volet (`exposed`) ne touche pas au mot de passe. Appelée par
+/// `Extensions::update` avant l'écriture.
+pub fn guard_email_change(update: &mut super::Update, current: &Value) {
+    let Some(new) = update.config.as_ref().and_then(|c| normalize(c).ok()) else {
+        return; // refusée plus loin, rien n'est changé
+    };
+    let old = normalize(current).unwrap_or_else(|_| json!({"email": "", "exposed": null}));
+    if email_of(&new) != email_of(&old) && !update.secrets.contains_key(PASSWORD) {
+        update.secrets.insert(PASSWORD.to_string(), None);
+    }
+}
+
 fn email_of(config: &Value) -> String {
     config
         .get("email")
@@ -426,6 +440,22 @@ impl Somfy {
 
     fn live(inner: &Inner) -> bool {
         inner.enabled && inner.creds.is_some()
+    }
+
+    /// « Délier » : oublie ce que le compte a appris (la liste des appareils, dont les adresses
+    /// portent le code du Kit, l'heure de lecture, les derniers ordres, l'empreinte d'un refus). Les
+    /// identifiants d'Ostal restent : un volet du plan retrouve son lien si le compte revient.
+    pub fn forget_account(&self) {
+        let mut inner = self.lock();
+        inner.saved.devices.clear();
+        inner.saved.synced_at = None;
+        inner.saved.orders.clear();
+        inner.saved.rejected = None;
+        inner.pending.clear();
+        inner.queue.clear();
+        self.save(&inner);
+        drop(inner);
+        self.mark_changed();
     }
 
     /// Les volets exposés dans Ostal : rien tant que l'extension est éteinte ou incomplète.

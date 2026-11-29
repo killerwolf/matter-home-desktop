@@ -138,38 +138,6 @@ fn gated() -> Vec<Gated> {
             Some(json!({"enabled": true})),
             EditAutomations,
         ),
-        // Les extensions : activer, régler, chercher un lieu (un appel vers Internet une fois
-        // activée) demandent « extensions » ; la lecture de la liste et de la météo est libre.
-        g(
-            "PUT",
-            "/api/extensions/{id}",
-            "/api/extensions/weather",
-            Some(json!({})),
-            ManageExtensions,
-        ),
-        g(
-            "GET",
-            "/api/extensions/weather/search",
-            "/api/extensions/weather/search?q=Lyon",
-            None,
-            ManageExtensions,
-        ),
-        // Les appareils du compte Somfy (noms, types) et « Actualiser » (un appel vers le cloud de
-        // Somfy une fois activée) : « extensions » aussi.
-        g(
-            "GET",
-            "/api/extensions/somfy/devices",
-            "/api/extensions/somfy/devices",
-            None,
-            ManageExtensions,
-        ),
-        g(
-            "POST",
-            "/api/extensions/somfy/refresh",
-            "/api/extensions/somfy/refresh",
-            None,
-            ManageExtensions,
-        ),
         // Créer un agent en lecture : « voir la maison ». Les droits « commandes » et « mode » qu'il
         // peut porter demandent en plus ceux du compte (prouvé par
         // agents_web::the_account_can_only_give_the_rights_it_has_itself).
@@ -199,6 +167,22 @@ const EXEMPT: &[(&str, &str)] = &[
         "lecture (jamais un secret : seulement « défini » ou non)",
     ),
     ("/api/weather", "lecture"),
+    (
+        "/api/extensions/{id}",
+        "lecture ; le PUT est refusé à tous (403) : les extensions se règlent dans Ostal Server, sur le Mac",
+    ),
+    (
+        "/api/extensions/weather/search",
+        "refusé à tous (403) : la recherche de lieu se fait dans Ostal Server, sur le Mac",
+    ),
+    (
+        "/api/extensions/somfy/devices",
+        "refusé à tous (403) : le choix des volets se fait dans Ostal Server, sur le Mac",
+    ),
+    (
+        "/api/extensions/somfy/refresh",
+        "refusé à tous (403) : « Actualiser » se fait dans Ostal Server, sur le Mac",
+    ),
     (
         "/mcp",
         "jeton d'agent, pas une session : can(View), can(ControlDevices) et can(ChangeMode) sont vérifiés outil par outil dans net/mcp/tools.rs::call, prouvé par the_account_right_to_control_is_checked_and_journaled et every_tool_is_refused_when_the_account_loses_the_right_to_read",

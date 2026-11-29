@@ -31,6 +31,7 @@ use crate::accounts_ui::AccountsUi;
 use crate::agents_ui::AgentsUi;
 use crate::cameras_ui::CamerasUi;
 use crate::descriptions_ui::DescriptionsUi;
+use crate::extensions_ui::ExtensionsUi;
 use crate::journal_ui::JournalUi;
 use crate::presence_ui::PresenceUi;
 use eframe::egui::{self, RichText};
@@ -492,6 +493,7 @@ struct App {
     journal: JournalUi,
     /// Réglages › Présence (box, interrupteur, téléphones).
     presence: PresenceUi,
+    extensions: ExtensionsUi,
     /// Réglages › Agents IA (interrupteur, agents, « Tout couper », listes).
     agents: AgentsUi,
     /// La configuration a été faite dans cette session : on montre l'écran de fin.
@@ -598,6 +600,7 @@ impl App {
             accounts: AccountsUi::default(),
             journal: JournalUi::default(),
             presence: PresenceUi::default(),
+            extensions: ExtensionsUi::default(),
             agents: AgentsUi::default(),
             setup_session: false,
             show_done: false,
@@ -769,6 +772,7 @@ impl App {
             || self.descriptions.typing()
             || self.accounts.editing()
             || self.presence.editing()
+            || self.extensions.editing()
             || self.agents.editing()
             || self.mode_token_shown.is_some()
     }

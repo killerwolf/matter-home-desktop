@@ -2,8 +2,7 @@
 // Les phrases de la météo extérieure et des extensions.
 import assert from "node:assert/strict";
 import {
-  BOX_ON_THE_MAC, bboxStatusText, errorText, placeConfig, readingParts, searchable, somfyChoices, somfyConfig, somfyExposedAfter, somfyKindLabel,
-  somfyLastError, somfyStatusText, somfySyncedText, weatherCard, weatherStatusText,
+  ON_THE_MAC, bboxStatusText, errorText, readingParts, somfyLastError, somfyStatusText, stateLabel, weatherCard, weatherStatusText,
 } from "./extensions.js";
 
 const at = Date.UTC(2026, 10, 27, 13, 30) / 1000;
@@ -35,68 +34,53 @@ const reading = { temperature: 7.4, humidity: 82, pressure: 1013.6, at };
   assert.equal(stale.line, ok.line);
 }
 
-// La page de configuration.
+// La page de la météo : l'état seulement (elle se règle sur le Mac).
 {
-  assert.match(weatherStatusText({ enabled: false }), /n'appelle pas Open-Meteo/);
-  assert.match(weatherStatusText({ enabled: true, status: { place: null } }), /Choisissez un lieu/);
-  assert.match(weatherStatusText({ enabled: true, status: { place: "Lyon", reading: null } }), /Premier relevé/);
+  assert.match(weatherStatusText({ enabled: false }), /^Inactive : Ostal n'appelle pas Open-Meteo/);
+  assert.match(weatherStatusText({ enabled: true, status: { place: null } }), /^Aucun lieu choisi/);
+  assert.match(weatherStatusText({ enabled: true, status: { place: "Lyon", reading: null } }), /^Lyon : premier relevé/);
   assert.match(weatherStatusText({ enabled: true, status: { place: "Lyon", reading: null, failing: true } }), /ne répond pas/);
-  assert.match(weatherStatusText({ enabled: true, status: { place: "Lyon", reading, failing: true } }), /Dernier relevé à \d\d:\d\d \(Open-Meteo/);
+  assert.match(weatherStatusText({ enabled: true, status: { place: "Lyon", reading, failing: true } }), /^Lyon : dernier relevé à \d\d:\d\d \(Open-Meteo/);
+  assert.match(weatherStatusText({ enabled: true, status: { place: "Lyon", reading } }), /^Lyon : dernier relevé à \d\d:\d\d\.$/);
+  for (const view of [null, { enabled: false }, { enabled: true, status: { place: "Lyon", reading } }]) {
+    assert.doesNotMatch(weatherStatusText(view), /Choisissez|cherchez|Activez/, "aucun geste de réglage dans l'app web");
+  }
 }
 
-// Le lieu envoyé, les erreurs, la recherche.
+// Les erreurs, l'état en un mot, la ligne qui renvoie au Mac.
 {
-  assert.deepEqual(placeConfig({ name: "Lyon", latitude: 45.7, longitude: 4.8, extra: 1 }), { place: { name: "Lyon", latitude: 45.7, longitude: 4.8 } });
-  assert.deepEqual(placeConfig(null), { place: null });
-  assert.equal(errorText({ detail: "Lieu invalide." }), "Lieu invalide.");
+  assert.equal(errorText({ detail: "La météo extérieure se règle dans Ostal Server, sur le Mac" }), "La météo extérieure se règle dans Ostal Server, sur le Mac");
   assert.match(errorText({ status: 404 }), /mettez-le à jour/);
   assert.equal(errorText(new Error("x")), "Échec, réessayez.");
-  assert.equal(searchable("L"), false);
-  assert.equal(searchable(" 69 "), true);
-  assert.equal(searchable(undefined), false);
+  assert.equal(stateLabel({ enabled: true }), "Active");
+  assert.equal(stateLabel({ enabled: false }), "Inactive");
+  assert.equal(stateLabel(null), "Inactive");
+  assert.equal(ON_THE_MAC, "Se règle dans Ostal Server, sur le Mac");
 }
 
 console.log("extensions.test.mjs : ok");
 
-// Somfy : les phrases d'état, le choix des appareils, la configuration envoyée.
+// Somfy : les phrases d'état, sans identifiant ni geste de réglage.
 {
   const view = (state, devices = 2) => ({ status: { state, devices } });
-  assert.match(somfyStatusText(view("off")), /^Désactivée/);
-  assert.match(somfyStatusText(view("unconfigured")), /identifiant et le mot de passe/);
+  assert.match(somfyStatusText(view("off")), /^Inactive/);
+  assert.match(somfyStatusText(view("unconfigured")), /^Aucun compte TaHoma/);
   assert.match(somfyStatusText(view("ok", 2)), /^Connecté à Somfy : 2 volets dans Ostal\.$/);
   assert.match(somfyStatusText(view("ok", 1)), /1 volet dans Ostal/);
-  assert.match(somfyStatusText(view("ok", 0)), /aucun volet n'est coché/);
+  assert.match(somfyStatusText(view("ok", 0)), /aucun volet n'est montré/);
   assert.match(somfyStatusText(view("offline", 2)), /dernière liste connue/);
   assert.match(somfyStatusText(view("rejected")), /n'essaiera plus/);
   assert.equal(somfyStatusText(null), "");
   assert.equal(somfyLastError({ status: { last_error: "Somfy ne répond pas." } }), "Somfy ne répond pas.");
-
-  assert.equal(somfyKindLabel("RollerShutter"), "volet roulant");
-  assert.equal(somfyKindLabel("Truc"), "Truc");
-  assert.equal(somfyKindLabel(""), "appareil");
-
-  const choices = {
-    devices: [
-      { key: "led", name: "Voyant du Kit", kind: "Light", commandable: false, selected: false },
-      { key: "b", name: "Garage", kind: "RollerShutter", commandable: true, selected: true },
-      { key: "a", name: "Porte", kind: "RollerShutter", commandable: true, selected: false },
-    ],
-    synced_at: at,
-  };
-  assert.deepEqual(somfyChoices(choices).map((d) => d.key), ["b", "a", "led"], "les commandables d'abord");
-  assert.deepEqual(somfyExposedAfter(choices, "a", true), ["b", "a"]);
-  assert.deepEqual(somfyExposedAfter(choices, "b", false), []);
-  assert.deepEqual(somfyExposedAfter(choices, "b", true), ["b"], "pas de doublon");
-  assert.deepEqual(somfyConfig("  sam@example.org ", ["a"]), { email: "sam@example.org", exposed: ["a"] });
-  assert.deepEqual(somfyConfig(undefined, undefined), { email: "", exposed: null });
-  assert.match(somfySyncedText(choices), /^Liste lue chez Somfy à \d\d:\d\d\.$/);
-  assert.equal(somfySyncedText({ devices: [] }), null);
+  for (const state of ["off", "unconfigured", "ok", "offline"]) {
+    assert.doesNotMatch(somfyStatusText(view(state, 0)), /Saisissez|cochez|ci-dessous/, state);
+  }
 }
 
 // Bbox : l'état de la box en une phrase, sans adresse ni mot de passe.
 {
   const view = (state, extra = {}) => ({ status: { state, ...extra } });
-  assert.match(bboxStatusText(view("off")), /^Désactivée/);
+  assert.match(bboxStatusText(view("off")), /^Inactive/);
   assert.match(bboxStatusText(view("unconfigured")), /mot de passe de la box manque/);
   assert.match(bboxStatusText(view("waiting")), /Premier relevé/);
   assert.match(bboxStatusText(view("unreachable")), /figée/);
@@ -106,5 +90,4 @@ console.log("extensions.test.mjs : ok");
   assert.match(bboxStatusText(view("ok", { devices: 1 })), /1 appareil actif sur/);
   assert.match(bboxStatusText(view("ok", { devices: 6, last_ok: at })), /6 appareils actifs sur le Wi-Fi \(relevé à \d\d:\d\d\)/);
   assert.equal(bboxStatusText(null), "");
-  assert.match(BOX_ON_THE_MAC, /Ostal Server, sur le Mac$/);
 }

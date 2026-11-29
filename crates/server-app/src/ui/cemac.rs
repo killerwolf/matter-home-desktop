@@ -1,9 +1,7 @@
-//! Les pages « Extensions » et « Ce Mac ».
+//! La page « Ce Mac ». (La page « Extensions » est dans `extensions_ui.rs`.)
 
 use eframe::egui::{self, RichText};
 use ostal_server_app::controller::State;
-use ostal_server_app::dest::{Dest, Page};
-use ostal_server_app::overview::Level;
 use ostal_server_app::status::Phase;
 use ostal_server_app::{system, version};
 use ostal_theme as theme;
@@ -12,50 +10,6 @@ use super::pages::TROUBLESHOOTING;
 use super::{widgets, App, SLEEP_NOTE};
 
 impl App {
-    /// Ce qui sort de la maison : la Bbox se règle ici, les autres dans l'app web.
-    pub(super) fn extensions_page(&mut self, ui: &mut egui::Ui, st: &State) {
-        let Some(hub) = st.hub.as_ref().map(|h| h.0.clone()) else {
-            return;
-        };
-        widgets::page_header(
-            ui,
-            "Extensions",
-            Some("Ce qui se connecte à d'autres services."),
-            None,
-        );
-        let extensions = hub.extensions();
-        for view in extensions.list(false) {
-            let box_ = extensions.is_box(view.id);
-            let mut state = if view.enabled { "Active" } else { "Inactive" }.to_string();
-            let mut level = if view.enabled { Level::Ok } else { Level::Info };
-            if view.id == ostal_server::extensions::weather::ID {
-                let (enabled, weather) = extensions.weather_status();
-                if enabled && weather.failing {
-                    level = Level::Warn;
-                    state = "La dernière vérification a échoué.".into();
-                }
-            }
-            let mut go = false;
-            widgets::section(ui, view.name, |ui| {
-                ui.horizontal(|ui| {
-                    widgets::state_icon(ui, level, 14.0);
-                    ui.label(RichText::new(&state).strong());
-                });
-                widgets::hint(ui, view.disclosure);
-                if box_ {
-                    go = ui.link("Elle se règle ici, sur ce Mac").clicked();
-                } else if let Some(url) = &st.url {
-                    if ui.button("Modifier dans l'app web").clicked() {
-                        system::open_url(url);
-                    }
-                }
-            });
-            if go {
-                self.go(Dest::page(Page::Presence));
-            }
-        }
-    }
-
     pub(super) fn this_mac_page(&mut self, ui: &mut egui::Ui, st: &State) {
         widgets::page_header(ui, "Ce Mac", None, None);
         if let Some(migrated) = &st.migrated {

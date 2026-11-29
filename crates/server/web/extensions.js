@@ -1,8 +1,10 @@
-// Extensions (réglages › Extensions) et météo extérieure : logique pure et phrases françaises, sans
-// DOM, pour l'essayer à la main : node crates/server/web/extensions.test.mjs
+// Extensions et météo extérieure : logique pure et phrases françaises, sans DOM, pour l'essayer à la
+// main : node crates/server/web/extensions.test.mjs
 //
-// Routes : GET /api/extensions, PUT /api/extensions/{id}, GET /api/extensions/weather/search?q=…,
-// GET /api/weather. Le serveur ne renvoie jamais un secret : `secrets` dit seulement « défini » ou non.
+// Les extensions (Météo extérieure, Volets Somfy, Bbox) s'activent et se règlent seulement dans
+// Ostal Server, sur le Mac : l'app web ne fait que les montrer. Routes lues : GET /api/extensions,
+// GET /api/weather. Le serveur ne renvoie ni secret, ni identifiant, ni adresse ; tout réglage par
+// l'API est refusé (403).
 
 const pad = (n) => String(n).padStart(2, "0");
 const clock = (seconds) => {
@@ -42,14 +44,20 @@ export function weatherCard(weather) {
   };
 }
 
-/** Ce que dit la page de configuration de la météo sous le lieu choisi. */
+/** La ligne qui renvoie au Mac, sur chaque page d'extension. */
+export const ON_THE_MAC = "Se règle dans Ostal Server, sur le Mac";
+
+/** L'état d'une extension en un mot, pour la liste. */
+export const stateLabel = (view) => (view?.enabled ? "Active" : "Inactive");
+
+/** Ce que dit la page de la météo, d'après `view.status` (lieu, dernier relevé). */
 export function weatherStatusText(view) {
   const status = view?.status ?? {};
-  if (!view?.enabled) return "Désactivée : Ostal n'appelle pas Open-Meteo.";
-  if (!status.place) return "Choisissez un lieu : Ostal ne relève rien tant qu'il n'y en a pas.";
-  if (!status.reading) return status.failing ? "Open-Meteo ne répond pas pour l'instant : nouvel essai dans quelques minutes." : "Premier relevé en cours…";
+  if (!view?.enabled) return "Inactive : Ostal n'appelle pas Open-Meteo.";
+  if (!status.place) return "Aucun lieu choisi : Ostal ne relève rien tant qu'il n'y en a pas.";
+  if (!status.reading) return status.failing ? `${status.place} : Open-Meteo ne répond pas pour l'instant, nouvel essai dans quelques minutes.` : `${status.place} : premier relevé en cours…`;
   const at = clock(status.reading.at);
-  return status.failing ? `Dernier relevé à ${at} (Open-Meteo ne répond pas pour l'instant).` : `Dernier relevé à ${at}.`;
+  return status.failing ? `${status.place} : dernier relevé à ${at} (Open-Meteo ne répond pas pour l'instant).` : `${status.place} : dernier relevé à ${at}.`;
 }
 
 /** La phrase d'une erreur de l'API des extensions. */
@@ -59,17 +67,9 @@ export function errorText(error) {
   return "Échec, réessayez.";
 }
 
-/** Le lieu choisi, tel que le serveur le garde : `{ name, latitude, longitude }`. */
-export const placeConfig = (place) => ({ place: place ? { name: place.name, latitude: place.latitude, longitude: place.longitude } : null });
-
-/** Le texte cherché est-il assez long pour partir chez Open-Meteo ? (2 caractères au moins.) */
-export const searchable = (text) => [...String(text ?? "").trim()].length >= 2;
-
 // ---------------------------------------------------------------------------
-// Volets Somfy (extension « somfy ») : GET /api/extensions/somfy/devices, POST
-// /api/extensions/somfy/refresh. Le serveur ne montre à tous que l'état (`status`) ; l'identifiant
-// (`config.email`) et le choix des appareils (`config.exposed`) ne vont qu'aux comptes qui règlent
-// les extensions.
+// Volets Somfy (extension « somfy ») : seul l'état (`status`) est montré ; ni l'identifiant ni le
+// choix des volets ne quittent le Mac.
 // ---------------------------------------------------------------------------
 
 /** La phrase d'état de la page Somfy, d'après `view.status` (jamais d'identifiant ni d'adresse). */
@@ -78,12 +78,12 @@ export function somfyStatusText(view) {
   const n = status.devices ?? 0;
   const shutters = `${n} volet${n > 1 ? "s" : ""}`;
   switch (status.state) {
-    case "off": return "Désactivée : Ostal n'appelle pas le cloud de Somfy.";
-    case "unconfigured": return "Saisissez l'identifiant et le mot de passe du compte TaHoma : Ostal n'appelle pas Somfy tant qu'ils manquent.";
+    case "off": return "Inactive : Ostal n'appelle pas le cloud de Somfy.";
+    case "unconfigured": return "Aucun compte TaHoma : Ostal n'appelle pas Somfy tant qu'il manque.";
     case "waiting": return "Connexion à Somfy en cours…";
     case "offline": return n ? `Somfy ne répond pas pour l'instant : ${shutters} dans Ostal, d'après la dernière liste connue.` : "Somfy ne répond pas pour l'instant : nouvel essai dans quelques minutes.";
     case "rejected": return "Somfy refuse l'identifiant ou le mot de passe. Ostal n'essaiera plus tant qu'ils ne changent pas (réessayer trop souvent risque de bloquer le compte).";
-    case "ok": return n ? `Connecté à Somfy : ${shutters} dans Ostal.` : "Connecté à Somfy, mais aucun volet n'est coché : cochez-en dans la liste ci-dessous.";
+    case "ok": return n ? `Connecté à Somfy : ${shutters} dans Ostal.` : "Connecté à Somfy, mais aucun volet n'est montré dans Ostal.";
     default: return "";
   }
 }
@@ -91,46 +91,18 @@ export function somfyStatusText(view) {
 /** La dernière erreur d'ordre, ou `null`. */
 export const somfyLastError = (view) => view?.status?.last_error ?? null;
 
-const KIND_LABELS = { RollerShutter: "volet roulant", Shutter: "volet", Light: "lumière", Pod: "Kit", ExteriorScreen: "store extérieur", Awning: "store banne", GarageDoor: "porte de garage", Window: "fenêtre" };
-/** Le type d'un appareil du compte, en français (la classe Overkiz sinon). */
-export const somfyKindLabel = (kind) => KIND_LABELS[kind] ?? (kind ? kind : "appareil");
-
-/** La liste des appareils du compte, dans l'ordre d'affichage : ceux qui s'ouvrent et se ferment d'abord. */
-export function somfyChoices(choices) {
-  const devices = [...(choices?.devices ?? [])];
-  return devices.sort((a, b) => Number(b.commandable) - Number(a.commandable) || a.name.localeCompare(b.name, "fr"));
-}
-
-/** Les clés cochées après un clic sur la case de `key` : la nouvelle liste à envoyer (`config.exposed`). */
-export function somfyExposedAfter(choices, key, checked) {
-  const selected = (choices?.devices ?? []).filter((d) => d.selected && d.commandable).map((d) => d.key);
-  const rest = selected.filter((k) => k !== key);
-  return checked ? [...rest, key] : rest;
-}
-
-/** La configuration à envoyer (PUT remplace toute la configuration) : l'identifiant et le choix. */
-export const somfyConfig = (email, exposed) => ({ email: String(email ?? "").trim(), exposed: exposed ?? null });
-
-/** « Liste lue chez Somfy à 14:30. », ou `null` (liste jamais lue). */
-export function somfySyncedText(choices) {
-  return Number.isFinite(choices?.synced_at) ? `Liste lue chez Somfy à ${clock(choices.synced_at)}.` : null;
-}
-
 // ---------------------------------------------------------------------------
-// Bbox (extension « bbox ») : la box de la maison, source de la présence Wi-Fi. Le serveur ne montre
-// à tous que l'état (`status`). L'adresse, le mot de passe et l'interrupteur de la box se règlent
-// seulement dans Ostal Server, sur le Mac : le serveur refuse tout changement par l'API.
+// Bbox (extension « bbox ») : la box de la maison, source de la présence Wi-Fi. Seul l'état
+// (`status`) est montré, jamais l'adresse ni le mot de passe.
 // ---------------------------------------------------------------------------
 
 /** La phrase d'état de la page Bbox, d'après `view.status` (jamais d'adresse ni de mot de passe). */
-export const BOX_ON_THE_MAC = "La box se règle dans Ostal Server, sur le Mac";
-
 export function bboxStatusText(view) {
   const status = view?.status ?? {};
   const n = status.devices ?? 0;
   const seen = n === 0 ? "aucun appareil actif" : `${n} appareil${n > 1 ? "s" : ""} actif${n > 1 ? "s" : ""}`;
   switch (status.state) {
-    case "off": return "Désactivée : Ostal n'interroge pas la box, la présence ne suit que les raccourcis « Je pars » et « Je rentre ».";
+    case "off": return "Inactive : Ostal n'interroge pas la box, la présence ne suit que les raccourcis « Je pars » et « Je rentre ».";
     case "legacy": return "Ancien réglage de la box encore lu tel quel : la reprise dans l'extension a échoué, voir Ostal Server sur le Mac.";
     case "unconfigured": return "Le mot de passe de la box manque : Ostal n'interroge pas la box tant qu'il n'est pas saisi dans Ostal Server.";
     case "waiting": return "Premier relevé en cours…";
