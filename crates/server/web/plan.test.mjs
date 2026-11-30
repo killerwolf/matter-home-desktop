@@ -1,7 +1,7 @@
 // Essai à la main (non embarqué dans le serveur) : node crates/server/web/plan.test.mjs
 // La géométrie de la page Plan : ajustement, bornes de zoom, pincement, étage à montrer d'abord.
 import assert from "node:assert/strict";
-import { boundsOf, clampView, firstFilledFloor, fitView, initialView, limitsFor, pinchView, planIsEmpty, shutterState, stageHeightFor, zoomAt } from "./plan.js";
+import { abnormalText, boundsOf, clampView, firstFilledFloor, fitView, initialView, limitsFor, pinchView, planIsEmpty, shutterState, zoomAt } from "./plan.js";
 
 const floor = {
   id: 1,
@@ -10,14 +10,14 @@ const floor = {
 };
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
-// Bornes : pièces et objets, avec la marge ; un étage vide n'en a pas.
+// Bornes : pièces et objets, sans marge (la marge du cadre est celle de l'ajustement) ; un étage vide n'en a pas.
 {
   const b = boundsOf(floor);
-  assert.deepEqual(b, { x0: -0.5, y0: -0.5, x1: 10.5, y1: 5 });
+  assert.deepEqual(b, { x0: 0, y0: 0, x1: 10, y1: 4.5 });
   assert.equal(boundsOf({ rooms: [], items: [] }), null);
   assert.equal(boundsOf(undefined), null);
   // Un objet hors des pièces agrandit les bornes.
-  assert.equal(boundsOf({ rooms: floor.rooms, items: [{ x: 14, y: 1 }] }).x1, 14.5);
+  assert.equal(boundsOf({ rooms: floor.rooms, items: [{ x: 14, y: 1 }] }).x1, 14);
 }
 
 // Ajustement : tout le plan tient (iPhone 375 x 640, iPad 820 x 1000), centré.
@@ -34,14 +34,21 @@ for (const [w, h] of [[375, 640], [820, 1000], [1280, 700]]) {
   assert.ok(v.s <= 90);
 }
 
-// Hauteur du cadre : celle du plan ajusté (marges comprises), le CSS la borne ensuite.
+// Marge : le plan ajusté laisse 16 px autour de lui, jamais plus (pas de grand vide autour d'un plan étroit).
 {
   const b = boundsOf(floor);
-  const h = stageHeightFor(b, 390);
-  const v = fitView(b, 390, h - 30);
-  assert.ok(v.s <= 90);
-  const top = v.ty + b.y0 * v.s;
-  assert.ok(top >= 0 && top <= 17.5, "marge haute d'environ 16 px : pas de vide autour du plan");
+  const v = fitView(b, 361, 600);
+  const left = v.tx + b.x0 * v.s;
+  assert.ok(left >= 15.5 && left <= 17.5, "marge latérale d'environ 16 px");
+}
+
+// Sous le nom d'une pastille : rien, sauf un état anormal.
+{
+  assert.equal(abnormalText({ value: "21,8 °C", small: { kind: "", text: "46 %" } }), "");
+  assert.equal(abnormalText({ value: "86 W" }), "");
+  assert.equal(abnormalText({ small: { kind: "err", text: "Ne répond plus" } }), "Ne répond plus");
+  assert.equal(abnormalText({ value: "21,8 °C", lowBattery: true }), "Pile faible");
+  assert.equal(abnormalText({ value: "Ouverte", valueWarn: true }), "Ouverte");
 }
 
 // Ouverture : toujours le plan entier (l'ajustement complet), en portrait comme en paysage.

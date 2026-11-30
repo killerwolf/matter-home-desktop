@@ -11,14 +11,13 @@
 import * as api from "./api.js";
 import { ICONS, eventIcon, modeIcon, mountIcons } from "./icons.js";
 import {
-  CLICK_GUARD_MS, EXPECT_TTL_MS, alertLine, batteryLow, clockText, formatTemperature, groups, isAssumedCover, isOn, isStale, position,
-  tempClass, temperature, tileOf, unreachableSince, watts,
+  CLICK_GUARD_MS, EXPECT_TTL_MS, alertLine, bridgeRows, clockText, cutConfirmation, groups, isAssumedCover, isOn, isStale, needsCutConfirmation,
+  roomModel, sheetModel, sparkline, temperature, temperatureText, wholeOutage,
 } from "./tiles.js";
-import { lineChart, rangeOf } from "./charts.js";
 import { mountTemps } from "./temps.js";
 import { mountPlan } from "./plan.js";
-import { createPlayer, createSnapshot, webCodecsSupported } from "./cameras.js";
-import { classesText, createThumbCache, deleteEvent, descriptionText, loadEvents, niveauLabel, playClip, whenText } from "./events.js";
+import { VIDEO_UNSUPPORTED, cameraAlert, cameraFoot, createPlayer, createSnapshot, thumbState, webCodecsSupported } from "./cameras.js";
+import { classesText, createThumbCache, deleteEvent, descriptionText, loadEvents, niveauLabel, playClip, visibleLevel, whenText } from "./events.js";
 import { DEFAULT_MODE, LOST_MODE_NOTE, MODES, cameraOff, effect, isMode, modeChangeNotice, modeLabel, offText } from "./mode.js";
 import * as push from "./push.js";
 import { countValue, lastSeenShort, sortConnections, viaShort } from "./connections.js";
@@ -120,7 +119,7 @@ function applyEvent(e) {
       // changé.
       if (!before || before.in_progress !== e.event.in_progress || before.end !== e.event.end) thumbs.forget(e.event.id);
       detections.list = [e.event, ...detections.list.filter((x) => x.id !== e.event.id)].slice(0, 60);
-      if (tab === "cameras") renderDetections();
+      if (tab === "cameras" && camPage === "events") renderEvents();
       return;
     }
     default: return;
@@ -281,47 +280,6 @@ const icon = (name, className = "ico") => {
   node.innerHTML = ICONS[name] ?? "";
   return node;
 };
-
-function tileElement(id) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "tile";
-  b.dataset.id = id;
-  b.innerHTML = `<span class="icon"></span><span class="name"></span><span class="value"><span class="ico">${ICONS.blocked}</span><span class="vtext"></span></span><span class="small"></span>`;
-  return b;
-}
-
-function patchTile(b, dev, bridgeCount) {
-  const expect = expects.get(dev.id);
-  const live = expect && Date.now() - expect.at < EXPECT_TTL_MS ? expect : null;
-  const t = bridgeCount != null
-    ? { icon: ICONS.bridge, iconWarn: false, value: `${bridgeCount} appareil${bridgeCount > 1 ? "s" : ""}`, valueWarn: false, small: isStale(dev) ? { kind: "err", text: "injoignable" } : null, lit: false, dim: isStale(dev), action: "detail" }
-    : tileOf(dev, live);
-  // Injoignable : le mot prend la place de la valeur (orange, avec son icône), pas de seconde ligne.
-  const unreachable = t.small?.kind === "err";
-  const valueText = unreachable ? t.small.text : (t.value ?? "");
-  // Injoignable : « depuis 18:02 » dessous (d'après last_seen), rien si le serveur ne sait pas.
-  const since = unreachable && dev.status?.state === "unreachable" ? unreachableSince(dev) : null;
-  const small = unreachable ? (since ? { kind: "err", text: since } : null) : t.small;
-  b.classList.toggle("lit", t.lit);
-  b.classList.toggle("unreach", unreachable);
-  b.classList.toggle("pending", Boolean(live) && !live.acked);
-  b.dataset.action = t.action;
-  const ico = b.querySelector(".icon");
-  if (ico._html !== t.icon) { ico.innerHTML = t.icon; ico._html = t.icon; }
-  ico.classList.toggle("warn", t.iconWarn);
-  const nameEl = b.querySelector(".name");
-  nameEl.textContent = dev.info.name;
-  b.title = dev.info.name; // le nom complet, quand la ligne le coupe
-  b.querySelector(".vtext").textContent = valueText;
-  const value = b.querySelector(".value");
-  value.classList.toggle("warn", t.valueWarn);
-  value.classList.toggle("off", valueText === "Éteinte");
-  const note = b.querySelector(".small");
-  note.textContent = small?.text ?? "";
-  note.className = `small ${small?.kind ?? ""}`;
-  b.setAttribute("aria-label", [dev.info.name, valueText, small?.text].filter(Boolean).join(", "));
-}
 
 let presenceTimer = null;
 /** Qui est à la maison : à l'ouverture, au retour de l'app, à chaque changement de mode et toutes les
@@ -615,27 +573,140 @@ async function confirmPhonePick() {
   }
 }
 
-function roomElement(key, title, note) {
-  const section = make("article", "room");
+// ---- Maison : une tuile par pièce (maquettes Mob-Maison*, GABARIT-MOBILE.md « Tuile de pièce ») ------------
+
+/** L'interrupteur 51 × 31 : le vrai champ (transparent) et son dessin. Un geste ne bascule jamais la case : il
+ *  demande l'ordre (`onWant(true | false)`) et la case suit l'état de la maison, au rendu suivant. */
+function switchControl({ on, tone, label, disabled, key, onWant }) {
+  const input = make("input");
+  input.type = "checkbox";
+  input.setAttribute("role", "switch");
+  input.checked = on;
+  input.disabled = disabled;
+  input.dataset.focus = key;
+  input.setAttribute("aria-label", disabled ? `${label}, commande indisponible` : label);
+  input.addEventListener("change", () => {
+    const want = input.checked;
+    input.checked = !want;
+    onWant(want);
+  });
+  const track = make("span", `sw-track ${tone}`);
+  track.setAttribute("aria-hidden", "true");
+  track.appendChild(make("span", "sw-thumb"));
+  return [input, track];
+}
+
+/** Allumer ou couper : couper une prise demande d'abord confirmation (elle alimente parfois un frigo). */
+async function setPower(dev, want) {
+  if (state.lostAt) return;
+  if (needsCutConfirmation(dev, want) && !(await askConfirm(cutConfirmation(dev.info.name)))) return;
+  sendCommand(dev, "on-off", want ? "On" : "Off", { on: want });
+}
+
+/** Un lien vers la fiche d'un appareil : un vrai `<a>` (aucun bouton ni champ dedans). */
+function deviceLink(className, id, label) {
+  const a = make("a", className);
+  a.href = "#maison";
+  a.dataset.open = id;
+  a.dataset.focus = `open:${id}`;
+  a.setAttribute("aria-label", label);
+  return a;
+}
+
+function pillElement(p) {
+  const a = deviceLink("sensor", p.id, p.label);
+  const chip = make("span", `chip${p.warn ? " warn" : ""}`);
+  chip.append(icon(p.icon), document.createTextNode(p.text));
+  a.appendChild(chip);
+  return a;
+}
+
+function rowElement(r, lost) {
+  const wrap = make("div", `drow${r.stale ? " stale" : ""}${r.pending ? " pending" : ""}`);
+  wrap.dataset.device = r.id;
+  const a = deviceLink(`drow-open${r.control ? "" : " solo"}`, r.id, r.label);
+  a.append(icon(r.icon, `ico drow-icon${r.tone ? ` ${r.tone}` : ""}`), make("span", "drow-name", r.name));
+  if (r.value) a.appendChild(make("span", `drow-value${r.valueWarn ? " warn" : ""}`, r.value));
+  wrap.appendChild(a);
+  const c = r.control;
+  if (c?.type === "switch") {
+    const sw = make("label", "sw");
+    sw.append(...switchControl({
+      on: c.on, tone: c.tone, label: c.label, disabled: lost, key: `switch:${r.id}`,
+      onWant: (want) => { const dev = state.devices.get(r.id); if (dev) setPower(dev, want); },
+    }));
+    wrap.appendChild(sw);
+  } else if (c?.type === "cover") {
+    const b = make("button", "cover-btn");
+    b.type = "button";
+    b.disabled = lost;
+    b.dataset.focus = `cover:${r.id}`;
+    b.dataset.action = c.action;
+    b.setAttribute("aria-label", lost ? `${c.label}, commande indisponible` : c.label);
+    const face = make("span", "cover-face");
+    face.setAttribute("aria-hidden", "true");
+    face.appendChild(icon(c.icon));
+    b.appendChild(face);
+    b.addEventListener("click", () => { const dev = state.devices.get(r.id); if (dev) actOn(dev, c.action); });
+    wrap.appendChild(b);
+  }
+  return wrap;
+}
+
+function roomElement(key, title) {
+  const section = make("section", "room");
   section.dataset.room = key;
-  const head = make("div", "room-head");
-  head.appendChild(make("h3", "", title));
-  // La température moyenne de la pièce, juste à côté de son nom ; l'étage vient après.
-  const pill = make("span", "pill");
-  pill.hidden = true;
-  head.appendChild(pill);
-  if (note) head.appendChild(make("span", "note", note));
-  section.appendChild(head);
+  const heading = make("h2", "room-name", title);
+  heading.id = `room-${key.replace(/[^\w-]/g, "-")}`;
+  section.setAttribute("aria-labelledby", heading.id);
+  section._heading = heading;
   return section;
 }
 
-/** LOT 2 : la page Maison. Rien avant la première pièce (ni état, ni présence, ni météo, ni « Installer »,
- *  ni titre « Pièces ») : la ligne d'alerte est posée par `patchAlert`, hors de `#view`. Seule exception,
- *  la demande d'un agent d'IA qui attend l'accord d'une personne (rare, 5 minutes). Les tuiles de pièce
- *  ci-dessous sont encore celles d'avant la refonte. */
+/** Remplit une tuile d'après son modèle (`roomModel` ou `bridgeRows`) ; elle n'est refaite que si son
+ *  contenu a changé, et le focus clavier y revient. */
+function fillRoom(section, title, model, lost) {
+  const sig = JSON.stringify([title, model, lost]);
+  if (section._sig === sig) return;
+  section._sig = sig;
+  const focus = section.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+  const head = make("div", "room-head");
+  section._heading.textContent = title;
+  head.appendChild(section._heading);
+  const pills = model.pills ?? [];
+  if (pills.length || model.temp) {
+    const cluster = make("div", "room-sensors");
+    for (const p of pills) cluster.appendChild(pillElement(p));
+    if (model.temp) {
+      const a = make("a", "sensor");
+      a.href = "#temperatures";
+      a.dataset.goto = "temps";
+      a.dataset.focus = "temp";
+      a.setAttribute("aria-label", `${title}, ${model.temp.text.replace(/ /g, " ")} : voir les températures`);
+      a.appendChild(make("span", `chip temp ${model.temp.tone}`, model.temp.text));
+      cluster.appendChild(a);
+    }
+    head.appendChild(cluster);
+  }
+  section.replaceChildren(head, ...model.rows.map((r) => rowElement(r, lost)));
+  section.classList.toggle("lit", Boolean(model.lit));
+  section.classList.toggle("alert", Boolean(model.alert));
+  if (focus) [...section.querySelectorAll("[data-focus]")].find((n) => n.dataset.focus === focus)?.focus({ preventScroll: true });
+}
+
+const liveExpect = (id) => {
+  const e = expects.get(id);
+  return e && Date.now() - e.at < EXPECT_TTL_MS ? e : null;
+};
+
+/** La page Maison. Rien avant la première pièce (ni état, ni présence, ni météo, ni « Installer », ni titre
+ *  « Pièces ») : la ligne d'alerte est posée par `patchAlert`, hors de `#view`. Seule exception, la demande
+ *  d'un agent d'IA qui attend l'accord d'une personne (rare, 5 minutes). Une tuile par pièce, dans l'ordre du
+ *  plan, puis « Sans pièce » et « Ponts ». */
 function renderDevices() {
   const layout = groups(state.devices, state.plan);
-  const signature = JSON.stringify([layout.groups.map((g) => [g.key, g.title, g.ids]), layout.bridges, state.devices.size === 0]);
+  const hasRooms = (state.plan?.floors ?? []).some((f) => (f.rooms ?? []).length > 0);
+  const signature = JSON.stringify([layout.groups.map((g) => [g.key, g.title]), layout.bridges.length > 0, state.devices.size === 0, hasRooms]);
   if (structureDirty || view._signature !== signature || view._tab !== "devices") {
     view._signature = signature;
     view._tab = "devices";
@@ -645,45 +716,27 @@ function renderDevices() {
     requestsSlot.hidden = true;
     view.appendChild(requestsSlot);
     if (state.devices.size === 0) view.appendChild(make("p", "empty", "Aucun appareil sur ce serveur. Ajoutez-en depuis l'app Ostal sur le Mac."));
+    else if (!hasRooms) view.appendChild(make("p", "room-note", "Dessinez le plan sur le Mac pour grouper par pièce."));
     const rooms = make("div", "rooms");
     rooms.id = "rooms";
     view.appendChild(rooms);
-    for (const g of layout.groups) {
-      const section = roomElement(g.key, g.title, g.note);
-      for (const id of g.ids) section.appendChild(tileElement(id));
-      rooms.appendChild(section);
-    }
+    for (const g of layout.groups) rooms.appendChild(roomElement(g.key, g.title));
     if (layout.bridges.length) {
-      // Les ponts forment un dernier bloc, comme une pièce.
-      const section = roomElement("bridges", "Ponts", null);
-      delete section.dataset.room;
+      const section = roomElement("bridges", "Ponts");
       section.classList.add("bridges");
-      for (const id of layout.bridges) { const t = tileElement(id); t.dataset.bridge = "1"; section.appendChild(t); }
       rooms.appendChild(section);
     }
     structureDirty = false;
   }
-  for (const section of view.querySelectorAll(".room[data-room]")) {
-    const avg = layout.averages.get(section.dataset.room);
-    const pill = section.querySelector(".pill");
-    pill.hidden = avg == null;
-    if (avg != null) { pill.textContent = formatTemperature(avg); pill.className = `pill ${tempClass(avg)}`; }
+  const lost = Boolean(state.lostAt);
+  for (const g of layout.groups) {
+    const section = view.querySelector(`.room[data-room="${CSS.escape(g.key)}"]`);
+    if (!section) continue;
+    const model = roomModel(g.ids, state.devices, { average: layout.averages.get(g.key) ?? null, named: g.key === "loose", expectOf: liveExpect, room: g.key === "loose" ? null : g.title });
+    fillRoom(section, g.title, model, lost);
   }
-  for (const b of view.querySelectorAll(".tile")) {
-    const dev = state.devices.get(b.dataset.id);
-    if (!dev) continue;
-    const count = b.dataset.bridge
-      ? [...state.devices.values()].filter((o) => o.info.bridge?.node_id === dev.id).length
-      : null;
-    patchTile(b, dev, count);
-  }
-  // La pièce prend la teinte Lueur s'il y a une lampe allumée, la bordure orange s'il y a un appareil injoignable.
-  for (const section of view.querySelectorAll(".room")) {
-    section.classList.toggle("lit", Boolean(section.querySelector(".tile.lit")));
-    section.classList.toggle("alert", Boolean(section.querySelector(".tile.unreach")));
-  }
-  // La liaison est perdue : les dernières valeurs restent (atténuées), les contrôles sont inertes.
-  $("#rooms")?.classList.toggle("stale", Boolean(state.lostAt));
+  const bridges = view.querySelector(".room.bridges");
+  if (bridges) fillRoom(bridges, "Ponts", { pills: [], temp: null, rows: bridgeRows(layout.bridges, state.devices), lit: false, alert: layout.bridges.some((id) => state.devices.get(id)?.status?.state === "unreachable") }, lost);
   patchRequests();
   if (sheetId) renderSheet();
 }
@@ -711,7 +764,7 @@ function stopTemps() {
   temps = null;
 }
 
-/** Les thermomètres (hors ponts), avec leur pièce et leur état actuel. */
+/** Les thermomètres (hors ponts), dans l'ordre du plan, avec leur pièce et leur état actuel. */
 function tempSensors() {
   const out = [];
   for (const g of groups(state.devices, state.plan).groups) {
@@ -720,29 +773,32 @@ function tempSensors() {
       if (!d?.info.caps.temperature) continue;
       out.push({
         id, label: d.info.name, room: g.key === "loose" ? null : g.title,
-        stale: isStale(d), current: temperature(d), mode: d.mode,
+        stale: isStale(d), current: temperature(d), humidity: d.latest?.humidity?.value ?? null, mode: d.mode,
       });
     }
   }
   return out;
 }
 
+/** La rangée « À l'extérieur » : seulement si l'extension Météo fournit déjà une température. */
+const outsideNow = () => (state.loaded ? ext.outsideRow(state.weather) : null);
+
 function renderTemps() {
   const sensors = tempSensors();
-  const signature = JSON.stringify(sensors.map((s) => [s.id, s.label, s.room]));
+  const signature = JSON.stringify([sensors.map((s) => [s.id, s.label, s.room]), outsideNow() !== null]);
   if (view._tab === "temps" && temps && view._tempSignature === signature) { temps.refreshLive(); return; }
   stopTemps();
   view._tab = "temps";
   view._tempSignature = signature;
   view.replaceChildren();
   if (!sensors.length) {
-    const p = document.createElement("p");
-    p.className = "empty";
-    p.textContent = state.loaded ? "Aucun thermomètre sur ce serveur." : "Chargement…";
-    view.appendChild(p);
+    // Aucun thermomètre : un état vide au centre (le Mac sait en ajouter), pas de graphique.
+    const empty = make("div", "empty-state");
+    empty.append(make("strong", "", "Aucun thermomètre"), make("p", "", "Ajoutez-en sur le Mac."));
+    view.appendChild(empty);
     return;
   }
-  temps = mountTemps(view, { request: api.request, getSensors: tempSensors });
+  temps = mountTemps(view, { request: api.request, getSensors: tempSensors, getOutside: outsideNow });
 }
 
 // ---------------------------------------------------------------------------
@@ -765,7 +821,6 @@ function renderPlan() {
       getPlan: () => state.plan,
       getDevices: () => state.devices,
       getCameras: () => state.cameras,
-      getWeather: () => (state.loaded ? ext.weatherCard(state.weather) : null),
       getExpect: (id) => expects.get(id) ?? null,
       get loaded() { return state.loaded; },
       onOpenDevice: (id) => openDetail(id),
@@ -803,18 +858,12 @@ function reconcileCams() {
   // Les vignettes à l'écran qui ne lisent pas de flux (pas de flux réduit, ou au-delà du plafond)
   // montrent l'image fixe du serveur, rafraîchie toutes les 20 s.
   const still = new Set(visible.filter((c) => !live.has(c)));
-  // Flux actif : le libellé « En direct » (ou « Image fixe · HH:MM ») sous le nom ; sinon le message au centre.
-  const showMsg = (c, st, stillImage) => {
-    c.msg.textContent = st.text;
-    c.msg.hidden = st.kind === "live";
-    c.state.textContent = st.kind !== "live" ? "" : stillImage ? `Image fixe · ${clockText(Date.now())} · Touchez pour ouvrir` : "En direct";
-  };
   for (const c of camCards) {
     if (live.has(c) && !c.player) {
       c.snap?.stop();
       players = players.filter((p) => p !== c.snap);
       c.snap = null;
-      c.player = createPlayer(c.cam.id, "sub", c.canvas, (st) => showMsg(c, st, false));
+      c.player = createPlayer(c.cam.id, "sub", c.canvas, (st) => showCamState(c, st));
       players.push(c.player);
     } else if (!live.has(c) && c.player) {
       c.player.stop();
@@ -822,26 +871,72 @@ function reconcileCams() {
       c.player = null;
     }
     if (still.has(c) && !c.snap && !c.player) {
-      c.snap = createSnapshot(c.cam.id, c.canvas, (st) => showMsg(c, st, true));
+      c.snap = createSnapshot(c.cam.id, c.canvas, (st) => showCamState(c, st));
       players.push(c.snap);
     } else if (!still.has(c) && c.snap) {
       c.snap.stop();
       players = players.filter((p) => p !== c.snap);
       c.snap = null;
     }
-    if (!c.player && !c.snap) {
-      c.state.textContent = "";
-      c.msg.hidden = false;
-      c.msg.textContent = c.thumb ? "En attente…" : "Touchez pour ouvrir";
-    }
+    if (!c.player && !c.snap) idleCam(c);
   }
 }
 
+/** Le pied d'une vignette (nom, état en un mot, teinte) et son nom pour un lecteur d'écran ; la bordure
+ *  orange quand la caméra ne répond plus. */
+function paintFoot(el, capState, cam, foot, open) {
+  capState.textContent = foot.text;
+  capState.dataset.tone = foot.tone;
+  el.classList.toggle("warn", foot.tone === "warn");
+  const label = `${cam.name}, ${foot.text}`;
+  if (open) open.setAttribute("aria-label", `${label} : ouvrir en grand`);
+  else el.setAttribute("aria-label", label);
+}
+
+function syncFoot(c) {
+  paintFoot(c.el, c.state, c.cam, cameraFoot(c.cam, state.mode, { problem: c.problem, still: Boolean(c.snap && !c.player) }), c.open);
+}
+
+/** Un état du lecteur : le message du centre (Connexion…, Reconnexion…), le pied, et la ligne d'alerte
+ *  quand la vidéo n'est pas prise en charge ici. */
+function showCamState(c, st) {
+  const t = thumbState(st);
+  c.msg.textContent = t.center;
+  c.msg.hidden = t.center === "";
+  c.problem = t.problem;
+  syncFoot(c);
+  if (t.unsupported !== c.unsupported) { c.unsupported = t.unsupported; patchAlert(); }
+}
+
+/** Aucun lecteur n'est lancé (hors écran, ou en attente d'être vu) : seulement le pied. */
+function idleCam(c) {
+  c.msg.hidden = !c.thumb;
+  c.msg.textContent = c.thumb ? "Connexion…" : "";
+  syncFoot(c);
+}
+
+/** La ligne d'alerte de l'onglet Caméras : une caméra qui ne répond plus (« Voir › » la montre), sinon, une
+ *  fois, « Vidéo non prise en charge · iOS 17 requis ». */
+function cameraAlertNow() {
+  const down = cameraAlert(state.cameras, state.mode);
+  if (down) {
+    return {
+      ...down,
+      onActivate: () => document.querySelector(".cam.warn")?.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" }),
+    };
+  }
+  if (state.cameras.length && (!webCodecsSupported() || camCards.some((c) => c.unsupported))) return { count: 0, ids: [], text: VIDEO_UNSUPPORTED, info: true };
+  return null;
+}
+
 // ---------------------------------------------------------------------------
-// Événements de détection (ticket n° 18), sous les caméras
+// Événements de détection (ticket n° 18) : une page de l'onglet Caméras (« ‹ Caméras », grand titre), des
+// rangées de 72 pt, « Afficher plus » après 20, et une feuille par événement.
 // ---------------------------------------------------------------------------
-const detections = { list: [], status: null, loaded: false, error: "", box: null, at: 0 };
+const PAGE_SIZE = 20;
+const detections = { list: [], status: null, loaded: false, error: "", at: 0, shown: PAGE_SIZE };
 const thumbs = createThumbCache();
+let camPage = "list"; // « list » : les vignettes ; « events » : la page des événements
 
 /** La liste n'est relue qu'à l'entrée dans l'onglet (au plus une fois par minute) ; ensuite, les
  *  événements `detection` du WebSocket la complètent. */
@@ -859,80 +954,94 @@ async function refreshDetections() {
     detections.error = reasonOf(error, "Événements indisponibles pour l'instant");
   }
   detections.loaded = true;
-  if (tab === "cameras") renderDetections();
+  syncHeader();
+  if (tab === "cameras" && camPage === "events") renderEvents();
 }
 
-function renderDetections() {
-  const box = detections.box;
-  if (!box || !document.contains(box)) return;
-  box.replaceChildren();
-  if (detections.error === "absent") return; // serveur sans détection : rien à montrer
-  const h = document.createElement("h2");
-  h.className = "ev-title";
-  h.textContent = "Événements";
-  box.appendChild(h);
-  const st = detections.status;
-  if (st && !st.available) {
-    const p = document.createElement("p");
-    p.className = "ev-note";
-    p.textContent = `Détection ${st.engine || "désactivée"}.`;
-    box.appendChild(p);
-  } else if (st?.paused) {
-    const p = document.createElement("p");
-    p.className = "ev-note";
-    p.textContent = "Détection suspendue : le serveur est surchargé.";
-    box.appendChild(p);
+/** Le contenu de la rangée de titre selon la page : sur les Événements, « ‹ Caméras » puis le grand titre
+ *  (sans pastille de mode) ; sur Caméras, l'icône Événements (sauf serveur sans détection). */
+function syncHeader() {
+  const sub = tab === "cameras" && camPage === "events";
+  $("#topbar").classList.toggle("sub", sub);
+  if (sub) $("#topbar").classList.remove("collapsed");
+  $("#back-row").hidden = !sub;
+  $("#title").textContent = sub ? "Événements" : TITLES[tab];
+  $("#events-open").hidden = !(tab === "cameras" && !sub && detections.error !== "absent");
+}
+
+function showCamPage(page) {
+  camPage = page;
+  syncHeader();
+  view._tab = null;
+  window.scrollTo(0, 0);
+  render();
+  updateTitleFold();
+}
+$("#events-open").addEventListener("click", () => showCamPage("events"));
+$("#back-link").addEventListener("click", () => showCamPage("list"));
+
+/** « Personne · Garage », « aujourd'hui 14:05 » puis, seulement s'il est suspect ou critique, le niveau avec
+ *  son icône et son mot. */
+function eventRow(ev) {
+  const li = document.createElement("li");
+  const b = make("button", "ev");
+  b.type = "button";
+  b.dataset.event = ev.id;
+  const title = `${classesText(ev)} · ${ev.camera_name}`;
+  const level = visibleLevel(ev);
+  const when = `${whenText(ev.start)}${ev.in_progress ? " · en cours" : ""}`;
+  b.setAttribute("aria-label", [classesText(ev), ev.camera_name, when, level].filter(Boolean).join(", "));
+  // La capture, ou à défaut le pictogramme de la classe, sur un fond sombre.
+  const thumb = make("span", "thumb");
+  thumb.setAttribute("aria-hidden", "true");
+  const pic = make("span", "ico");
+  pic.innerHTML = eventIcon(ev.classes);
+  const canvas = document.createElement("canvas");
+  canvas.width = 160; canvas.height = 90;
+  canvas.hidden = true;
+  thumb.append(pic, canvas);
+  const text = make("span", "ev-text");
+  const meta = make("span", "ev-when", when);
+  if (level) {
+    meta.append(" · ");
+    const mark = make("span", `ev-level niv-${ev.niveau}`);
+    mark.append(icon(ev.niveau === 1 ? "alert" : "errorX"), level);
+    meta.appendChild(mark);
   }
-  if (detections.error) {
-    const p = document.createElement("p");
-    p.className = "ev-note";
-    p.textContent = detections.error;
-    box.appendChild(p);
-  }
+  text.append(make("strong", "", title), meta);
+  b.append(thumb, text, icon("chevron", "ico chev"));
+  b.addEventListener("click", () => openEvent(ev));
+  li.appendChild(b);
+  thumbs.draw(ev.id, canvas).then((ok) => { if (ok) canvas.hidden = false; });
+  return li;
+}
+
+function renderEvents() {
+  view._tab = "events";
+  stopPlayers();
+  view.replaceChildren();
+  maybeRefreshDetections();
+  if (detections.error && detections.error !== "absent") view.appendChild(make("p", "group-note error", detections.error));
+  if (detections.status?.paused) view.appendChild(make("p", "group-note", "Détection suspendue : le serveur est surchargé."));
   if (!detections.list.length) {
-    const p = document.createElement("p");
-    p.className = "empty";
-    p.textContent = detections.loaded ? "Aucun événement ces 7 derniers jours." : "Chargement…";
-    box.appendChild(p);
+    if (!detections.loaded) { view.appendChild(make("p", "empty", "Chargement…")); return; }
+    const empty = make("div", "empty-state");
+    empty.append(make("strong", "", "Aucun événement"), make("p", "", "Ces 7 derniers jours."));
+    view.appendChild(empty);
     return;
   }
   thumbs.newRender();
-  const ul = document.createElement("ul");
-  ul.className = "ev-list";
-  for (const ev of detections.list) {
-    const li = document.createElement("li");
-    const b = document.createElement("button");
+  const ul = make("ul", "list ev-list");
+  for (const ev of detections.list.slice(0, detections.shown)) ul.appendChild(eventRow(ev));
+  if (detections.list.length > detections.shown) {
+    const more = make("li");
+    const b = make("button", "ev-more", "Afficher plus");
     b.type = "button";
-    b.className = "ev";
-    b.dataset.event = ev.id;
-    // La capture, ou à défaut le pictogramme de la classe, sur un fond sombre.
-    const thumb = make("span", "thumb");
-    thumb.setAttribute("aria-hidden", "true");
-    const pic = make("span", "ico");
-    pic.innerHTML = eventIcon(ev.classes);
-    thumb.appendChild(pic);
-    const canvas = document.createElement("canvas");
-    canvas.width = 160; canvas.height = 90;
-    canvas.hidden = true;
-    thumb.appendChild(canvas);
-    const text = make("span", "ev-text");
-    text.appendChild(make("strong", "", `${classesText(ev)} · ${ev.camera_name}${ev.in_progress ? " · en cours" : ""}`));
-    text.appendChild(make("span", "", whenText(ev.start)));
-    if (ev.description) text.appendChild(make("span", "ev-desc", descriptionText(ev)));
-    const level = niveauLabel(ev.niveau);
-    if (level) {
-      // Le niveau a toujours son mot et son icône : « normal », « suspect » (orange), « critique » (rouge).
-      const row = make("span", `ev-level niv-${ev.niveau}`);
-      row.append(icon(ev.niveau === 0 ? "okCircle" : ev.niveau === 1 ? "alert" : "errorX"), level);
-      text.appendChild(row);
-    }
-    b.append(thumb, text);
-    b.addEventListener("click", () => openEvent(ev));
-    li.appendChild(b);
-    ul.appendChild(li);
-    thumbs.draw(ev.id, canvas).then((ok) => { if (ok) canvas.hidden = false; });
+    b.addEventListener("click", () => { detections.shown += PAGE_SIZE; renderEvents(); });
+    more.appendChild(b);
+    ul.appendChild(more);
   }
-  box.appendChild(ul);
+  view.appendChild(ul);
 }
 
 let releaseClip = null;
@@ -954,7 +1063,7 @@ function openEvent(ev) {
     const desc = document.createElement("p");
     desc.className = `ev-description${niveauLabel(ev.niveau) ? ` niv-${ev.niveau}` : ""}`;
     const niveau = niveauLabel(ev.niveau);
-    desc.textContent = niveau ? `${descriptionText(ev)} (menace : ${niveau})` : descriptionText(ev);
+    desc.textContent = niveau && ev.niveau > 0 ? `${descriptionText(ev)} (menace : ${niveau})` : descriptionText(ev);
     body.append(desc);
   }
   thumbs.draw(ev.id, shot).then((ok) => { if (!ok) shot.hidden = true; });
@@ -967,6 +1076,7 @@ function openEvent(ev) {
     video.hidden = true;
     const load = document.createElement("button");
     load.type = "button";
+    load.className = "btn";
     load.textContent = "Lire le clip";
     load.addEventListener("click", async () => {
       load.disabled = true;
@@ -997,7 +1107,7 @@ function openEvent(ev) {
       detections.list = detections.list.filter((x) => x.id !== ev.id);
       thumbs.forget(ev.id);
       closeSheet();
-      renderDetections();
+      if (tab === "cameras" && camPage === "events") renderEvents();
     } catch (error) {
       del.textContent = error?.detail ? `Suppression impossible : ${reasonOf(error)}` : "Suppression impossible";
     }
@@ -1006,66 +1116,59 @@ function openEvent(ev) {
   showSheet();
 }
 
+// ---------------------------------------------------------------------------
+// Caméras : une vignette 16:9 pleine largeur par caméra, le nom et l'état (En direct, Surveillance, Arrêtée,
+// Ne répond plus) au pied ; un toucher l'ouvre en grand.
+// ---------------------------------------------------------------------------
 function renderCameras() {
   view._tab = "cameras";
   stopPlayers();
   view.replaceChildren();
-  if (!webCodecsSupported()) {
-    const b = document.createElement("p");
-    b.className = "banner";
-    b.textContent = "Ce navigateur ne sait pas décoder la vidéo (WebCodecs). Sur iPhone et iPad, il faut iOS 17 ou plus récent.";
-    view.appendChild(b);
-  }
-  detections.box = document.createElement("section");
-  detections.box.className = "events";
-  detections.box.setAttribute("aria-label", "Événements de détection");
   maybeRefreshDetections();
   if (!state.cameras.length) {
-    const p = document.createElement("p");
-    p.className = "empty";
-    p.textContent = state.loaded ? "Aucune caméra sur ce serveur." : "Chargement…";
-    view.appendChild(p);
-    view.appendChild(detections.box);
+    const empty = make("div", "empty-state");
+    empty.append(make("strong", "", "Aucune caméra"), make("p", "", "Ajoutez-en sur le Mac."));
+    view.appendChild(empty);
+    patchAlert();
     return;
   }
-  const grid = document.createElement("div");
-  grid.className = "cams";
+  const grid = make("div", "cams");
+  const canPlay = webCodecsSupported();
   for (const cam of state.cameras) {
-    const el = document.createElement("div");
-    el.className = "cam";
+    const el = make("div", "cam");
     el.dataset.camera = cam.id;
     const canvas = document.createElement("canvas");
-    const msg = document.createElement("div");
-    msg.className = "msg";
-    const cap = document.createElement("div");
-    cap.className = "cap";
-    const capName = document.createElement("strong");
-    capName.textContent = cam.name;
-    const capState = document.createElement("span");
-    capState.className = "cap-state";
-    cap.append(capName, capState);
+    const msg = make("div", "msg");
+    msg.hidden = true;
+    const cap = make("div", "cap");
+    cap.setAttribute("aria-hidden", "true");
+    const capState = make("span", "cap-state");
+    cap.append(make("strong", "", cam.name), capState);
     el.append(canvas, msg, cap);
     grid.appendChild(el);
-    // Éteinte dans le mode actuel : ni flux ni image fixe (le serveur les refuserait).
-    if (cameraOff(cam, state.mode)) { msg.textContent = offText(state.mode); continue; }
-    const online = cam.status?.state === "online";
-    if (!online) { msg.textContent = cam.status?.state === "unreachable" ? "Caméra injoignable" : "Vérification…"; continue; }
-    if (!webCodecsSupported()) { msg.textContent = "Vidéo non prise en charge"; continue; }
-    // Lisible : une icône « plein écran » en surimpression, et toute la vignette est cliquable.
-    const fs = document.createElement("button");
-    fs.type = "button";
-    fs.className = "cam-fs";
-    fs.setAttribute("aria-label", `${cam.name} : plein écran`);
-    fs.innerHTML = ICONS.fullscreenEnter;
-    el.appendChild(fs);
+    // Seule une caméra qui répond, dans un mode où elle est en service, et que ce navigateur sait lire, s'ouvre.
+    const playable = !cameraOff(cam, state.mode) && cam.status?.state === "online" && canPlay;
+    if (!playable) {
+      el.setAttribute("role", "group");
+      paintFoot(el, capState, cam, cameraFoot(cam, state.mode), null);
+      continue;
+    }
     el.classList.add("ok");
+    const open = make("button", "cam-open");
+    open.type = "button";
+    // « ‹ Caméras » : visible seulement en grand (retour aux vignettes).
+    const fs = make("button", "cam-fs");
+    fs.type = "button";
+    fs.setAttribute("aria-label", "Retour aux caméras");
+    fs.append(icon("chevronBack"), "Caméras");
+    el.append(open, fs);
     const thumb = Boolean(cam.has_sub_stream);
-    msg.textContent = thumb ? "En attente…" : "Touchez pour ouvrir";
-    camCards.push({ el, cam, canvas, msg, state: capState, fs, playable: true, thumb, player: null, snap: null, visible: false });
+    const c = { el, cam, canvas, msg, state: capState, open, fs, playable: true, thumb, problem: false, unsupported: false, player: null, snap: null, visible: false };
+    camCards.push(c);
+    idleCam(c);
   }
   view.appendChild(grid);
-  view.appendChild(detections.box);
-  renderDetections();
+  patchAlert();
   if (!camCards.length || !api.hasToken()) return;
 
   // Seules les vignettes à l'écran sont lues.
@@ -1123,11 +1226,9 @@ function enterFull(id) {
   fullCam = full;
   reconcileCams(); // les vignettes s'arrêtent, le flux principal prend la place
   card.el.classList.add("full");
-  card.fs.innerHTML = ICONS.fullscreenExit;
-  card.fs.setAttribute("aria-label", `${card.cam.name} : quitter le plein écran`);
   card.msg.hidden = false;
   card.msg.textContent = "Connexion…";
-  full.player = createPlayer(card.cam.id, "main", card.canvas, (s) => { card.msg.textContent = s.text; card.msg.hidden = s.kind === "live"; });
+  full.player = createPlayer(card.cam.id, "main", card.canvas, (s) => showCamState(card, s));
   if (pending) pending.catch(() => { if (fullCam === full) useCssFullscreen(full); });
   else useCssFullscreen(full);
   try { history.pushState({ fullCamera: id }, ""); full.pushed = true; } catch { /* sans historique : Échap et le bouton restent */ }
@@ -1144,17 +1245,14 @@ function exitFull() {
   card.el.classList.remove("full", "cssfull");
   setBackgroundInert(card.el, false);
   document.documentElement.classList.remove("noscroll");
-  card.fs.innerHTML = ICONS.fullscreenEnter;
-  card.fs.setAttribute("aria-label", `${card.cam.name} : plein écran`);
-  // Retour au flux réduit (ou au message d'attente pour une caméra sans flux réduit).
-  card.msg.hidden = false;
-  card.msg.textContent = card.thumb ? "En attente…" : "Touchez pour ouvrir";
+  // Retour au flux réduit (ou au pied seul pour une caméra sans flux réduit).
+  idleCam(card);
   if (full.pushed && history.state?.fullCamera !== undefined) history.back();
   if (camsDirty && tab === "cameras") {
     camsDirty = false;
     renderCameras();
     view._camSignature = camSignature();
-  } else if (document.contains(card.el)) { reconcileCams(); card.fs.focus({ preventScroll: true }); }
+  } else if (document.contains(card.el)) { reconcileCams(); card.open.focus({ preventScroll: true }); }
 }
 
 function onFullscreenChange() {
@@ -1255,134 +1353,170 @@ enableSheetDrag();
 function openDetail(id) {
   if (!state.devices.has(id)) return;
   sheetId = id;
+  techOpen = false;
   renderSheet(true);
   showSheet();
 }
 
-function button(label, onClick, active) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.textContent = label;
-  if (active) b.classList.add("active");
-  b.addEventListener("click", onClick);
-  return b;
-}
+let techOpen = false; // « Informations techniques » dépliées dans la fiche ouverte
 
-/** Le texte de la fiche : la grande valeur, et sous elle la pièce et ce qui se passe. */
-function sheetTexts(dev, t) {
-  const err = t.small?.kind === "err";
-  const parts = [groupTitle(dev.id)];
-  if (dev.cover_motion === "opening") parts.push("Ouverture en cours");
-  else if (dev.cover_motion === "closing") parts.push("Fermeture en cours");
-  if (t.small && !err) parts.push(dev.info.caps.temperature && !t.lowBattery ? `Humidité ${t.small.text}` : t.small.text);
-  return {
-    value: err ? t.small.text : (t.value ?? ""),
-    warn: err || t.valueWarn,
-    lit: t.lit,
-    sub: parts.filter(Boolean).join(" · "),
+const sheetCard = (...children) => { const c = make("div", "sheet-card"); c.append(...children); return c; };
+const chevronEnd = (name) => icon(name, "ico card-chev");
+
+/** La courbe 24 h d'un thermomètre (361 × 140) : le dessin seul, les repères min et max dessous et dessus. */
+function sparkElement(spark, label) {
+  const NS = "http://www.w3.org/2000/svg";
+  const at = (tag, attrs, text) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (text !== undefined) n.textContent = text;
+    return n;
   };
+  const svg = at("svg", { class: "spark", viewBox: `0 0 ${spark.w} ${spark.h}`, role: "img", "aria-label": label });
+  for (const y of [spark.top, spark.bottom]) svg.appendChild(at("line", { class: "spark-grid", x1: 0, y1: y, x2: spark.w, y2: y }));
+  svg.append(
+    at("path", { class: "spark-line", d: spark.d }),
+    at("circle", { class: "spark-dot", cx: spark.last.x, cy: spark.last.y, r: 4 }),
+    at("text", { class: "spark-text", x: 0, y: spark.top - 7 }, `max ${temperatureText(spark.hi)}`),
+    at("text", { class: "spark-text", x: 0, y: spark.bottom + 16 }, `min ${temperatureText(spark.lo)}`),
+    at("text", { class: "spark-text", x: 0, y: spark.h - 5 }, "il y a 24 h"),
+    at("text", { class: "spark-text", x: spark.w, y: spark.h - 5, "text-anchor": "end" }, "maintenant"),
+  );
+  return svg;
 }
 
+/** La place de la courbe : réservée tout de suite (la feuille ne saute pas), dessinée dès que l'historique arrive. */
+function sparkSlot(dev) {
+  const slot = make("div", "spark-slot");
+  const id = dev.id;
+  const draw = (points) => {
+    const end = Math.floor(Date.now() / 1000);
+    const spark = sparkline(points, end - 86400, end);
+    if (!spark) { slot.appendChild(make("p", "spark-empty", "Pas encore d'historique.")); return; }
+    const label = `Courbe de la température sur 24 heures, de ${temperatureText(spark.lo).replace(/ /g, " ")} à ${temperatureText(spark.hi).replace(/ /g, " ")}, ${temperatureText(spark.now).replace(/ /g, " ")} à présent`;
+    slot.appendChild(sparkElement(spark, label));
+  };
+  loadHistory(id).then((points) => { if (slot.isConnected && sheetId === id) draw(points); })
+    .catch(() => { if (slot.isConnected) slot.appendChild(make("p", "spark-empty", "Historique indisponible.")); });
+  return slot;
+}
+
+/** « Vérifier maintenant » : demande au serveur de rejoindre l'appareil tout de suite. */
+async function recheck(dev, button) {
+  button.disabled = true;
+  button.textContent = "Vérification…";
+  try {
+    await api.request("POST", `/api/devices/${dev.id}/retry`);
+  } catch (error) {
+    if (error.code !== "unauthorized") toast(reasonOf(error, "Vérification non lancée."), { error: true });
+  }
+  setTimeout(() => {
+    if (!button.isConnected) return;
+    button.disabled = Boolean(state.lostAt);
+    button.textContent = "Vérifier maintenant";
+  }, 8000);
+}
+
+/** La fiche d'un appareil, en feuille à la hauteur de son contenu (maquettes Mob-Fiche-*). Elle n'est refaite
+ *  que si ce qu'elle dit a changé ; `rebuild` force. */
 function renderSheet(rebuild) {
   const dev = state.devices.get(sheetId);
   if (!dev) { closeSheet(); return; }
-  const t = tileOf(dev, null);
-  const texts = sheetTexts(dev, t);
-  $("#sheet-title").textContent = dev.info.name;
-  const body = $("#sheet-body");
-  const lost = Boolean(state.lostAt); // la liaison est perdue : les commandes de la fiche sont inertes (LOT 3 : à refaire avec la fiche)
-  if (!rebuild && body.dataset.id === dev.id && body.dataset.lost === String(lost)) {
-    // Mise à jour en place : la valeur et l'état des boutons, sans refaire la feuille.
-    const v = body.querySelector(".sheet-value");
-    v.textContent = texts.value;
-    v.hidden = texts.value === "";
-    v.classList.toggle("warn", texts.warn);
-    v.classList.toggle("lit", texts.lit);
-    body.querySelector(".sheet-sub").textContent = texts.sub;
-    for (const b of body.querySelectorAll("[data-power]")) b.setAttribute("aria-pressed", String((t.lit || isOn(dev) === true) === (b.dataset.power === "on")));
-    return;
-  }
-  body.dataset.id = dev.id;
-  body.dataset.lost = String(lost);
-  const frag = document.createDocumentFragment();
-  const value = document.createElement("div");
-  value.className = `sheet-value${texts.warn ? " warn" : ""}${texts.lit ? " lit" : ""}`;
-  value.textContent = texts.value;
-  value.hidden = texts.value === "";
-  const sub = document.createElement("div");
-  sub.className = "muted sheet-sub";
-  sub.textContent = texts.sub;
-  frag.append(value, sub);
-
-  const caps = dev.info.caps;
-  const controls = document.createElement("div");
-  controls.className = "controls";
-  controls.setAttribute("role", "group");
-  controls.setAttribute("aria-label", `Commandes de ${dev.info.name}`);
-  const stale = isStale(dev);
-  if (caps.on_off && !stale) {
-    const on = button("Allumer", () => sendCommand(dev, "on-off", "On", { on: true }));
-    const off = button("Éteindre", () => sendCommand(dev, "on-off", "Off", { on: false }));
-    on.dataset.power = "on";
-    off.dataset.power = "off";
-    for (const b of [on, off]) b.setAttribute("aria-pressed", String((isOn(dev) === true) === (b.dataset.power === "on")));
-    controls.append(on, off);
-  }
-  if (caps.cover && !stale) {
-    controls.append(button("Ouvrir", () => sendCommand(dev, "cover", "Open", coverExpect(dev, "opening"))));
-    // Un volet RTS (Somfy) ne s'arrête pas en route : ouvrir et fermer seulement.
-    if (!isAssumedCover(dev)) controls.append(button("Arrêter", () => sendCommand(dev, "cover", "Stop", { motion: "stopped" })));
-    controls.append(button("Fermer", () => sendCommand(dev, "cover", "Close", coverExpect(dev, "closing"))));
-  }
-  for (const b of controls.querySelectorAll("button")) b.disabled = lost;
-  if (controls.children.length) frag.appendChild(controls);
-
-  if (caps.temperature) {
-    const plot = document.createElement("div");
-    frag.appendChild(plot);
-    const end = Math.floor(Date.now() / 1000);
-    const id = dev.id;
-    loadHistory(id).then((points) => {
-      if (sheetId !== id) return;
-      const series = [{ colorIndex: 1, points: points.map((p) => ({ at: p.at, value: p.value })) }];
-      const range = rangeOf(series);
-      if (range) {
-        const r = document.createElement("div");
-        r.className = "range muted";
-        r.textContent = `min ${formatTemperature(range.lo)} · max ${formatTemperature(range.hi)} · 24 h`;
-        plot.appendChild(r);
-      }
-      plot.appendChild(lineChart(series, end - 86400, end));
-    }).catch(() => { plot.className = "w-note"; plot.textContent = "Historique indisponible."; });
-  }
-
-  const details = document.createElement("details");
-  const summary = document.createElement("summary");
-  summary.textContent = "Informations techniques";
-  const dl = document.createElement("dl");
-  dl.className = "tech";
-  const rows = [
-    ["Pièce", groupTitle(dev.id)],
-    ["Type", (dev.info.device_types ?? []).join(", ") || null],
-    ["Fabricant", dev.info.vendor], ["Produit", dev.info.product],
-    ["Nœud", dev.id],
-    ["Liaison", dev.status?.state === "online" ? "joignable" : dev.status?.state === "connecting" ? "connexion…" : "injoignable"],
-    ["Dernière communication", dev.last_seen ? new Date(dev.last_seen * 1000).toLocaleString("fr-FR") : null],
-    ["Pile", dev.latest.battery ? `${Math.round(dev.latest.battery.value)} %${batteryLow(dev) ? " (faible)" : ""}` : batteryLow(dev) ? "faible" : null],
-    ["Puissance", dev.latest.power ? watts(dev.latest.power.value) : null],
-    ["Position", position(dev) != null ? `${Math.round(position(dev))} %` : null],
-  ];
-  for (const [k, v] of rows) {
-    if (v == null || v === "") continue;
-    const dt = document.createElement("dt"); dt.textContent = k;
-    const dd = document.createElement("dd"); dd.textContent = v;
-    dl.append(dt, dd);
-  }
-  details.append(summary, dl);
-  frag.appendChild(details);
   const via = dev.info.bridge && state.devices.get(dev.info.bridge.node_id);
-  if (via) frag.appendChild(make("p", "w-note", `Exposé par ${via.info.name}.`));
+  const m = sheetModel(dev, { room: groupTitle(dev.id), expect: liveExpect(dev.id), bridge: via?.info.name ?? null, whole: wholeOutage(state.devices) });
+  const lost = Boolean(state.lostAt);
+  const body = $("#sheet-body");
+  $("#sheet-title").textContent = dev.info.name;
+  const sig = JSON.stringify([m, lost, techOpen]);
+  if (!rebuild && body.dataset.id === dev.id && body._sig === sig) return;
+  const focus = body.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+  body.dataset.id = dev.id;
+  body._sig = sig;
+  const frag = document.createDocumentFragment();
+
+  // La grande valeur (34/700), avec à droite l'interrupteur (lampe) ou « Pile faible » (capteur).
+  const head = make("div", `sheet-head${m.switch ? " with-switch" : ""}`);
+  if (m.head.icon) head.appendChild(icon(m.head.icon, "ico head-icon"));
+  head.appendChild(make("p", `sheet-value${m.head.warn ? " warn" : ""}${m.head.lit ? " lit" : ""}`, m.head.text));
+  if (m.switch) {
+    const sw = make("label", "sw sw-fiche");
+    sw.append(...switchControl({ on: m.switch.on, tone: m.switch.tone, label: m.switch.label, disabled: lost, key: "switch", onWant: (want) => setPower(dev, want) }));
+    head.appendChild(sw);
+  }
+  if (m.pill) {
+    const chip = make("span", "chip warn");
+    chip.append(icon("rowBattery"), document.createTextNode(m.pill.text));
+    head.appendChild(chip);
+  }
+  frag.appendChild(head);
+  if (m.sub) frag.appendChild(make("p", "sheet-sub", m.sub));
+
+  // Un appareil qui ne répond plus : la cause probable, puis l'action.
+  if (m.cause) frag.appendChild(make("p", "sheet-cause", m.cause));
+  if (m.button) {
+    const b = make("button", "primary sheet-primary", m.button.label);
+    b.type = "button";
+    b.disabled = lost;
+    b.dataset.focus = "recheck";
+    b.addEventListener("click", () => recheck(dev, b));
+    frag.appendChild(b);
+    if (lost) frag.appendChild(make("p", "why", "Modifiable quand la maison répond."));
+  }
+
+  if (m.buttons) {
+    const row = make("div", "sheet-actions");
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", `Commandes de ${dev.info.name}`);
+    for (const a of m.buttons) {
+      const b = make("button", "sheet-btn");
+      b.type = "button";
+      b.disabled = lost;
+      b.dataset.focus = a.action;
+      b.append(icon(a.icon), document.createTextNode(a.label));
+      b.addEventListener("click", () => actOn(dev, a.action));
+      row.appendChild(b);
+    }
+    frag.appendChild(row);
+    if (m.note) frag.appendChild(make("p", "sheet-note", m.note));
+  }
+
+  if (m.card) {
+    const row = make("label", "sheet-row sw-row");
+    row.appendChild(make("span", "", m.card.label));
+    row.append(...switchControl({ on: m.card.on, tone: m.card.tone, label: m.card.ariaLabel, disabled: lost, key: "switch", onWant: (want) => setPower(dev, want) }));
+    const lead = sheetCard(row);
+    lead.classList.add("lead");
+    frag.appendChild(lead);
+  }
+
+  if (m.chart) frag.appendChild(sparkSlot(dev));
+
+  // Les rangées de fin : « Voir toutes les températures » (thermomètre) et « Informations techniques ».
+  const card = sheetCard();
+  if (m.link) {
+    const link = make("a", "sheet-row");
+    link.href = "#temperatures";
+    link.dataset.focus = "temps";
+    link.append(make("span", "", "Voir toutes les températures"), chevronEnd("chevRight"));
+    link.addEventListener("click", (e) => { e.preventDefault(); closeSheet(); selectTab("temps"); });
+    card.appendChild(link);
+  }
+  const tech = make("button", "sheet-row");
+  tech.type = "button";
+  tech.dataset.focus = "tech";
+  tech.setAttribute("aria-expanded", String(techOpen));
+  tech.append(make("span", "", "Informations techniques"), chevronEnd(techOpen ? "chevUp" : "chevDown"));
+  tech.addEventListener("click", () => { techOpen = !techOpen; renderSheet(true); });
+  card.appendChild(tech);
+  if (techOpen) {
+    const dl = make("dl", "tech");
+    for (const [k, v] of m.tech) dl.append(make("dt", "", k), make("dd", "", v));
+    card.appendChild(dl);
+  }
+  frag.appendChild(card);
+  if (m.bridge) frag.appendChild(make("p", "sheet-note", `Exposé par ${m.bridge}.`));
   body.replaceChildren(frag);
+  if (focus) [...body.querySelectorAll("[data-focus]")].find((n) => n.dataset.focus === focus)?.focus({ preventScroll: true });
 }
 
 function groupTitle(id) {
@@ -2134,6 +2268,8 @@ async function openFromUrl(url) {
 // ---------------------------------------------------------------------------
 // Navigation, connexion, démarrage
 // ---------------------------------------------------------------------------
+/** Revient sur l'onglet Caméras là où il en était : les vignettes, ou la page des événements. */
+const renderCameraTab = () => (camPage === "events" ? renderEvents() : renderCameras());
 const TITLES = { devices: "Maison", temps: "Températures", cameras: "Caméras", plan: "Plan" };
 
 // ---------------------------------------------------------------------------
@@ -2246,9 +2382,11 @@ $("#settings-open").addEventListener("click", openSettings);
 function patchAlert() {
   const slot = $("#alert-slot");
   const lost = state.loaded && Boolean(state.lostAt);
-  const alert = !lost && state.loaded && tab === "devices" ? alertLine(state.devices) : null;
+  const alert = lost || !state.loaded ? null
+    : tab === "devices" ? alertLine(state.devices)
+      : tab === "cameras" && camPage === "list" ? cameraAlertNow() : null;
   const retrying = lost && state.connection === "connecting";
-  const key = JSON.stringify([lost, retrying, alert?.text ?? null, alert?.ids[0] ?? null]);
+  const key = JSON.stringify([lost, retrying, alert?.text ?? null, alert?.ids[0] ?? null, alert ? tab : null]);
   slot.hidden = !lost && !alert;
   if (slot._key === key) return;
   slot._key = key;
@@ -2261,14 +2399,21 @@ function patchAlert() {
     retry.addEventListener("click", retryConnection);
     line.append(make("span", "alert-text", api.LOST_TITLE), retry);
     slot.replaceChildren(line);
+  } else if (alert?.info) {
+    // Une information, sans suite à donner : « Vidéo non prise en charge · iOS 17 requis ».
+    const line = make("div", "alert-line");
+    line.setAttribute("role", "status");
+    line.append(icon("alert"), make("span", "alert-text", alert.text));
+    slot.replaceChildren(line);
   } else if (alert) {
     const line = make("button", "alert-line");
     line.type = "button";
     line.setAttribute("aria-label", `${alert.text}. Voir`);
     line.append(icon("alert"), make("span", "alert-text", alert.text), make("span", "alert-action", "Voir ›"));
     line.addEventListener("click", () => {
-      if (alert.ids.length === 1) openDetail(alert.ids[0]);
-      else document.querySelector(".tile.unreach")?.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (alert.onActivate) alert.onActivate();
+      else if (alert.ids.length === 1) openDetail(alert.ids[0]);
+      else document.querySelector(".room.alert")?.scrollIntoView({ block: "center", behavior: "smooth" });
     });
     slot.replaceChildren(line);
   } else slot.replaceChildren();
@@ -2329,6 +2474,9 @@ function render() {
   } else if (tab === "temps") {
     structureDirty = false;
     renderTemps();
+  } else if (tab === "cameras" && camPage === "events") {
+    structureDirty = false;
+    if (view._tab !== "events") renderEvents();
   } else if (tab === "cameras") {
     const signature = camSignature();
     if (fullCam && structureDirty && view._camSignature !== signature) {
@@ -2352,6 +2500,7 @@ const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce
  *  quand le titre change ; deux seuils (24 et 8 pt) évitent tout clignotement au bord. */
 function updateTitleFold() {
   const bar = $("#topbar");
+  if (bar.classList.contains("sub")) return; // une page à retour (Événements) garde son grand titre
   const folded = bar.classList.contains("collapsed");
   if (!folded && window.scrollY > 24) bar.classList.add("collapsed");
   else if (folded && window.scrollY < 8) bar.classList.remove("collapsed");
@@ -2368,7 +2517,8 @@ function selectTab(name) {
   if (name !== "cameras") { exitFull(); stopPlayers(); }
   if (name !== "temps") stopTemps();
   if (name !== "plan") stopPlan();
-  $("#title").textContent = TITLES[name];
+  camPage = "list";
+  syncHeader();
   $("#settings-open").hidden = name !== "devices";
   document.querySelectorAll("#tabs [data-tab]").forEach((a) => {
     if (a.dataset.tab === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
@@ -2541,38 +2691,18 @@ document.addEventListener("keydown", (e) => {
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
 
-// Tap : commande directe (lumière, volet) ou détail ; appui long : toujours le détail.
-// LOT 2 remplace ceci : la rangée ouvre la fiche, le contrôle à droite commande, plus d'appui long.
-let pressTimer = null;
-let longPressed = false;
-view.addEventListener("pointerdown", (e) => {
-  const tile = e.target.closest(".tile");
-  if (!tile) return;
-  longPressed = false;
-  clearTimeout(pressTimer);
-  pressTimer = setTimeout(() => { longPressed = true; navigator.vibrate?.(10); openDetail(tile.dataset.id); }, 500);
-});
-for (const type of ["pointerup", "pointercancel", "pointerleave", "pointermove"]) {
-  view.addEventListener(type, (e) => { if (type !== "pointermove" || Math.abs(e.movementX) + Math.abs(e.movementY) > 6) clearTimeout(pressTimer); });
-}
-view.addEventListener("contextmenu", (e) => {
-  const tile = e.target.closest(".tile");
-  if (!tile) return;
-  e.preventDefault();
-  clearTimeout(pressTimer);
-  openDetail(tile.dataset.id);
-});
+// Maison : toucher une rangée ou une pastille de capteur ouvre la fiche ; les contrôles à droite (interrupteur,
+// flèche du volet) commandent, chacun par son propre écouteur (voir `rowElement`). Plus d'appui long.
 view.addEventListener("click", (e) => {
   const cam = e.target.closest(".cam");
   if (cam) {
     if (fullCam) { if (e.target.closest(".cam-fs")) exitFull(); } else if (cam.classList.contains("ok")) enterFull(cam.dataset.camera);
     return;
   }
-  const tile = e.target.closest(".tile");
-  if (!tile) return;
-  if (longPressed) { longPressed = false; return; }
-  const dev = state.devices.get(tile.dataset.id);
-  if (dev) actOn(dev, tile.dataset.action);
+  const open = e.target.closest("[data-open]");
+  if (open) { e.preventDefault(); openDetail(open.dataset.open); return; }
+  const goto = e.target.closest("[data-goto]");
+  if (goto) { e.preventDefault(); selectTab(goto.dataset.goto); }
 });
 
 // Réveil de l'appareil : après plus de 15 s cachée, la connexion est probablement morte sans
@@ -2585,7 +2715,7 @@ function wake() {
   loadPresence();
   loadWeather();
   loadRequests();
-  if (tab === "cameras") renderCameras();
+  if (tab === "cameras") renderCameraTab();
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
@@ -2599,7 +2729,7 @@ document.addEventListener("visibilitychange", () => {
     else {
       events?.reconnectNow();
       loadRequests();
-      if (tab === "cameras") renderCameras();
+      if (tab === "cameras") renderCameraTab();
     }
   }
 });

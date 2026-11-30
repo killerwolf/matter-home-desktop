@@ -1,10 +1,12 @@
 // Ce qu'on affiche pour un appareil : les mêmes règles que le client de bureau
-// (crates/client/src/ui/devices.rs) : une valeur par appareil, « injoignable » et « pile faible »
+// (crates/client/src/ui/devices.rs) : une valeur par appareil, « Ne répond plus » et « pile faible »
 // seulement quand c'est anormal, « Ouverte » / « Fermée » au féminin (porte, fenêtre).
+// Lexique de l'app web (refonte mobile) : jamais « injoignable » dans une tuile ni une fiche ; seule la
+// phrase d'état de `statusSummary` (jumelle de `protocol::status`) garde ce mot, comme le Mac.
 import { ICONS, shutterIcon } from "./icons.js";
 
 export const NO_VALUE = "—";
-export const UNREACHABLE = "injoignable";
+export const NOT_RESPONDING = "Ne répond plus";
 export const EXPECT_TTL_MS = 5000;
 export const CLICK_GUARD_MS = 400;
 
@@ -118,7 +120,7 @@ export function tileOf(d, expect) {
   let valueWarn = false;
   let small = null; // { kind: "" | "warn" | "err", text }
   if (stale) {
-    small = d.status?.state === "connecting" ? { kind: "", text: "connexion…" } : { kind: "err", text: UNREACHABLE };
+    small = d.status?.state === "connecting" ? { kind: "", text: "Connexion…" } : { kind: "err", text: NOT_RESPONDING };
   } else if (caps.temperature) {
     const t = temperature(d);
     value = t == null ? null : oneDecimal(t);
@@ -367,4 +369,293 @@ export function clockText(ms) {
  *  `null` quand le serveur ne sait pas (jamais répondu) : on ne dit rien plutôt qu'une heure fausse. */
 export function unreachableSince(d) {
   return d.last_seen ? `depuis ${clockText(d.last_seen * 1000)}` : null;
+}
+
+// ---------------------------------------------------------------------------
+// Maison (refonte mobile) : le modèle d'une tuile de pièce et d'une fiche d'appareil. Des fonctions
+// pures (essayées par tiles.test.mjs) ; app.js n'a plus qu'à les dessiner.
+// ---------------------------------------------------------------------------
+
+const NBSP = " ";
+/** « 21,8 °C » avec une espace insécable : la valeur ne passe jamais à la ligne au milieu. */
+export const temperatureText = (c) => oneDecimal(c).replace(" ", NBSP);
+const percentText = (n) => `${Math.round(n)}${NBSP}%`;
+
+/** Le rôle d'un appareil sur la tuile : « door » et « thermo » (des capteurs, dans l'en-tête), « cover »,
+ *  « light », « plug » (des rangées commandables), « info » (une rangée sans contrôle). */
+export function kindOf(d) {
+  const caps = d.info.caps;
+  if (caps.contact) return "door";
+  if (caps.temperature) return "thermo";
+  if (caps.cover) return "cover";
+  if (caps.on_off) return symbolOf(d) === "Light" ? "light" : "plug";
+  return "info";
+}
+
+// Par type : lampes, volets, prises, puis le reste (archi.md § 5 et la planche « sans plan » ; la Cuisine de
+// Mob-Maison dessine le Frigo avant le Volet : écart connu, la règle écrite l'emporte).
+const ROW_RANK = { light: 0, cover: 1, plug: 2, info: 3 };
+const byNameThenId = (a, b) => a.info.name.toLowerCase().localeCompare(b.info.name.toLowerCase(), "fr") || (a.id < b.id ? -1 : 1);
+
+/** La rangée d'un appareil commandable (ou sans contrôle) : ce qu'on dit, ce qui commande. `expect` : une
+ *  commande qui vient de partir (retour visuel immédiat). */
+function rowOf(d, expect, room = null) {
+  const who = room ? `${d.info.name} (${room})` : d.info.name; // le nom que dit un lecteur d'écran : deux « Volet » dans deux pièces
+  const kind = kindOf(d);
+  const stale = isStale(d);
+  const t = tileOf(d, expect);
+  const row = { id: d.id, kind, name: d.info.name, icon: "rowGeneric", tone: "", value: "", valueWarn: false, control: null, stale, pending: Boolean(expect) && !expect.acked, label: "" };
+  const on = expect?.on ?? isOn(d);
+  switch (kind) {
+    case "light": row.icon = "rowLight"; row.tone = on ? "lueur" : ""; break;
+    case "plug": row.icon = "rowPlug"; row.tone = on ? "accent" : ""; break;
+    case "cover": row.icon = "rowShutter"; break;
+    default: row.icon = symbolOf(d) === "Button" ? "rowButton" : "rowGeneric";
+  }
+  let state = "";
+  if (stale) {
+    row.tone = "warn";
+    row.value = t.small?.text ?? NOT_RESPONDING;
+    row.valueWarn = t.small?.kind === "err";
+    state = row.valueWarn ? "ne répond plus" : "connexion en cours";
+  } else if (kind === "light") {
+    row.control = { type: "switch", on: on === true, tone: "lueur", label: `${who} : ${on ? "allumé" : "éteint"}` };
+    state = on ? "allumé" : "éteint";
+  } else if (kind === "plug") {
+    row.value = on === true && metric(d, "power") ? watts(metric(d, "power").value) : "";
+    row.control = { type: "switch", on: on === true, tone: "ok", label: `${who} : ${on ? "allumée" : "éteinte"}` };
+    state = on ? "allumée" : "éteinte";
+  } else if (kind === "cover") {
+    row.value = t.value ?? "";
+    const open = t.action === "cover-close";
+    const stop = t.action === "cover-stop";
+    row.control = stop
+      ? { type: "cover", action: "cover-stop", icon: "stopSquare", label: `Arrêter ${who}` }
+      : { type: "cover", action: t.action, icon: open ? "arrowDown" : "arrowUp", label: `${open ? "Fermer" : "Ouvrir"} ${who}` };
+    state = row.value.replace(NBSP, " ").toLowerCase();
+  } else {
+    row.value = t.value ?? "";
+    state = row.value;
+  }
+  row.label = `${who}${state ? `, ${state}` : ""} : ouvrir la fiche`;
+  return row;
+}
+
+/** Les pastilles de capteur de l'en-tête, dans l'ordre : alertes (pile faible, ne répond plus), portes,
+ *  humidité (ou, s'il y a plusieurs thermomètres, un relevé nommé par thermomètre). */
+function pillsOf(sensors, { named }) {
+  const alerts = [];
+  const doors = [];
+  const reads = [];
+  const doorCount = sensors.filter((d) => kindOf(d) === "door").length;
+  const thermoCount = sensors.filter((d) => kindOf(d) === "thermo" && !isStale(d)).length;
+  for (const d of sensors) {
+    const door = kindOf(d) === "door";
+    const icon = door ? (symbolOf(d) === "Window" ? "rowWindow" : "rowDoor") : "rowThermo";
+    if (isStale(d)) {
+      const text = d.status?.state === "connecting" ? "Connexion…" : NOT_RESPONDING;
+      alerts.push({ id: d.id, kind: "stale", icon, text: `${d.info.name} · ${text}`, warn: true, label: `${d.info.name} : ${text.toLowerCase().replace("…", "")}` });
+      continue;
+    }
+    if (batteryLow(d)) alerts.push({ id: d.id, kind: "battery", icon: "rowBattery", text: "Pile faible", warn: true, label: `${d.info.name}, pile faible` });
+    if (door) {
+      const open = isOpen(d);
+      if (open == null) continue;
+      const word = openLabel(open);
+      doors.push({
+        id: d.id, kind: "door", icon: open ? "rowDoorOpen" : icon, text: doorCount > 1 ? `${d.info.name} · ${word}` : word, warn: open,
+        label: `${d.info.name}, ${word.toLowerCase()}`,
+      });
+      continue;
+    }
+    const t = temperature(d);
+    const h = metric(d, "humidity");
+    if (named || thermoCount > 1) {
+      const bits = [t == null ? null : temperatureText(t), h ? percentText(h.value) : null].filter(Boolean);
+      if (bits.length) reads.push({ id: d.id, kind: "thermo", icon: "rowThermo", text: `${d.info.name} : ${bits.join(" · ")}`, warn: false, label: `${d.info.name}, ${bits.join(", ").replace(NBSP, " ")}` });
+    } else if (h && !batteryLow(d)) {
+      // Pile faible : le mot remplace l'humidité dans l'en-tête (elle reste dans la fiche), comme sur la maquette.
+      reads.push({ id: d.id, kind: "humidity", icon: "rowHumidity", text: percentText(h.value), warn: false, label: `${d.info.name}, humidité ${Math.round(h.value)} pour cent` });
+    }
+  }
+  return [...alerts, ...doors, ...reads];
+}
+
+/**
+ * Le modèle d'une tuile de pièce. `ids` : ses appareils (hors ponts) ; `average` : la température moyenne de
+ * la pièce (`roomAverages`) ou null ; `named` : « Sans pièce » (pas de moyenne : un relevé nommé par
+ * thermomètre) ; `expectOf(id)` : la commande en cours d'un appareil.
+ */
+export function roomModel(ids, devices, { average = null, named = false, expectOf = () => null, room = null } = {}) {
+  const list = ids.map((id) => devices.get(id)).filter(Boolean);
+  const sensors = list.filter((d) => ["door", "thermo"].includes(kindOf(d))).sort(byNameThenId);
+  const rows = list
+    .filter((d) => !["door", "thermo"].includes(kindOf(d)))
+    .sort((a, b) => ROW_RANK[kindOf(a)] - ROW_RANK[kindOf(b)] || byNameThenId(a, b))
+    .map((d) => rowOf(d, expectOf(d.id), room));
+  return {
+    pills: pillsOf(sensors, { named }),
+    temp: average == null ? null : { text: temperatureText(average), tone: tempClass(average), value: average },
+    rows,
+    lit: rows.some((r) => r.kind === "light" && r.control?.on),
+    alert: list.some(isUnreachable),
+  };
+}
+
+/** Le modèle de la tuile « Ponts » : une rangée par pont, « 3 appareils » en valeur, sans contrôle. */
+export function bridgeRows(ids, devices) {
+  return ids.map((id) => devices.get(id)).filter(Boolean).map((d) => {
+    const n = [...devices.values()].filter((o) => o.info.bridge?.node_id === d.id).length;
+    const stale = isStale(d);
+    const value = stale ? (d.status?.state === "connecting" ? "Connexion…" : NOT_RESPONDING) : `${n} appareil${n > 1 ? "s" : ""}`;
+    return { id: d.id, kind: "bridge", name: d.info.name, icon: "rowBridge", tone: stale ? "warn" : "", value, valueWarn: stale && d.status?.state !== "connecting", control: null, stale, pending: false, label: `${d.info.name}, ${value.replace(NBSP, " ")} : ouvrir la fiche` };
+  }).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase(), "fr"));
+}
+
+/** Une prise ne se coupe pas d'un geste : elle alimente parfois un frigo. Le texte du dialogue de confirmation
+ *  (décision n° 2 : le serveur ne marque aucune prise « sensible » pour l'app web, donc toute prise). */
+export function cutConfirmation(name) {
+  return { title: `Couper ${name} ?`, text: "Ce qui est branché dessus s'arrêtera.", action: "Couper" };
+}
+
+/** Faut-il confirmer avant ce geste ? Couper une prise : oui ; allumer, une lampe, un volet : non. */
+export const needsCutConfirmation = (d, wantOn) => kindOf(d) === "plug" && wantOn === false;
+
+const CAUSES = {
+  thermo: "Le thermomètre n'envoie plus rien : sa pile est peut-être vide ou il est trop loin du Mac.",
+  door: "Le capteur n'envoie plus rien : sa pile est peut-être vide ou il est trop loin du Mac.",
+  cover: "Le volet n'envoie plus rien : il est peut-être éteint ou trop loin du Mac.",
+  light: "La lampe n'envoie plus rien : elle est peut-être éteinte au courant ou trop loin du Mac.",
+  plug: "La prise n'envoie plus rien : elle est peut-être débranchée ou trop loin du Mac.",
+  bridge: "Le pont n'envoie plus rien : il est peut-être éteint ou son réseau ne répond plus.",
+  info: "L'appareil n'envoie plus rien : il est peut-être éteint ou trop loin du Mac.",
+};
+/** Panne d'ensemble (au moins 3 appareils dont 80 % ne répondent plus) : la cause est le Mac, pas l'appareil.
+ *  Phrase propre à l'app web (sans « IPv6 » ni « injoignable »), à ne pas confondre avec la jumelle de
+ *  `protocol::status` (`droppedTogetherPhrase`). */
+export const NETWORK_CAUSE = "Le Mac n'est sans doute plus sur le réseau de la maison : vérifiez son Wi-Fi.";
+
+/** « Ouvert en partie », « Ouverture en cours »… : ce que dit un volet sous sa valeur. */
+function coverNote(d) {
+  if (d.cover_motion === "opening") return "Ouverture en cours";
+  if (d.cover_motion === "closing") return "Fermeture en cours";
+  const p = position(d);
+  return !isAssumedCover(d) && p != null && p > 0 && p < 100 ? "Ouvert en partie" : null;
+}
+
+/**
+ * Le modèle d'une fiche d'appareil. `ctx` : { room, expect, bridge (nom du pont), whole (panne d'ensemble) }.
+ * `head` : la grande valeur (34/700) ; `switch` : l'interrupteur à droite ; `pill` : « Pile faible » ;
+ * `button` : l'action d'un appareil muet ; `buttons` : les boutons d'un volet ; `card` : la rangée à
+ * interrupteur d'une prise ; `chart` : la courbe 24 h d'un thermomètre ; `link` : « Voir toutes les températures ».
+ */
+export function sheetModel(d, { room = null, expect = null, bridge = null, whole = false } = {}) {
+  const kind = kindOf(d);
+  const stale = isStale(d);
+  const t = tileOf(d, expect);
+  const on = expect?.on ?? isOn(d);
+  const m = {
+    id: d.id, name: d.info.name, kind, stale,
+    head: { text: "", warn: false, lit: false, icon: null },
+    sub: "", cause: null, switch: null, pill: null, buttons: null, card: null, chart: false, link: false, note: null, button: null,
+    bridge, tech: techRows(d, room),
+  };
+  const sub = (...parts) => parts.filter(Boolean).join(" · ");
+  if (stale) {
+    const connecting = d.status?.state === "connecting";
+    m.head = { text: connecting ? "Connexion…" : NOT_RESPONDING, warn: !connecting, lit: false, icon: connecting ? null : "alert" };
+    m.sub = sub(room, connecting ? null : unreachableSince(d));
+    if (!connecting) {
+      m.cause = whole ? NETWORK_CAUSE : (CAUSES[kind] ?? CAUSES.info);
+      m.button = { label: "Vérifier maintenant" };
+    }
+    return m;
+  }
+  switch (kind) {
+    case "light":
+      m.head = { text: on ? "Allumé" : "Éteint", warn: false, lit: on === true, icon: null };
+      m.switch = { on: on === true, tone: "lueur", label: `${d.info.name} : ${on ? "allumé" : "éteint"}` };
+      m.sub = sub(room, metric(d, "power") ? watts(metric(d, "power").value).replace(" ", NBSP) : null);
+      break;
+    case "plug": {
+      const p = metric(d, "power");
+      m.head = { text: p ? watts(p.value).replace(" ", NBSP) : on ? "Allumée" : "Éteinte", warn: false, lit: false, icon: null };
+      m.sub = sub(room, "Prise");
+      m.card = { label: on ? "Allumée" : "Éteinte", on: on === true, tone: "ok", ariaLabel: `${d.info.name} : ${on ? "allumée" : "éteinte"}` };
+      break;
+    }
+    case "cover":
+      m.head = { text: (t.value ?? "").replace(" ", NBSP), warn: false, lit: false, icon: null };
+      m.sub = sub(room, coverNote(d));
+      m.buttons = [
+        { action: "cover-open", label: "Ouvrir", icon: "chevUp" },
+        ...(isAssumedCover(d) ? [] : [{ action: "cover-stop", label: "Arrêter", icon: "stopSquare" }]),
+        { action: "cover-close", label: "Fermer", icon: "chevDown" },
+      ];
+      if (isAssumedCover(d)) m.note = `Position ${ASSUMED_NOTE}.`;
+      break;
+    case "thermo": {
+      const tt = temperature(d);
+      const h = metric(d, "humidity");
+      m.head = { text: tt == null ? NO_VALUE : temperatureText(tt), warn: false, lit: false, icon: null };
+      if (t.lowBattery) m.pill = { text: "Pile faible" };
+      m.sub = sub(room, h ? `Humidité ${percentText(h.value)}` : null);
+      m.chart = true;
+      m.link = true;
+      break;
+    }
+    case "door": {
+      const open = isOpen(d);
+      m.head = { text: open == null ? NO_VALUE : openLabel(open), warn: open === true, lit: false, icon: null };
+      if (t.lowBattery) m.pill = { text: "Pile faible" };
+      m.sub = sub(room);
+      break;
+    }
+    default:
+      m.head = { text: t.value ?? "", warn: t.valueWarn, lit: false, icon: null };
+      m.sub = sub(room, t.small?.text);
+  }
+  return m;
+}
+
+function techRows(d, room) {
+  const state = d.status?.state === "online" ? "Répond" : d.status?.state === "connecting" ? "Connexion…" : NOT_RESPONDING;
+  const rows = [
+    ["Pièce", room],
+    ["Type", (d.info.device_types ?? []).join(", ") || null],
+    ["Fabricant", d.info.vendor], ["Produit", d.info.product],
+    ["Nœud", d.id],
+    ["État", state],
+    ["Dernière communication", d.last_seen ? new Date(d.last_seen * 1000).toLocaleString("fr-FR") : null],
+    ["Pile", d.latest.battery ? `${Math.round(d.latest.battery.value)} %${batteryLow(d) ? " (faible)" : ""}` : batteryLow(d) ? "faible" : null],
+    ["Puissance", d.latest.power ? watts(d.latest.power.value) : null],
+    ["Position", position(d) != null ? `${Math.round(position(d))} %` : null],
+  ];
+  return rows.filter(([, v]) => v != null && v !== "");
+}
+
+/**
+ * La courbe 24 h d'une fiche de thermomètre, en coordonnées d'un cadre `w` × `h` : les points (x, y) de la
+ * ligne, le dernier point, et les deux repères (max en haut, min en bas). `points` : [{ at, value }] ; `from`
+ * et `to` : les bornes de temps en secondes. Rien à tracer sous deux points.
+ */
+export function sparkline(points, from, to, { w = 361, h = 140, top = 34, bottom = 96, margin = 4 } = {}) {
+  const pts = (points ?? []).filter((p) => Number.isFinite(p.value) && p.at >= from && p.at <= to).sort((a, b) => a.at - b.at);
+  if (pts.length < 2) return null;
+  const lo = Math.min(...pts.map((p) => p.value));
+  const hi = Math.max(...pts.map((p) => p.value));
+  const span = Math.max(1, to - from);
+  const xy = pts.map((p) => ({
+    x: Math.round((margin + ((p.at - from) / span) * (w - 2 * margin)) * 10) / 10,
+    y: Math.round((hi === lo ? (top + bottom) / 2 : bottom - ((p.value - lo) / (hi - lo)) * (bottom - top)) * 10) / 10,
+  }));
+  return { w, h, top, bottom, lo, hi, last: xy[xy.length - 1], d: xy.map((q, i) => `${i ? "L" : "M"}${q.x} ${q.y}`).join(" "), now: pts[pts.length - 1].value };
+}
+
+/** Une panne d'ensemble : au moins 3 appareils (hors ponts) dont 80 % ne répondent plus au même moment
+ *  (le seuil de `droppedTogether`) ; la fiche d'un appareil muet accuse alors le Mac, pas l'appareil. */
+export function wholeOutage(devices) {
+  const bridges = bridgeIds(devices);
+  const shown = [...devices.values()].filter((d) => !bridges.has(d.id));
+  return droppedTogether(shown.filter(isUnreachable).length, shown.length);
 }

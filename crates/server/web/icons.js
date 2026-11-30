@@ -50,6 +50,8 @@ Object.assign(ICONS, {
   chevron: svg24('<path d="M9 6l6 6-6 6"/>', 2),
   chevronBack: svg24('<path d="M15 6l-6 6 6 6"/>', 2.2),
   chevronDown: svg24('<path d="m6 9 6 6 6-6"/>', 2.5),
+  // Événements : l'horloge qui revient en arrière (rangée de titre de Caméras).
+  history: svg24('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>', 1.75),
   // « ⋯ » : le bouton Réglages de la rangée de titre.
   more: svg24('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>', 1.75),
   person: svg24('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/>', 1.6),
@@ -73,6 +75,28 @@ export function shutterIcon(open) {
   const arrow = open != null && open >= 99 ? '<path d="M10.5 18.5l3.5-3.5 3.5 3.5"/>' : "";
   return svg(`<rect x="5" y="4.5" width="18" height="20" rx="1.5"/><rect x="5" y="4.5" width="18" height="5" rx="1.5" fill="currentColor" fill-opacity=".35"/>${slats.join("")}${arrow}${open == null ? '<path d="M14 17v3" />' : ""}`);
 }
+
+// Pictogrammes des rangées de pièce et des fiches (maquettes Mob-Maison, trait de 1,75, grille de 24).
+Object.assign(ICONS, {
+  rowLight: svg24('<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>', 1.75),
+  rowPlug: svg24('<path d="M12 22v-5"/><path d="M9 8V2M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>', 1.75),
+  rowShutter: svg24('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 8h18M3 13h18M3 18h18"/>', 1.75),
+  rowDoor: svg24('<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><path d="M15 12h.01"/>', 1.75),
+  rowDoorOpen: svg24('<path d="M5 21V4a1 1 0 0 1 1-1h6l5 2v16"/><path d="M3 21h18"/><path d="M13 12h.01"/>', 1.75),
+  rowWindow: svg24('<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M12 3v18M5 12h14"/>', 1.75),
+  rowThermo: svg24('<path d="M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>', 1.75),
+  rowHumidity: svg24('<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>', 1.75),
+  rowBattery: svg24('<path d="M22 14v-4"/><path d="M6 14v-4"/><rect x="2" y="6" width="16" height="12" rx="2"/>', 1.75),
+  rowBridge: svg24('<rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 17h.01M12 14v-4"/><path d="M8.5 7.5a5 5 0 0 1 7 0"/>', 1.75),
+  rowButton: svg24('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/>', 1.75),
+  rowGeneric: svg24('<rect x="5" y="5" width="14" height="14" rx="3"/>', 1.75),
+  arrowDown: svg24('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>', 1.75),
+  arrowUp: svg24('<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>', 1.75),
+  stopSquare: svg24('<rect x="6" y="6" width="12" height="12" rx="1"/>', 1.75),
+  chevUp: svg24('<path d="m18 15-6-6-6 6"/>', 1.75),
+  chevDown: svg24('<path d="m6 9 6 6 6-6"/>', 1.75),
+  chevRight: svg24('<path d="m9 18 6-6-6-6"/>', 1.75),
+});
 
 export function mountIcons(root = document) {
   root.querySelectorAll("[data-ico]").forEach((el) => { el.innerHTML = ICONS[el.dataset.ico] ?? ""; });

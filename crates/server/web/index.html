@@ -20,8 +20,12 @@
 <body>
 <div id="app">
   <header id="topbar" hidden>
+    <div id="back-row" hidden>
+      <button id="back-link" class="back-link" type="button"><span class="ico" data-ico="chevronBack"></span>Caméras</button>
+    </div>
     <h1 id="title">Maison</h1>
     <button id="mode-chip" class="mode-chip" type="button" aria-haspopup="dialog" hidden></button>
+    <button id="events-open" class="more" type="button" aria-label="Événements" hidden><span class="ico" data-ico="history"></span></button>
     <button id="settings-open" class="more" type="button" aria-label="Réglages" aria-haspopup="dialog" hidden><span class="ico" data-ico="more"></span></button>
   </header>
   <div id="alert-slot" hidden></div>

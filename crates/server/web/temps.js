@@ -1,21 +1,60 @@
-// Page Températures : tous les capteurs sur un seul graphique (une courbe par capteur, couleur
-// stable), une légende avec case à cocher (valeur actuelle, minimum, maximum), une durée
-// (1 h, 24 h, 1 semaine) et un curseur au survol ou au toucher. Le choix des courbes et de la
-// durée est gardé dans le localStorage de l'app. Mêmes règles que le client de bureau.
+// Page Températures (refonte mobile) : le choix de la durée (1 h, 24 h, 7 j), un graphique à une courbe par
+// pièce (par thermomètre quand une pièce en a plusieurs), puis la liste par pièce : toucher une rangée
+// masque ou affiche sa courbe. Un curseur au toucher donne les valeurs sur une ligne au-dessus du graphique.
+// Le choix des courbes et de la durée est gardé dans le localStorage de l'app. Mêmes règles de courbe que le
+// client de bureau (charts.js).
 import { cursorLabel, gapThreshold, lineSegments, periodRange, tempChart, valueOnCurve } from "./charts.js";
-import { formatTemperature } from "./tiles.js";
+import { NOT_RESPONDING, formatTemperature, tempClass } from "./tiles.js";
 import { ICONS } from "./icons.js";
 import { adoptLegacyKey } from "./api.js";
 
-const WINDOWS = [
-  { key: "1h", label: "1 h", seconds: 3600 },
-  { key: "24h", label: "24 h", seconds: 86400 },
-  { key: "7d", label: "1 semaine", seconds: 7 * 86400 },
+export const WINDOWS = [
+  { key: "1h", label: "1 h", seconds: 3600, words: "1 heure" },
+  { key: "24h", label: "24 h", seconds: 86400, words: "24 heures" },
+  { key: "7d", label: "7 j", seconds: 7 * 86400, words: "7 jours" },
 ];
 const KEY = "ostal.temps";
 const REFRESH_MS = 60_000;
 const REFRESH_WEEK_MS = 10 * 60_000; // une semaine change peu : relecture toutes les 10 min
 const NONE = "—";
+const NBSP = " ";
+
+/** « 21,8 °C » avec une espace insécable : le chiffre et l'unité ne se séparent jamais à la ligne. */
+export const degrees = (celsius) => formatTemperature(celsius).replace(" ", NBSP);
+
+/** Le nom d'une courbe : la pièce seule quand elle n'a qu'un thermomètre, « Pièce · Nom » quand elle
+ *  en a plusieurs ; sans pièce, le nom de l'appareil. `perRoom` : nombre de thermomètres par pièce. */
+export function seriesName(sensor, perRoom) {
+  if (!sensor.room) return sensor.label;
+  return (perRoom.get(sensor.room) ?? 1) > 1 ? `${sensor.room} · ${sensor.label}` : sensor.room;
+}
+
+/** La ligne 2 d'une rangée : « min 18,2 °C · max 23,1 °C · 46 % » (les morceaux connus seulement). */
+export function subLine({ range, humidity }) {
+  const parts = [];
+  if (range) parts.push(`min ${degrees(range.lo)}`, `max ${degrees(range.hi)}`);
+  if (Number.isFinite(humidity)) parts.push(`${Math.round(humidity)}${NBSP}%`);
+  return parts.join(" · ");
+}
+
+/** Ce que lit un lecteur d'écran pour une rangée : nom, valeur, extrêmes, humidité, et l'effet du toucher. */
+export function rowLabel({ name, stale, current, range, humidity, hidden }) {
+  const parts = [name];
+  if (stale) parts.push(NOT_RESPONDING.toLowerCase());
+  else if (current != null) parts.push(`${formatTemperature(current).replace(" °C", "")} degrés`.replace(".", ","));
+  if (range) parts.push(`minimum ${formatTemperature(range.lo).replace(" °C", "")}`, `maximum ${formatTemperature(range.hi).replace(" °C", "")}`);
+  if (Number.isFinite(humidity)) parts.push(`humidité ${Math.round(humidity)} pour cent`);
+  return `${parts.join(", ")}. ${hidden ? "Courbe masquée : toucher pour l'afficher" : "Courbe affichée : toucher pour la masquer"}`;
+}
+
+/** La phrase du graphique, pour un lecteur d'écran : « Températures sur 24 heures. Salon : de 18,2 à 23,1 °C. » */
+export function chartLabel(windowKey, series) {
+  const w = WINDOWS.find((x) => x.key === windowKey) ?? WINDOWS[1];
+  const each = series
+    .filter((s) => s.range)
+    .map((s) => `${s.name} : de ${formatTemperature(s.range.lo).replace(" °C", "")} à ${degrees(s.range.hi)}.`.replace(NBSP, " "));
+  return `Températures sur ${w.words}. ${each.join(" ")}`.trim();
+}
 
 function loadPrefs() {
   adoptLegacyKey(KEY, "matter-home.temps");
@@ -41,14 +80,12 @@ const make = (tag, className, text) => {
   return node;
 };
 
-// Les identifiants sont des nombres écrits en texte : tri par longueur puis par ordre alphabétique.
-const byId = (a, b) => a.id.length - b.id.length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-
 /**
- * `request(method, path)` lit l'API ; `getSensors()` rend les capteurs actuels :
- * [{ id, label, room, stale, current, mode }].
+ * `request(method, path)` lit l'API ; `getSensors()` rend les thermomètres dans l'ordre du plan :
+ * [{ id, label, room, stale, current, humidity, mode }] ; `getOutside()` rend la rangée « À l'extérieur »
+ * ({ temperature, sub, stale, aria }) ou `null` (l'extension Météo n'a pas de température).
  */
-export function mountTemps(root, { request, getSensors }) {
+export function mountTemps(root, { request, getSensors, getOutside = () => null }) {
   const prefs = loadPrefs();
   let destroyed = false;
   let token = 0;
@@ -58,93 +95,99 @@ export function mountTemps(root, { request, getSensors }) {
   let drawnWidth = 0;
   let cursorT = null;
 
-  // Un capteur garde sa couleur : elle vient de son rang parmi les identifiants.
-  const sensors = getSensors().sort(byId).map((s, i) => ({
-    ...s, colorIndex: (i % 8) + 1, dashed: i >= 8, raw: [], segments: [], mean: [], range: null, gap: 0, error: false,
+  // Une courbe garde sa couleur : elle vient de son rang dans l'ordre du plan.
+  const initial = getSensors();
+  const perRoom = new Map();
+  for (const s of initial) if (s.room) perRoom.set(s.room, (perRoom.get(s.room) ?? 0) + 1);
+  const sensors = initial.map((s, i) => ({
+    ...s, name: seriesName(s, perRoom), colorIndex: (i % 8) + 1, dashed: i >= 8, raw: [], segments: [], range: null, gap: 0, error: false,
   }));
 
   // ---- Structure ----
   const wrap = make("div", "temps");
-  const bar = make("div", "temps-bar");
-  const seg = make("div", "seg");
+  const seg = make("div", "segment");
   seg.setAttribute("role", "group");
   seg.setAttribute("aria-label", "Période");
   const segButtons = WINDOWS.map((w) => {
-    const b = make("button", "", w.label);
+    const b = make("button");
     b.type = "button";
     b.dataset.window = w.key;
+    b.appendChild(make("span", "", w.label));
     b.addEventListener("click", () => { if (prefs.window !== w.key) { prefs.window = w.key; savePrefs(prefs); syncSeg(); hideCursor(); load(true); } });
     seg.appendChild(b);
     return b;
   });
-  const note = make("span", "temps-note muted");
+  const note = make("p", "temps-note");
   note.setAttribute("role", "status");
-  bar.append(seg, note);
   const plot = make("div", "chart-wrap");
   const host = make("div", "chart-host");
   const readout = make("div", "readout");
   readout.classList.add("off");
   readout.setAttribute("aria-hidden", "true");
   plot.append(readout, host);
-  const table = make("table", "legend");
-  const caption = make("caption", "sr-only", "Capteurs de température");
-  const head = make("thead");
-  const headRow = make("tr");
-  for (const [text, cls] of [["Capteur", ""], ["Actuel", ""], ["Min", ""], ["Max", ""]]) { const th = make("th", cls, text); th.scope = "col"; headRow.appendChild(th); }
-  head.appendChild(headRow);
-  const body = make("tbody");
-  table.append(caption, head, body);
-  wrap.append(bar, plot, table);
+  const list = make("div", "list trows");
+  wrap.append(seg, note, plot, list);
   root.appendChild(wrap);
 
+  const outsideRow = make("div", "trow out");
+  const outsideName = make("span", "tname", "À l'extérieur");
+  const outsideVal = make("span", "tval");
+  const outsideSub = make("span", "tsub");
+  outsideRow.append(outsideName, outsideVal, outsideSub);
+  list.appendChild(outsideRow);
+
   for (const s of sensors) {
-    const tr = make("tr");
-    const first = make("td");
-    const label = make("label");
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.checked = !prefs.hidden.has(s.id);
-    box.addEventListener("change", () => {
-      if (box.checked) prefs.hidden.delete(s.id); else prefs.hidden.add(s.id);
+    const row = make("button", `trow s${s.colorIndex}${s.dashed ? " dash" : ""}`);
+    row.type = "button";
+    row.addEventListener("click", () => {
+      if (prefs.hidden.has(s.id)) prefs.hidden.delete(s.id); else prefs.hidden.add(s.id);
       savePrefs(prefs);
       hideCursor();
-      syncLegend();
+      syncRows();
       draw(true);
     });
-    const sw = make("span", `sw s${s.colorIndex}${s.dashed ? " dash" : ""}`);
-    sw.setAttribute("aria-hidden", "true");
-    const name = make("span", "lname");
-    label.append(box, sw, name);
-    first.appendChild(label);
-    s.cells = { tr, box, name, cur: make("td", "num cur"), min: make("td", "num"), max: make("td", "num") };
-    tr.append(first, s.cells.cur, s.cells.min, s.cells.max);
-    body.appendChild(tr);
+    const dot = make("span", "tdot");
+    dot.setAttribute("aria-hidden", "true");
+    s.cells = { row, name: make("span", "tname", s.name), val: make("span", "tval"), sub: make("span", "tsub") };
+    row.append(dot, s.cells.name, s.cells.val, s.cells.sub);
+    list.appendChild(row);
   }
 
   function syncSeg() {
     segButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.window === prefs.window)));
   }
 
-  /** Légende : nom, valeur actuelle (ou « injoignable »), minimum et maximum de la période. */
-  function syncLegend() {
+  /** La liste : pastille de la valeur actuelle (teintée par palier, ou « Ne répond plus » en orange), et la
+   *  ligne des extrêmes et de l'humidité. */
+  function syncRows() {
     for (const s of sensors) {
       const c = s.cells;
-      const off = prefs.hidden.has(s.id);
-      c.tr.classList.toggle("off", off);
-      c.tr.classList.toggle("stale", s.stale);
-      c.name.textContent = s.room && !s.label.includes(s.room) ? `${s.label} (${s.room})` : s.label;
+      const hidden = prefs.hidden.has(s.id);
+      c.row.classList.toggle("off", hidden);
+      c.row.setAttribute("aria-pressed", String(!hidden));
       if (s.stale) {
-        // Injoignable : orange, avec l'icône et le mot (jamais la couleur seule) ; ni min ni max.
+        // Ne répond plus : orange, avec l'icône et le mot (jamais la couleur seule).
         const mark = make("span", "ico");
         mark.innerHTML = ICONS.blocked;
-        c.cur.replaceChildren(mark, "injoignable");
-        c.cur.className = "num cur unreach";
+        c.val.replaceChildren(mark, NOT_RESPONDING);
+        c.val.className = "tval warn";
       } else {
-        c.cur.textContent = s.current == null ? NONE : formatTemperature(s.current);
-        c.cur.className = "num cur";
+        c.val.textContent = s.current == null ? NONE : degrees(s.current);
+        c.val.className = s.current == null ? "tval" : `tval ${tempClass(s.current)}`;
       }
-      c.min.textContent = s.range && !s.stale ? formatTemperature(s.range.lo) : NONE;
-      c.max.textContent = s.range && !s.stale ? formatTemperature(s.range.hi) : NONE;
+      c.sub.textContent = subLine({ range: s.range, humidity: s.humidity });
+      c.sub.hidden = c.sub.textContent === "";
+      c.row.setAttribute("aria-label", rowLabel({ name: s.name, stale: s.stale, current: s.current, range: s.range, humidity: s.humidity, hidden }));
+    }
+    const out = getOutside();
+    outsideRow.hidden = !out;
+    if (out) {
+      outsideVal.textContent = degrees(out.temperature);
+      outsideVal.className = `tval ${tempClass(out.temperature)}`;
+      outsideSub.textContent = out.sub;
+      outsideSub.hidden = out.sub === "";
+      outsideRow.setAttribute("aria-label", out.aria);
+      outsideRow.setAttribute("role", "group");
     }
   }
 
@@ -157,7 +200,6 @@ export function mountTemps(root, { request, getSensors }) {
     for (const s of sensors) {
       s.gap = gapThreshold(s.mode, w.seconds, buckets);
       s.segments = lineSegments(s.raw, start, end, buckets, s.gap);
-      s.mean = s.segments.flat();
       s.range = periodRange(s.raw.filter((p) => p.at >= start));
     }
   }
@@ -191,9 +233,9 @@ export function mountTemps(root, { request, getSensors }) {
     loadedAt = Date.now();
     loadedWindow = prefs.window;
     const failed = sensors.filter((s) => s.error).length;
-    note.textContent = failed ? (failed === sensors.length ? "Historique indisponible." : `Historique indisponible pour ${failed} capteur${failed > 1 ? "s" : ""}.`) : "";
+    note.textContent = failed ? (failed === sensors.length ? "Historique indisponible." : `Historique indisponible pour ${failed} thermomètre${failed > 1 ? "s" : ""}.`) : "";
     process();
-    syncLegend();
+    syncRows();
     draw(true);
   }
 
@@ -202,10 +244,11 @@ export function mountTemps(root, { request, getSensors }) {
     const width = Math.max(280, Math.floor(plot.clientWidth));
     if (!force && width === drawnWidth && chart) return;
     drawnWidth = width;
-    const height = width < 520 ? 260 : width < 1000 ? 300 : 340;
+    const height = width < 1000 ? 300 : 340;
     const w = windowOf();
     const visible = sensors.filter((s) => !prefs.hidden.has(s.id));
     chart = tempChart(visible.map((s) => ({ colorIndex: s.colorIndex, dashed: s.dashed, segments: s.segments })), end - w.seconds, end, { width, height });
+    chart.svg.setAttribute("aria-label", chartLabel(prefs.window, visible));
     const hadFocus = host.contains(document.activeElement);
     host.replaceChildren(chart.svg);
     chart.svg.setAttribute("tabindex", "0");
@@ -217,6 +260,7 @@ export function mountTemps(root, { request, getSensors }) {
     if (cursorT !== null) showCursor(cursorT);
   }
 
+  /** La ligne de valeurs au-dessus du graphique : l'heure, puis « Salon 21,4 °C · Chambre 19,3 °C ». */
   function showCursor(t) {
     if (!chart?.hasData) return;
     const w = windowOf();
@@ -225,20 +269,9 @@ export function mountTemps(root, { request, getSensors }) {
       .filter((s) => !prefs.hidden.has(s.id))
       .map((s) => ({ s, colorIndex: s.colorIndex, value: valueOnCurve(s.segments, cursorT, w.seconds / 200) }));
     chart.cursor.show(cursorT, items);
-    readout.replaceChildren(make("div", "rtime", cursorLabel(cursorT, w.seconds)));
-    for (const { s, value } of items) {
-      const row = make("div", "rrow");
-      const sw = make("span", `sw s${s.colorIndex}${s.dashed ? " dash" : ""}`);
-      row.append(sw, make("span", "rname", s.label), make("span", "rval", value === null ? NONE : formatTemperature(value)));
-      readout.appendChild(row);
-    }
+    const values = items.filter((i) => i.value !== null).map((i) => `${i.s.name} ${degrees(i.value)}`);
+    readout.replaceChildren(make("div", "rtime", cursorLabel(cursorT, w.seconds)), make("div", "rvals", values.length ? values.join(" · ") : NONE));
     readout.classList.remove("off");
-    // À droite du curseur, ou à gauche s'il n'y a pas la place.
-    const box = chart.svg.getBoundingClientRect();
-    const x = (chart.xOf(cursorT) / drawnWidth) * box.width;
-    const room = readout.offsetWidth;
-    const left = x + 12 + room > box.width ? Math.max(0, x - 12 - room) : x + 12;
-    readout.style.left = `${Math.round(left)}px`;
   }
 
   function hideCursor() {
@@ -265,9 +298,10 @@ export function mountTemps(root, { request, getSensors }) {
   function onKey(e) {
     const w = windowOf();
     const stepS = w.seconds / 100;
-    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault();
-      showCursor((cursorT ?? end) + (e.key === "ArrowLeft" ? -stepS : stepS));
+      const back = e.key === "ArrowLeft" || e.key === "ArrowDown";
+      showCursor((cursorT ?? end) + (back ? -stepS : stepS));
     } else if (e.key === "Escape") hideCursor();
   }
 
@@ -284,18 +318,18 @@ export function mountTemps(root, { request, getSensors }) {
   }, REFRESH_MS);
 
   syncSeg();
-  syncLegend();
+  syncRows();
   load(true);
 
   return {
-    /** Valeurs en direct (actuelle, injoignable) : la légende seule, sans refaire les courbes. */
+    /** Valeurs en direct (actuelle, ne répond plus, humidité, météo) : la liste seule, sans refaire les courbes. */
     refreshLive() {
       const live = new Map(getSensors().map((s) => [s.id, s]));
       for (const s of sensors) {
         const l = live.get(s.id);
-        if (l) { s.stale = l.stale; s.current = l.current; s.mode = l.mode ?? s.mode; }
+        if (l) { s.stale = l.stale; s.current = l.current; s.humidity = l.humidity; s.mode = l.mode ?? s.mode; }
       }
-      syncLegend();
+      syncRows();
     },
     destroy() {
       destroyed = true;

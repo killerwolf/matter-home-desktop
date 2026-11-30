@@ -128,17 +128,20 @@ function seedPlan() {
     floors: [{
       id: "1",
       name: "Rez-de-chaussée",
+      // La disposition de Mob-Plan (un cadre de 361 × 639) : un salon en haut sur toute la largeur, la cuisine et
+      // l'entrée au milieu, la chambre en bas ; 1 unité = 32,7 pt. Le plan ajusté remplit alors le cadre.
       rooms: [
-        { id: "1", name: "Salon", x: 0, y: 0, w: 5, h: 4 },
-        { id: "2", name: "Cuisine", x: 5, y: 0, w: 3, h: 4 },
-        { id: "3", name: "Entrée", x: 0, y: 4, w: 3, h: 2.5 },
-        { id: "4", name: "Chambre", x: 3, y: 4, w: 5, h: 2.5 },
+        { id: "1", name: "Salon", x: 0, y: 0, w: 10, h: 6.42 },
+        { id: "2", name: "Cuisine", x: 0, y: 6.42, w: 4.9, h: 6.12 },
+        { id: "3", name: "Entrée", x: 4.9, y: 6.42, w: 5.1, h: 6.12 },
+        { id: "4", name: "Chambre", x: 0, y: 12.54, w: 10, h: 5.96 },
       ],
       items: [
-        item(1, "1", 1.5, 1.5), item(2, "2", 3.5, 1), item(3, "3", 4.5, 3.5),
-        item(4, "4", 6, 1.5), item(5, "5", 7.5, 2.5),
-        item(6, "6", 1, 5.5),
-        item(7, "7", 4.5, 5), item(8, "8", 7, 5.5),
+        item(1, "1", 2.2, 2.9), item(2, "2", 5, 2.9), item(3, "3", 7.8, 2.9),
+        item(4, "4", 1.5, 9.1), item(5, "5", 3.5, 9.1),
+        item(6, "6", 6.3, 9.1),
+        { id: "9", kind: { type: "Camera", camera_id: camId(1), range: 0.5, fov: 90, shape: "Cone" }, x: 8.6, y: 9.1, rotation: 0 },
+        item(7, "7", 2.9, 15.4), item(8, "8", 7.2, 15.4),
       ],
     }],
     shutters: [],
@@ -200,7 +203,7 @@ function seedState(scenario, nowMs = Date.now()) {
     plan,
     cameras,
     mode: "present",
-    events: scenario === "sans-evenement" ? [] : seedEvents(nowMs),
+    events: scenario === "sans-evenement" ? [] : seedEvents(now),
     presence: [{ name: "Hamdi", me: true, state: "home" }, { name: "Léa", me: false, state: "away", since: parisClock(nowMs, 0, 17, 20) }],
     phones: { linked: true, box_link: "ok", mine: null, free: ["iPhone de Hamdi", "Pixel 8", "Téléphone inconnu"] },
     weather: scenario === "meteo"
@@ -461,6 +464,10 @@ export function start({ port = 0, scenario = "normal", quiet = true, web = WEB }
       setMotion(d, opening ? "opening" : "closing");
       later(700, () => { setReading(d, "position", opening ? 100 : 0); setMotion(d, "stopped"); });
       return sendJson(res, 204);
+    }
+    if (method === "POST" && (m = /^\/api\/devices\/(\d+)\/retry$/.exec(pathname))) {
+      // « Vérifier maintenant » : le serveur accepte, l'appareil ne revient pas (la fiche reste « Ne répond plus »).
+      return dev(m[1]) ? sendJson(res, 202) : apiError(res, 404, "not_found", "Appareil inconnu.");
     }
     if (method === "GET" && (m = /^\/api\/devices\/(\d+)\/history$/.exec(pathname))) {
       if (!dev(m[1])) return apiError(res, 404, "not_found", "Appareil inconnu.");

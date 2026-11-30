@@ -2,7 +2,7 @@
 // Les phrases de la météo extérieure et des extensions.
 import assert from "node:assert/strict";
 import {
-  ON_THE_MAC, activeValue, bboxStatusText, errorText, readingParts, somfyLastError, somfyStatusText, stateLabel, weatherCard, weatherStatusText,
+  ON_THE_MAC, activeValue, bboxStatusText, errorText, readingParts, somfyLastError, outsideRow, somfyStatusText, stateLabel, weatherCard, weatherStatusText,
 } from "./extensions.js";
 
 const at = Date.UTC(2026, 10, 27, 13, 30) / 1000;
@@ -27,7 +27,7 @@ const reading = { temperature: 7.4, humidity: 82, pressure: 1013.6, at };
   const ok = weatherCard({ enabled: true, place: "Lyon", reading, failing: false });
   assert.equal(ok.stale, false);
   assert.match(ok.note, /^Relevé à \d\d:\d\d$/);
-  assert.match(ok.aria, /^Dehors : 7,4/);
+  assert.match(ok.aria, /^À l'extérieur : 7,4/);
   const stale = weatherCard({ enabled: true, place: "Lyon", reading, failing: true });
   assert.equal(stale.stale, true);
   assert.match(stale.note, /^Dernier relevé à \d\d:\d\d : Open-Meteo ne répond pas$/);
@@ -98,3 +98,17 @@ assert.equal(activeValue([]), "Aucune active");
 assert.equal(activeValue([{ enabled: false }, { enabled: false }]), "Aucune active");
 assert.equal(activeValue([{ enabled: true }, { enabled: false }]), "1 active");
 assert.equal(activeValue([{ enabled: true }, { enabled: true }, { enabled: false }]), "2 actives");
+
+// La rangée « À l'extérieur » de Températures : seulement avec une température ; sinon rien.
+{
+  const on = { enabled: true, place: "Lyon", reading, failing: false };
+  const row = outsideRow(on);
+  assert.equal(row.temperature, 7.4);
+  assert.match(row.sub, /^82\s%\s·\s1\s?014\shPa$/);
+  assert.equal(row.stale, false);
+  assert.match(row.aria, /^À l'extérieur : 7,4/);
+  assert.equal(outsideRow(null), null);
+  assert.equal(outsideRow({ enabled: false, reading }), null);
+  assert.equal(outsideRow({ enabled: true, reading: { humidity: 55, at } }), null, "sans température : aucune rangée");
+  assert.match(outsideRow({ ...on, failing: true }).sub, /Dernier relevé à \d\d:\d\d/);
+}

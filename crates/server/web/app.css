@@ -269,22 +269,6 @@ button.row:active, a.row:active { background-color: var(--color-state-hover); }
 #sheet-body > * { flex: none; }
 #sheet-body h3 { margin: var(--web-gap) 0 4px; font-size: var(--fs-foot); font-weight: var(--font-weight-strong); color: var(--color-text-secondary); }
 #sheet-body p { margin: 0 0 8px; }
-.sheet-value { font-size: var(--fs-large-title); font-weight: var(--font-weight-strong); line-height: 1.206; }
-.sheet-value.warn { color: var(--color-warn); }
-.sheet-value.lit { color: var(--color-lueur-text); }
-.sheet-sub { margin-top: 4px; font-size: var(--fs-foot); }
-.range { font-size: var(--fs-caption); margin: var(--web-gap) 0 4px; }
-details { margin-top: var(--web-gap); border-top: var(--web-line) solid var(--color-line); }
-summary {
-  min-height: var(--web-control-h); display: flex; align-items: center; justify-content: space-between;
-  font-size: var(--fs-sub); list-style: none; cursor: pointer;
-}
-summary::-webkit-details-marker { display: none; }
-summary::after { content: "›"; color: var(--color-text-secondary); font-size: 22px; line-height: 1; transition: none; }
-details[open] > summary::after { transform: rotate(90deg); }
-dl.tech { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--web-gap); margin: 0 0 var(--web-gap); font-size: var(--fs-foot); }
-dl.tech dt { color: var(--color-text-secondary); }
-dl.tech dd { margin: 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) {
   #sheet:not([hidden]) { animation: sheet-in 0.22s ease-out; }
   #sheet.settling { transition: transform 0.16s ease-out; }
@@ -382,243 +366,180 @@ dl.tech dd { margin: 0; overflow-wrap: anywhere; }
 .request-actions { display: flex; gap: 8px; }
 .request-actions button { flex: 1; width: auto; }
 
-/* ---- LOT 2 (tuiles de pièce) : cartes d'avant la refonte, sur deux colonnes ---- */
-.rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--web-gap); align-items: start; }
-@media (max-width: 599px) {
-  .rooms > .room:last-child:nth-child(odd) { grid-column: 1 / -1; }
-}
-/* Plus large (iPad, ordinateur) : la grille remplit la largeur et les ponts ont une carte double. */
-@media (min-width: 600px) {
-  .rooms { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-  .rooms > .room.bridges { grid-column: span 2; }
-}
-.room {
-  display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px;
-  background: var(--color-surface); border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius);
-}
-/* Une lampe allumée : la teinte Lueur. Un appareil injoignable : la bordure orange, à regarder. */
-.room.lit { background: color-mix(in srgb, var(--color-lueur) calc(var(--tile-on-tint-alpha) * 100%), var(--color-surface)); }
-.room.alert { border: 1.5px solid var(--color-warn); padding: calc(10px - 0.5px) calc(12px - 0.5px); }
-.room-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 6px; min-width: 0; }
-.room-head h3 { margin: 0; flex: 1 1 auto; min-width: 0; font-size: var(--font-size-title); font-weight: var(--font-weight-strong); overflow-wrap: anywhere; }
-/* L'étage, quand la maison en a plusieurs, sous le nom de la pièce. */
-.room-head .note { order: 3; flex-basis: 100%; color: var(--color-text-secondary); font-size: var(--font-size-caption); }
-/* La température moyenne de la pièce, à côté de son nom (aucun fond : le mot et le chiffre suffisent). */
-.pill { flex: none; font-size: var(--web-font-small); color: var(--color-text-secondary); white-space: nowrap; }
-.pill.t16, .pill.t18, .pill.t20, .pill.t22, .pill.t24 { color: var(--color-text-secondary); }
+/* === Températures, caméras, plan (lot 3) ===
+   Maquettes : Mob-Temperatures(-etats), Mob-Cameras(-etats), Mob-Camera-grand, Mob-Evenements, Mob-Plan.
+   Cotes de GABARIT-MOBILE.md ; couleurs par les jetons seulement. */
 
-.tile {
-  position: relative; text-align: left; width: 100%; min-height: 44px; padding: 4px 0;
-  display: grid; grid-template-columns: 18px minmax(0, 1fr); align-content: center; column-gap: 8px;
-  background: none; border: 0; border-radius: 6px; color: var(--color-text); font-size: var(--web-font);
-  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-}
-.tile:active { background: var(--color-state-hover); }
-.tile .icon { grid-row: 1 / span 2; align-self: start; margin-top: 1px; width: 18px; height: 18px; color: var(--color-text-secondary); }
-.tile .icon svg { width: 100%; height: 100%; display: block; }
-/* Le nom sur une seule ligne (points de suspension), la valeur en dessous : jamais de nom coupé mot par mot. */
-.tile .name { grid-column: 2; min-width: 0; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile .value { grid-column: 2; min-width: 0; font-weight: var(--font-weight-strong); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; line-height: 1.25; }
-.tile .value .ico { display: none; width: 14px; height: 14px; }
-.tile .small { grid-column: 2; font-size: var(--font-size-caption); color: var(--color-text-secondary); line-height: 1.2; }
-.tile .small:empty { display: none; }
-.tile .small.warn { color: var(--color-warn); }
-.tile .small.err { color: var(--color-warn); }
-.tile.lit .icon, .tile.lit .value { color: var(--color-lueur-text); }
-.tile .icon.warn, .tile .value.warn { color: var(--color-warn); }
-.tile .value.off { color: var(--color-text-secondary); }
-/* Injoignable : orange (jamais rouge), avec l'icône et le mot. */
-.tile.unreach .icon, .tile.unreach .value { color: var(--color-warn); }
-.tile.unreach .value .ico { display: inline-block; }
-.tile.pending { outline: 2px solid var(--color-accent-text); outline-offset: 1px; }
-.tile.pending .value { opacity: 0.6; }
-.bridges .tile .value { font-weight: var(--font-weight-normal); color: var(--color-text-secondary); }
-.section-title { display: flex; flex-wrap: wrap; gap: 0 var(--web-gap); margin: 0; }
-/* Dernières valeurs connues : la maison ne répond pas, les cartes s'atténuent. */
-.rooms.stale { opacity: 0.55; }
+/* Un état vide, au centre du contenu : « Aucun thermomètre / Ajoutez-en sur le Mac. » */
+.empty-state { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 0 40px; text-align: center; }
+.empty-state strong { font-weight: var(--font-weight-strong); }
+.empty-state p { margin: 0; color: var(--color-text-secondary); }
+.empty { text-align: center; color: var(--color-text-secondary); padding: var(--space-xl) 0; margin: 0; }
 
-/* ---- LOT 4 : Températures ---- */
+/* Le segment : 44 pt de zone de toucher, 36 pt visibles (C-06), des cases de 32 pt. Durée de Températures,
+   étages du Plan (à partir de deux étages). */
+.segment { flex: none; position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: 44px; padding: 0 2px; }
+.segment::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 36px; border: var(--web-line) solid var(--color-control-line); border-radius: 12px; background: var(--color-bg); }
+.segment button { position: relative; height: 44px; min-width: 0; padding: 0; display: flex; align-items: center; border: 0; border-radius: 0; background: transparent; color: var(--color-text-secondary); font-size: var(--fs-body); }
+.segment button span { flex: 1; min-width: 0; height: 32px; padding: 0 8px; display: flex; align-items: center; justify-content: center; border-radius: 9px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.segment button[aria-pressed="true"] { color: var(--color-accent-text); font-weight: var(--font-weight-strong); }
+.segment button[aria-pressed="true"] span { background: var(--color-accent-soft); }
+
+/* ---- Températures ---- */
 .temps { display: flex; flex-direction: column; gap: var(--web-gap); }
-.temps-bar { display: flex; flex-direction: column; gap: 4px; }
-.temps-note { font-size: 12px; min-height: 0; }
+.temps-note { margin: 0; font-size: var(--fs-foot); line-height: 1.385; color: var(--color-text-secondary); }
 .temps-note:empty { display: none; }
-/* Le choix de la durée : un bloc segmenté, des boutons de 44 px. */
-.seg { display: flex; border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius); overflow: hidden; background: var(--color-surface); }
-.seg button {
-  flex: 1; min-height: var(--web-control-h); padding: 0 var(--space-md); margin: 0;
-  border: 0; border-left: var(--web-line) solid var(--color-line); border-radius: 0; background: var(--color-surface); color: var(--color-text); font-size: 15px;
-}
-.seg button:first-child { border-left: 0; }
-.seg button[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent-text); font-weight: var(--font-weight-strong); }
-.chart-wrap { position: relative; background: var(--color-surface); border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius); overflow: hidden; }
+.chart-wrap { position: relative; }
 .chart-host { line-height: 0; }
 .chart { width: 100%; height: auto; display: block; }
 .tchart { touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
-.tchart:focus-visible { outline: 2px solid var(--color-accent-text); outline-offset: -2px; }
-.chart text { fill: var(--color-text-secondary); font-size: 11px; font-family: var(--font-family); }
+.tchart:focus-visible { outline: 2px solid var(--color-accent-text); outline-offset: 2px; }
+.chart text { fill: var(--color-text-secondary); font-size: 12px; font-family: var(--font-family); }
+.chart .plotbg { fill: var(--color-surface); }
 .chart .dot { stroke: none; fill: var(--series); }
 .chart .grid { stroke: var(--color-line); stroke-width: 1; }
-.chart .line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .line { fill: none; stroke: var(--series); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .chart .line.dash { stroke-dasharray: 6 3; }
-.chart .cursor { stroke: var(--color-text-secondary); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
-.readout {
-  position: absolute; top: 8px; z-index: 2; min-width: 120px; max-width: 70%;
-  padding: 6px 8px; background: var(--color-surface); border: var(--web-line) solid var(--color-line); border-radius: 6px;
-  font-size: 12px; pointer-events: none;
-}
+.chart .cursor { stroke: var(--color-text-secondary); stroke-width: 1; pointer-events: none; }
+/* Le curseur : deux lignes (l'heure, puis « Salon 21,4 °C · Chambre 19,3 °C ») posées sur le haut du graphique,
+   sans pousser ce qui suit : rien ne bouge sous le doigt. */
+.readout { position: absolute; z-index: 2; left: 0; right: 0; top: 0; padding: 8px 12px; border-radius: 12px; background: var(--color-surface); border: var(--web-line) solid var(--color-line); pointer-events: none; }
 .readout.off { visibility: hidden; }
-/* Sur un téléphone, l'infobulle est une ligne au-dessus du graphique : elle ne cache aucune courbe. */
-@media (max-width: 599px) {
-  .readout { position: static; max-width: none; min-height: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; border-width: 0 0 var(--web-line) 0; border-radius: 0; }
-  .readout .rtime { margin: 0; }
-  .readout .rname { flex: none; max-width: 9em; }
+.readout .rtime { font-size: var(--fs-sub); line-height: 1.333; color: var(--color-text-secondary); }
+.readout .rvals { overflow-wrap: anywhere; }
+/* La liste par pièce : une rangée de 64 pt par thermomètre ; toucher masque ou affiche la courbe. */
+.trows { flex: none; }
+.trow {
+  width: 100%; min-height: 52px; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; column-gap: 12px; align-items: center;
+  padding: 6px 12px; border: 0; border-radius: 0; background-color: transparent; color: var(--color-text); text-align: left; font: inherit;
 }
-.readout .rtime { font-weight: var(--font-weight-strong); margin-bottom: 2px; }
-.readout .rrow { display: flex; align-items: center; gap: 6px; }
-.readout .rname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.readout .rval { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sw { flex: none; width: 14px; height: 4px; border-radius: 2px; background: var(--series); }
-.sw.dash { background: repeating-linear-gradient(90deg, var(--series) 0 4px, transparent 4px 6px); }
-/* La légende est un tableau : Capteur, Actuel, Min, Max ; une ligne de 44 px par capteur. */
-.legend { width: 100%; border-collapse: collapse; font-size: var(--web-font-small); }
-.legend th { height: 24px; padding: 0 0 0 8px; text-align: right; font-size: var(--font-size-caption); font-weight: var(--font-weight-strong); color: var(--color-text-secondary); }
-.legend th:first-child { padding-left: 0; text-align: left; }
-.legend td { height: var(--web-control-h); padding: 0 0 0 8px; border-top: var(--web-line) solid var(--color-surface-alt); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
-.legend td.cur { color: var(--color-text); font-weight: var(--font-weight-strong); }
-.legend td:first-child { padding: 0; text-align: left; white-space: normal; width: 100%; }
-.legend label { display: flex; align-items: center; gap: 8px; min-height: var(--web-control-h); cursor: pointer; }
-.legend input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent); }
-.legend .lname { min-width: 0; overflow-wrap: anywhere; font-weight: var(--font-weight-strong); color: var(--color-text); }
-.legend tr.off .lname, .legend tr.off .sw, .legend tr.off td.num { opacity: 0.45; }
-/* Une ligne injoignable garde son contraste plein : orange, avec l'icône et le mot. */
-.legend td.unreach { color: var(--color-warn); font-weight: var(--font-weight-strong); }
-.legend td.unreach .ico { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
+button.trow:active { background-color: var(--color-state-hover); }
+.trow .tdot { width: 12px; height: 12px; border-radius: 50%; background: var(--series); }
+.trow.off .tdot { background: transparent; box-shadow: inset 0 0 0 2px var(--series); }
+.trow .tname { min-width: 0; font-weight: var(--font-weight-strong); overflow-wrap: anywhere; }
+.trow .tval { height: 32px; padding: 0 10px; display: inline-flex; align-items: center; gap: 4px; border-radius: 16px; font-size: var(--fs-title3); line-height: 1.25; font-weight: var(--font-weight-strong); white-space: nowrap; }
+.trow .tval.warn { padding: 0 0 0 10px; color: var(--color-warn); font-size: var(--fs-sub); }
+.trow .tval .ico { width: 16px; height: 16px; }
+.trow .tsub { grid-column: 2 / 4; font-size: var(--fs-sub); line-height: 1.333; color: var(--color-text-secondary); }
+.trow.off .tname, .trow.off .tval, .trow.off .tsub { opacity: 0.45; }
+.trow.out { grid-template-columns: minmax(0, 1fr) auto; }
+.trow.out .tsub { grid-column: 1 / 3; }
+/* La pastille de température : le palier à 28 %, comme la teinte des pièces du plan. */
+.tval.t16 { background: color-mix(in srgb, var(--temp-16) calc(var(--temp-fill-alpha) * 100%), transparent); }
+.tval.t18 { background: color-mix(in srgb, var(--temp-18) calc(var(--temp-fill-alpha) * 100%), transparent); }
+.tval.t20 { background: color-mix(in srgb, var(--temp-20) calc(var(--temp-fill-alpha) * 100%), transparent); }
+.tval.t22 { background: color-mix(in srgb, var(--temp-22) calc(var(--temp-fill-alpha) * 100%), transparent); }
+.tval.t24 { background: color-mix(in srgb, var(--temp-24) calc(var(--temp-fill-alpha) * 100%), transparent); }
 @media (min-width: 1000px) {
   .temps { display: grid; grid-template-columns: minmax(0, 1fr) 400px; align-items: start; }
-  .temps-bar { grid-column: 1 / -1; }
+  .temps .segment, .temps .temps-note { grid-column: 1 / -1; }
 }
-.empty { text-align: center; color: var(--color-text-secondary); padding: var(--space-xl) 0; margin: 0; }
 
-/* ---- LOT 5 : Plan ---- */
-/* ---- Plan (lecture seule) ----
-   Le plan occupe l'écran sous la barre du haut, au-dessus de la légende et des onglets ; le SVG
-   reçoit tous les gestes (touch-action: none) : un doigt déplace, deux doigts pincent. */
-.plan {
-  display: flex; flex-direction: column; gap: 10px;
-  --plan-max: calc(100dvh - var(--web-head-h) - env(safe-area-inset-top) - var(--web-tab-h) - env(safe-area-inset-bottom) - 2 * var(--web-gap));
-  max-height: var(--plan-max);
-}
-#view:has(> .plan) { padding-bottom: calc(var(--web-tab-h) + env(safe-area-inset-bottom) + var(--web-gap)); }
-.plan-bar { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px var(--web-gap); }
-.plan-bar .seg { flex: none; }
-.plan-bar .seg button { min-width: 60px; flex: none; padding: 0 12px; white-space: nowrap; min-height: var(--web-control-h); }
-.plan-bar .tools { display: flex; gap: 6px; margin-left: auto; }
-.plan-bar .tools button {
-  width: var(--web-control-h); height: var(--web-control-h); padding: 0; display: flex; align-items: center; justify-content: center;
-  border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius); background: var(--color-surface); color: var(--color-text);
-}
-.plan-bar .tools svg { width: 20px; height: 20px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-/* Hauteur posée par plan.js d'après le plan ajusté ; bornée ici (le bas laisse la place à la barre et à la légende). */
-.plan-stage { flex: 0 1 auto; position: relative; min-height: 160px; max-height: calc(var(--plan-max) - var(--web-control-h) - 56px); overflow: hidden; background: var(--color-surface); border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius); }
-.plan-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
-.plan-svg:active { cursor: grabbing; }
-.plan-svg:focus-visible, .plan .pi:focus-visible { outline: 2px solid var(--color-accent-text); outline-offset: -2px; }
-.plan-empty { margin: 0; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: var(--space-xl) var(--web-gap); font-size: var(--web-font-small); }
-.plan .proom { fill: var(--color-no-sensor); stroke: var(--color-text-secondary); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: miter; }
-.plan .proom.t16 { fill: color-mix(in srgb, var(--temp-16) calc(var(--temp-fill-alpha) * 100%), var(--color-surface)); }
-.plan .proom.t18 { fill: color-mix(in srgb, var(--temp-18) calc(var(--temp-fill-alpha) * 100%), var(--color-surface)); }
-.plan .proom.t20 { fill: color-mix(in srgb, var(--temp-20) calc(var(--temp-fill-alpha) * 100%), var(--color-surface)); }
-.plan .proom.t22 { fill: color-mix(in srgb, var(--temp-22) calc(var(--temp-fill-alpha) * 100%), var(--color-surface)); }
-.plan .proom.t24 { fill: color-mix(in srgb, var(--temp-24) calc(var(--temp-fill-alpha) * 100%), var(--color-surface)); }
-.plan .plabel, .plan .pval, .plan .pname {
-  font-family: var(--font-family); fill: var(--color-text); pointer-events: none;
-  paint-order: stroke; stroke: var(--color-surface); stroke-width: 3px; stroke-linejoin: round;
-}
-.plan .plabel { font-size: 13px; font-weight: var(--font-weight-strong); }
-/* Le nom court est toujours visible sous le pictogramme, la valeur dessous. */
-.plan .pname { font-size: 12px; font-weight: var(--font-weight-strong); }
-.plan .pval { font-size: 11px; fill: var(--color-text-secondary); }
-.plan .pi { cursor: pointer; }
-.plan .pi.decor { cursor: default; opacity: 0.7; }
-.plan .pi.decor.shuttered { cursor: pointer; opacity: 1; }
-.plan .pi.decor.shuttered.dim { opacity: 0.55; }
-.plan .pi.decor.shuttered.shut .pbg { stroke-width: 2.5; }
-.plan .pi.dim { opacity: 0.55; }
-.plan .phit { fill: transparent; } /* cible tactile de 48 px, de taille fixe quel que soit le zoom des pictogrammes */
-.plan .pbg { fill: var(--color-surface); stroke: var(--color-text-secondary); stroke-width: 1.5; }
-.plan .pico { color: var(--color-text); }
-.plan .pi.lit .pbg { fill: var(--color-lueur); stroke: var(--color-lueur-text); }
-.plan .pi.lit .pico { color: var(--color-on-lueur); }
-.plan .pi.lit .pval { fill: var(--color-lueur-text); font-weight: var(--font-weight-strong); }
-.plan .pi.warn .pbg { stroke: var(--color-warn); }
-.plan .pi.warn .pico { color: var(--color-warn); }
-.plan .pi.warn .pval { fill: var(--color-warn); }
-/* Injoignable : orange (jamais rouge), bordure de 2 px, le mot sous le nom. */
-.plan .pi.err .pbg { stroke: var(--color-warn); stroke-width: 2; }
-.plan .pi.err .pico { color: var(--color-warn); }
-.plan .pi.err .pval { fill: var(--color-warn); font-weight: var(--font-weight-strong); }
-.plan .pi:active .pbg { fill: var(--color-state-hover); }
-.plan .pfov { fill: var(--color-accent); fill-opacity: 0.14; stroke: var(--color-accent); stroke-opacity: 0.5; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
-.plan-legend { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12px; line-height: 1.4; color: var(--color-text-secondary); }
-.plan-legend span { display: flex; align-items: center; gap: 6px; }
-.plan-legend i { width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; background: var(--color-surface); border: 2px solid var(--color-warn); }
-.plan-legend i.on { background: var(--color-lueur); border: 1px solid var(--color-lueur-text); }
-.plan-legend i.tint { border-radius: 3px; border: 1px solid var(--color-text-secondary); background: color-mix(in srgb, var(--temp-22) calc(var(--temp-fill-alpha) * 100%), var(--color-surface)); }
-
-
-/* ---- LOT 4 : Caméras et événements ---- */
-.cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--web-gap); }
-.cam {
-  position: relative; overflow: hidden; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--web-radius);
-  background: var(--color-video-bg); color: var(--color-video-text);
-}
-.cam.ok { cursor: pointer; }
+/* ---- Caméras ---- */
+.cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--web-gap); }
+.cam { --cam-scrim: color-mix(in srgb, var(--color-bg) 60%, transparent); position: relative; overflow: hidden; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--web-radius-group); background: var(--color-video-bg); color: var(--color-on-accent); }
 .cam canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
-/* Le nom en haut à gauche, sur un fond sombre ; l'état (Éteinte, Connexion…) au centre. */
-.cam .cap { position: absolute; left: 10px; top: 10px; max-width: calc(100% - 64px); padding: 4px 8px; border-radius: 6px; display: flex; flex-direction: column; background: color-mix(in srgb, var(--color-video-bg) 72%, transparent); font-size: 15px; font-weight: var(--font-weight-strong); color: var(--color-on-accent); }
-.cam .cap-state { font-size: var(--font-size-caption); font-weight: var(--font-weight-normal); }
-.cam .cap-state:empty { display: none; }
-.cam .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 40px var(--web-gap) var(--web-gap); font-size: var(--web-font-small); pointer-events: none; }
-/* Icône en surimpression : plein écran (⤢) sur la vignette, quitter (⤡) en plein écran. */
-.cam-fs {
-  position: absolute; top: 0; right: 0; width: var(--web-control-h); height: var(--web-control-h);
-  display: flex; align-items: center; justify-content: center; padding: 0;
-  background: none; color: var(--color-on-accent); border: 0; border-radius: 0;
+/* Rien au centre, sauf « Connexion… » ou « Reconnexion… » ; l'état durable est au pied. */
+.cam .msg { position: absolute; left: 0; right: 0; top: 0; bottom: 44px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: var(--fs-sub); line-height: 1.333; color: var(--color-video-text); pointer-events: none; }
+.cam .cap { position: absolute; left: 0; right: 0; bottom: 0; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px; background: var(--cam-scrim); pointer-events: none; }
+.cam .cap strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-weight-strong); color: var(--color-on-accent); }
+.cam .cap-state { flex: none; font-size: var(--fs-sub); line-height: 1.333; color: var(--color-text-secondary); }
+.cam .cap-state[data-tone="ok"] { color: var(--color-ok); }
+.cam .cap-state[data-tone="warn"] { color: var(--color-warn); }
+.cam.warn::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--color-warn); border-radius: inherit; pointer-events: none; }
+/* Thème clair : le pied est une bande de la surface (les teintes des jetons clairs ne se lisent pas sur du noir). */
+@media (prefers-color-scheme: light) {
+  .cam { --cam-scrim: var(--color-surface); }
+  .cam .cap strong { color: var(--color-text); }
 }
-.cam-fs svg { width: 22px; height: 22px; display: block; }
-.cam-fs:focus-visible { outline: 2px solid var(--color-video-text); outline-offset: -2px; }
-.cam.full { aspect-ratio: auto; width: 100%; height: 100%; border-radius: 0; cursor: default; }
+/* La vignette entière s'ouvre : un vrai bouton, nommé (« Garage, En direct : ouvrir en grand »). */
+.cam-open { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; }
+.cam-open:focus-visible { outline: 2px solid var(--color-accent-text); outline-offset: -2px; }
+/* « ‹ Caméras » : seulement en grand. */
+.cam-fs { display: none; }
+.cam.full { aspect-ratio: auto; width: 100%; height: 100%; border-radius: 0; }
 .cam.cssfull { position: fixed; inset: 0; z-index: 30; width: 100vw; height: 100vh; height: 100dvh; }
-.cam.full .cam-fs { top: env(safe-area-inset-top); right: env(safe-area-inset-right); }
-.cam.full .cap { top: calc(env(safe-area-inset-top) + 10px); left: calc(env(safe-area-inset-left) + 10px); }
+.cam.full .cam-open { display: none; }
+.cam.full .cam-fs {
+  position: absolute; z-index: 1; display: inline-flex; align-items: center; gap: 2px; height: var(--web-control-h); padding: 0 16px 0 8px;
+  left: max(12px, calc(env(safe-area-inset-left) - 8px)); top: max(12px, env(safe-area-inset-top));
+  border: 0; border-radius: 22px; background: var(--cam-scrim); color: var(--color-accent-text);
+  font-size: var(--fs-body); font-weight: var(--font-weight-strong);
+}
+.cam-fs .ico { width: 22px; height: 22px; }
+.cam-fs:focus-visible { outline: 2px solid var(--color-video-text); outline-offset: 2px; }
+.cam.full .cap { min-height: calc(44px + env(safe-area-inset-bottom)); padding: 0 max(12px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px, env(safe-area-inset-left)); }
+.cam.full .msg { bottom: calc(44px + env(safe-area-inset-bottom)); }
 .banner { background: var(--color-banner-warn); color: var(--color-text); padding: 10px 14px; margin: 0; border-radius: var(--web-radius); }
 .banner.info { background: var(--color-banner-info); }
 
-@media (prefers-reduced-motion: no-preference) {
-  .tile, #tabs a { transition: background-color 0.12s; }
+/* ---- Événements : « ‹ Caméras », grand titre, rangées de 72 pt ---- */
+#topbar.sub { position: static; flex-wrap: wrap; }
+#back-row { flex: 0 0 calc(100% + 12px); height: var(--web-control-h); display: flex; align-items: center; margin-left: -12px; }
+.back-link { height: var(--web-control-h); padding: 0 8px 0 4px; display: inline-flex; align-items: center; gap: 2px; border: 0; border-radius: 0; background: none; color: var(--color-accent-text); font-size: var(--fs-body); }
+.back-link .ico { width: 24px; height: 24px; }
+#topbar.sub #title { flex: 1 0 100%; padding: 5.5px 0; }
+#topbar.sub .mode-chip { display: none; }
+.ev-list { list-style: none; margin: 0; padding: 0; }
+.ev {
+  width: 100%; height: 72px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; border: 0; border-radius: 0;
+  background-color: transparent; color: var(--color-text); text-align: left; font: inherit;
 }
-/* Événements de détection (ticket n° 18) : une carte par passage. */
-.events { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
-.ev-title { font-size: 18px; line-height: 1.3; font-weight: var(--font-weight-strong); margin: 0; }
-.ev-note { color: var(--color-text-secondary); font-size: var(--web-font-small); margin: 0; }
-.ev-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.ev { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; background: var(--color-surface); border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius); color: var(--color-text); text-align: left; font: inherit; cursor: pointer; }
-.ev .thumb { position: relative; flex: none; width: 112px; height: 63px; border-radius: 6px; background: var(--color-video-bg); color: var(--color-video-text); display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.ev .thumb .ico { width: 28px; height: 28px; }
+button.ev:active { background-color: var(--color-state-hover); }
+.ev .thumb { position: relative; flex: none; width: 64px; height: 36px; border-radius: 6px; background: var(--color-video-bg); border: var(--web-line) solid var(--color-line); color: var(--color-video-text); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ev .thumb .ico { width: 18px; height: 18px; }
 .ev canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.ev-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ev-text strong { font-size: 15px; line-height: 1.3; }
-.ev-text span { color: var(--color-text-secondary); font-size: var(--web-font-small); }
-.ev-text .ev-desc { color: var(--color-text); }
-.ev-level { display: flex; align-items: center; gap: 4px; }
-.ev-level .ico { width: 14px; height: 14px; }
-.ev-level.niv-1, .ev-level.niv-1 .ico { color: var(--color-warn); font-weight: var(--font-weight-strong); }
-.ev-level.niv-2, .ev-level.niv-2 .ico { color: var(--color-error); font-weight: var(--font-weight-strong); }
+.ev-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ev-text strong { font-weight: var(--font-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-when { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sub); line-height: 1.333; color: var(--color-text-secondary); }
+.ev-level { display: inline-flex; align-items: center; gap: 4px; vertical-align: top; }
+.ev-level .ico { width: 16px; height: 16px; }
+.ev-level.niv-1 { color: var(--color-warn); }
+.ev-level.niv-2 { color: var(--color-error); }
+.ev .chev { flex: none; width: 16px; height: 16px; color: var(--color-text-faint); }
+.ev-more { width: 100%; min-height: var(--web-control-h); border: 0; border-radius: 0; background-color: transparent; color: var(--color-accent-text); font-size: var(--fs-body); font-weight: var(--font-weight-strong); }
+.ev-note { color: var(--color-text-secondary); font-size: var(--fs-foot); margin: 0; }
 .ev-description { margin: var(--web-gap) 0; }
 .ev-description.niv-1 { color: var(--color-warn); }
 .ev-description.niv-2 { color: var(--color-error); font-weight: var(--font-weight-strong); }
 .ev-shot, .ev-clip { width: 100%; max-height: 60vh; display: block; background: var(--color-surface-alt); border-radius: var(--web-radius); margin-bottom: 8px; }
 
+/* ---- Plan : plein cadre sous le titre ; le segment d'étages seulement s'il y en a deux ou plus ---- */
+.plan { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--web-gap); }
+#view > .plan { flex: 1 1 auto; }
+.plan-stage { flex: 1 1 auto; position: relative; min-height: 320px; overflow: hidden; background: var(--color-surface); border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius-group); }
+.plan-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.plan-svg:active { cursor: grabbing; }
+.plan-svg:focus-visible, .plan .pi:focus-visible { outline: 2px solid var(--color-accent-text); outline-offset: -2px; }
+.plan-empty { position: absolute; inset: 0; padding: 0 var(--web-gap) 24px; }
+.plan .proom { fill: var(--color-surface-alt); stroke: var(--color-control-line); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: miter; }
+.plan .proom.t16 { fill: color-mix(in srgb, var(--temp-16) calc(var(--temp-fill-alpha) * 100%), var(--color-surface)); }
+.plan .proom.t18 { fill: color-mix(in srgb, var(--temp-18) calc(var(--temp-fill-alpha) * 100%), var(--color-surface)); }
+.plan .proom.t20 { fill: color-mix(in srgb, var(--temp-20) calc(var(--temp-fill-alpha) * 100%), var(--color-surface)); }
+.plan .proom.t22 { fill: color-mix(in srgb, var(--temp-22) calc(var(--temp-fill-alpha) * 100%), var(--color-surface)); }
+.plan .proom.t24 { fill: color-mix(in srgb, var(--temp-24) calc(var(--temp-fill-alpha) * 100%), var(--color-surface)); }
+.plan .plabel, .plan .pval, .plan .pname { font-family: var(--font-family); fill: var(--color-text); pointer-events: none; }
+.plan .plabel { font-size: 13px; }
+.plan .pname { font-size: 12px; font-weight: var(--font-weight-strong); }
+.plan .pval { font-size: 12px; }
+.plan .pi { cursor: pointer; }
+.plan .pi.decor { cursor: default; opacity: 0.7; }
+.plan .pi.decor.shuttered { cursor: pointer; opacity: 1; }
+.plan .pi.decor.shuttered.dim, .plan .pi.dim { opacity: 0.55; }
+.plan .phit { fill: transparent; } /* cible tactile de 48 pt, de taille fixe quel que soit le zoom */
+.plan .pbg { fill: var(--color-surface); stroke: var(--color-control-line); stroke-width: 1.5; }
+.plan .pico { color: var(--color-text); }
+.plan .pi.lit .pbg { fill: var(--color-lueur); stroke: none; }
+.plan .pi.lit .pico { color: var(--color-on-lueur); }
+.plan .pi.warn .pbg, .plan .pi.err .pbg { stroke: var(--color-warn); stroke-width: 2; }
+.plan .pi.err .pval { fill: var(--color-warn); font-weight: var(--font-weight-strong); }
+.plan .pi:active .pbg { fill: var(--color-state-hover); }
+.plan .pfov { fill: var(--color-accent); fill-opacity: 0.14; stroke: var(--color-accent); stroke-opacity: 0.5; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+
+
+@media (prefers-reduced-motion: no-preference) {
+  .tile, #tabs a { transition: background-color 0.12s; }
+}
 /* ---- Pages de Réglages : étapes, liens, script à copier ---- */
 .w-section { display: flex; flex-direction: column; gap: 10px; }
 #sheet-body .w-section h3 { margin: 0; font-size: 17px; line-height: 1.3; color: var(--color-text); }
@@ -641,9 +562,122 @@ dl.tech dd { margin: 0; overflow-wrap: anywhere; }
 .widgets-script { width: 100%; min-height: 12em; margin: 8px 0; font: var(--web-font-small) ui-monospace, monospace; background: var(--color-surface); color: var(--color-text); border: var(--web-line) solid var(--color-line); border-radius: 6px; }
 .offscreen { position: fixed; left: -9999px; top: 0; opacity: 0; }
 
-/* Météo extérieure : l'étiquette posée sur le plan (la carte « Dehors » de l'accueil n'existe plus). */
-.plan-weather { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 6px 10px; background: var(--color-surface); border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius); font-size: var(--web-font-small); }
-.plan-weather[hidden] { display: none; }
-.plan-weather strong { color: var(--color-text-secondary); font-weight: var(--font-weight-strong); }
-.plan-weather span { font-size: 14px; font-weight: var(--font-weight-strong); }
-.plan-weather small { color: var(--color-text-secondary); font-size: 11px; }
+
+/* === Maison et fiches (lot 2) ===
+   Une tuile par pièce, une colonne ; la fiche d'un appareil en feuille à hauteur de contenu. Cotes :
+   GABARIT-MOBILE.md, maquettes Mob-Maison*, Mob-Fiche-*. Les hauteurs qui suivent le texte (Dynamic Type)
+   sont en rem (44 pt = 44/17 rem) ; les interrupteurs, pictogrammes et traits restent en pixels. */
+.rooms { display: flex; flex-direction: column; gap: var(--web-gap); }
+.room-note { margin: 0; padding: 0 4px; font-size: var(--fs-sub); line-height: 1.333; color: var(--color-text-secondary); }
+.room {
+  --h-ctl: calc(44px + (1rem - 17px) * 1.333); --h-row: calc(44px + (1rem - 17px) * 2.667); --h-chip: calc(32px + (1rem - 17px) * 2); --h-temp: calc(36px + (1rem - 17px) * 1.333);
+  display: flex; flex-direction: column; overflow: hidden; min-width: 0;
+  border-radius: var(--web-radius-group); background: var(--color-surface); border: var(--web-line) solid var(--color-line);
+}
+/* Une lampe allumée : fond teinté Lueur (surface + 16 % de lueur) et bord Lueur. Un appareil qui ne répond plus :
+   bord de 2 pt orange ; il l'emporte sur le bord Lueur. */
+.room.lit { background: color-mix(in srgb, var(--color-lueur) calc(var(--tile-on-tint-alpha) * 100%), var(--color-surface)); border-color: var(--color-lueur); }
+.room.alert { border: 2px solid var(--color-warn); }
+.room-head { min-height: calc(48px + (1rem - 17px) * 1.333); display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; padding: 2px 8px 2px 12px; }
+.room.alert .room-head { padding: 2px 7px 2px 11px; }
+.room-name { flex: 1 0 auto; max-width: 100%; min-height: var(--h-ctl); margin: 0; display: flex; align-items: center; overflow-wrap: anywhere; font-size: var(--fs-body); line-height: 1.294; font-weight: var(--font-weight-strong); }
+.room-sensors { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 4px; margin-left: auto; }
+/* Chaque lecture est un lien de 44 pt de haut (pastille de 32, température de 36). */
+a.sensor { min-height: var(--h-ctl); display: inline-flex; align-items: center; color: var(--color-text); text-decoration: none; }
+.chip {
+  min-height: var(--h-chip); padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px;
+  background: var(--color-surface-alt); color: var(--color-text); font-size: var(--fs-sub); line-height: 1.333; font-variant-numeric: tabular-nums;
+}
+.chip .ico { flex: none; width: 18px; height: 18px; color: var(--color-text-secondary); }
+.chip.warn { background: transparent; border: 1px solid var(--color-warn); color: var(--color-warn); }
+.chip.warn .ico { color: var(--color-warn); }
+/* La température de la pièce : Title 2, teintée par le palier (28 %), le texte reste en couleur de texte. */
+.chip.temp { min-height: var(--h-temp); font-size: var(--fs-title2); line-height: 1.273; font-weight: var(--font-weight-strong); background: var(--color-surface-alt); }
+.chip.temp.t16 { background: color-mix(in srgb, var(--temp-16) calc(var(--temp-fill-alpha) * 100%), transparent); }
+.chip.temp.t18 { background: color-mix(in srgb, var(--temp-18) calc(var(--temp-fill-alpha) * 100%), transparent); }
+.chip.temp.t20 { background: color-mix(in srgb, var(--temp-20) calc(var(--temp-fill-alpha) * 100%), transparent); }
+.chip.temp.t22 { background: color-mix(in srgb, var(--temp-22) calc(var(--temp-fill-alpha) * 100%), transparent); }
+.chip.temp.t24 { background: color-mix(in srgb, var(--temp-24) calc(var(--temp-fill-alpha) * 100%), transparent); }
+
+/* Rangée d'appareil (44 pt + le trait du haut) : la partie gauche ouvre la fiche, le contrôle à droite commande. */
+.drow { min-height: calc(var(--h-row) + 1px); display: flex; align-items: center; border-top: var(--web-line) solid var(--color-line); }
+.drow-open { flex: 1; min-width: 0; min-height: var(--h-row); display: flex; align-items: center; gap: 12px; padding: 4px 0 4px 12px; color: var(--color-text); text-decoration: none; font-size: var(--fs-body); line-height: 1.294; }
+.drow-open.solo { padding-right: 12px; }
+.room.alert .drow-open { padding-left: 11px; }
+.room.alert .drow-open.solo { padding-right: 11px; }
+.drow-open:active { background: var(--color-state-hover); }
+.drow-icon { flex: none; width: 24px; height: 24px; color: var(--color-text-secondary); }
+.drow-icon.lueur { color: var(--color-lueur-text); }
+.drow-icon.accent { color: var(--color-accent-text); }
+.drow-icon.warn { color: var(--color-warn); }
+.drow-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.drow-value { flex: none; font-size: var(--fs-sub); line-height: 1.333; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.drow-value.warn { color: var(--color-warn); font-weight: var(--font-weight-strong); }
+.drow.pending .sw, .drow.pending .cover-btn { opacity: 0.6; }
+
+/* L'interrupteur 51 × 31 : le champ est transparent, dessus ; la piste et le pouce sont le dessin. */
+.sw { position: relative; flex: none; width: 71px; min-height: var(--h-row); align-self: stretch; display: flex; align-items: center; justify-content: center; }
+.sw input, .sw-row input { position: absolute; left: 50%; top: 50%; width: 51px; height: 31px; margin: -15.5px 0 0 -25.5px; padding: 0; opacity: 0; cursor: pointer; }
+.sw-track { display: flex; flex: none; width: 51px; height: 31px; padding: 2px; border-radius: 16px; background: var(--color-surface-alt); box-shadow: inset 0 0 0 1px var(--color-control-line); }
+.sw-thumb { display: block; width: 27px; height: 27px; border-radius: 50%; background: var(--color-on-accent); }
+input:checked + .sw-track { justify-content: flex-end; box-shadow: none; }
+input:checked + .sw-track.lueur { background: var(--color-lueur); }
+input:checked + .sw-track.ok { background: var(--color-ok); }
+input:disabled + .sw-track { opacity: 0.45; }
+input:disabled { cursor: default; }
+input:focus-visible + .sw-track { outline: 2px solid var(--color-accent-text); outline-offset: 2px; }
+/* La flèche du volet : cible de 44 pt, forme de 36 × 32. */
+.cover-btn { flex: none; width: var(--h-ctl); height: var(--h-row); margin: 0 13px 0 8px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; color: var(--color-text); }
+.cover-face { width: calc(36px + (1rem - 17px) * 1.333); height: calc(32px + (1rem - 17px) * 1.333); display: flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--color-surface-alt); border: var(--web-line) solid var(--color-line); }
+.cover-face .ico { width: 20px; height: 20px; }
+.cover-btn:disabled { opacity: 0.45; cursor: default; color: var(--color-text); }
+.cover-btn:focus-visible .cover-face { outline: 2px solid var(--color-accent-text); outline-offset: 2px; }
+
+/* Démarrage : des squelettes de la hauteur d'une tuile (361 × 94, deux barres, aucune animation). */
+.skel { height: 94px; padding: 22px 16px; gap: 18px; }
+
+/* ---- La fiche d'un appareil : feuille à la hauteur de son contenu ---- */
+.sheet-head { min-height: calc(41rem / 17); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sheet-head.with-switch { min-height: var(--h-ctl, 44px); }
+.head-icon { flex: none; width: 28px; height: 28px; color: var(--color-warn); }
+.sheet-head:has(.head-icon) { justify-content: flex-start; }
+#sheet-body .sheet-value { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-large-title); line-height: 1.206; font-weight: 700; overflow-wrap: anywhere; }
+#sheet-body .sheet-value.warn { color: var(--color-warn); }
+#sheet-body .sheet-value.lit { color: var(--color-lueur-text); }
+.sheet-head .sw-fiche { width: 51px; align-self: auto; }
+.sheet-head .sw-fiche input { margin-left: -25.5px; }
+.sheet-head .chip { flex: none; }
+#sheet-body .sheet-sub { margin: 0; font-size: var(--fs-sub); line-height: 1.333; color: var(--color-text-secondary); }
+#sheet-body .sheet-cause { margin: 16px 0 0; font-size: var(--fs-body); line-height: 1.294; }
+#sheet-body .sheet-primary { margin-top: 16px; }
+#sheet-body .why { margin-top: 8px; }
+#sheet-body .sheet-note { margin: 12px 0 0; font-size: var(--fs-foot); line-height: 1.385; color: var(--color-text-secondary); }
+.sheet-actions { display: flex; gap: 8px; margin-top: 20px; }
+.sheet-btn {
+  flex: 1; min-width: 0; min-height: var(--web-button-h); display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px;
+  border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius-group); background: var(--color-surface-alt); color: var(--color-text);
+  font-size: var(--fs-body); font-weight: var(--font-weight-strong);
+}
+.sheet-btn .ico { flex: none; width: 18px; height: 18px; }
+.sheet-btn:disabled { opacity: 0.45; color: var(--color-text); }
+.sheet-card { margin-top: 12px; border-radius: var(--web-radius-group); background: var(--color-surface-alt); border: var(--web-line) solid var(--color-line); overflow: hidden; }
+.sheet-card.lead { margin-top: 20px; }
+.sheet-row {
+  position: relative; width: 100%; min-height: var(--h-ctl, 44px); padding: 4px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border: 0; border-radius: 0; background: transparent; color: var(--color-text); font-size: var(--fs-body); line-height: 1.294; text-align: left; text-decoration: none;
+}
+.sheet-row + .sheet-row, a.sheet-row { border-top: 0; }
+a.sheet-row { border-bottom: var(--web-line) solid var(--color-line); }
+.sheet-row .card-chev { flex: none; width: 16px; height: 16px; color: var(--color-text-secondary); }
+.sw-row input { left: auto; right: 16px; margin: -15.5px 0 0; }
+.sw-row .sw-track { margin-left: auto; }
+dl.tech { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--web-gap); margin: 0; padding: 8px 16px 12px; border-top: var(--web-line) solid var(--color-line); font-size: var(--fs-foot); line-height: 1.385; }
+dl.tech dt { color: var(--color-text-secondary); }
+dl.tech dd { margin: 0; overflow-wrap: anywhere; }
+.spark-slot { min-height: 140px; margin-top: 8px; }
+.spark { display: block; width: 100%; height: auto; }
+.spark-grid { stroke: var(--color-line); stroke-width: 1; stroke-dasharray: 4 4; }
+.spark-line { fill: none; stroke: var(--color-series-2); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.spark-dot { fill: var(--color-series-2); }
+.spark-text { fill: var(--color-text-secondary); font-size: 12px; font-family: var(--font-family); }
+#sheet-body .spark-empty { margin: 0; padding: 48px 0; text-align: center; font-size: var(--fs-sub); color: var(--color-text-secondary); }

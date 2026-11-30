@@ -61,11 +61,11 @@ export default [
   { nom: "Temperatures", maquette: { fichier: "Mob-Temperatures.dc.html" }, etapes: [...charge, onglets.temperatures, { attendre: { texte: "Salon" } }, { pause: 1200 }] },
   { nom: "Cameras", maquette: { fichier: "Mob-Cameras.dc.html" }, etapes: [...charge, onglets.cameras, { attendre: { texte: "Garage" } }, { pause: 800 }] },
   { nom: "Plan", maquette: { fichier: "Mob-Plan.dc.html" }, etapes: [...charge, onglets.plan, { attendre: { texte: "Salon" } }, { pause: 800 }] },
-  { nom: "Evenements", maquette: { fichier: "Mob-Evenements.dc.html" }, etapes: [...charge, onglets.cameras, { clic: { texte: "Événements", dans: "main, #view, [role=main]" }, optionnel: true }, { attendre: { texte: "Personne" } }, { pause: 800 }] },
+  { nom: "Evenements", maquette: { fichier: "Mob-Evenements.dc.html" }, etapes: [...charge, onglets.cameras, { clic: [{ aria: "Événements" }, { texte: "Événements", dans: "main, #view, [role=main]" }] }, { attendre: { texte: "Personne" } }, { pause: 800 }] },
   { nom: "Fiche-lampe", maquette: { fichier: "Mob-Fiche-lampe.dc.html" }, etapes: fiche({ texte: "Plafonnier" }) },
   { nom: "Fiche-volet", maquette: { fichier: "Mob-Fiche-volet.dc.html" }, etapes: fiche({ texte: "Volet", avec: "35 %" }) },
   { nom: "Fiche-prise", maquette: { fichier: "Mob-Fiche-prise.dc.html" }, etapes: fiche({ texte: "Frigo" }) },
-  { nom: "Fiche-capteur", maquette: { fichier: "Mob-Fiche-capteur.dc.html" }, etapes: [...fiche({ texte: "Thermomètre", avec: "pile faible" }), { pause: 800 }] },
+  { nom: "Fiche-capteur", maquette: { fichier: "Mob-Fiche-capteur.dc.html" }, etapes: [...fiche([{ texte: "Pile faible", dans: "main, #view, [role=main]" }, { texte: "Thermomètre", avec: "pile faible" }]), { pause: 800 }] },
   { nom: "Fiche-muet", scenario: "alerte", maquette: { fichier: "Mob-Fiche-muet.dc.html" }, etapes: fiche([{ texte: "Volet", avec: "ne répond plus", interactif: true }, { texte: "Volet", avec: "injoignable", interactif: true }]) },
   { nom: "Mode", maquette: { fichier: "Mob-Mode.dc.html" }, etapes: [...charge, { clic: ["#mode-chip", { aria: "Mode de la maison" }, { texte: "Présent", dans: "header, #topbar, [role=banner]" }] }, { attendre: { texte: "Vacances" } }, { pause: 500 }] },
   { nom: "Reglages", maquette: { fichier: "Mob-Reglages.dc.html" }, etapes: [...charge, ...ouvrirReglages] },
@@ -104,7 +104,7 @@ export default [
   // ---- Mob-Alertes ----
   { nom: "Alerte-deconnexion", maquette: planche("Mob-Alertes.dc.html", 0), etapes: [...charge, ...ouvrirReglages, { clic: { texte: "Se déconnecter", exact: true } }, { attendre: { texte: "Il faudra saisir" } }, { pause: 400 }] },
   { nom: "Alerte-retirer-acces", maquette: planche("Mob-Alertes.dc.html", 1), etapes: [...pageReglages("Hamdi", { texte: "Connexions ouvertes" }), { clic: { texte: "Retirer l'accès" } }, { attendre: { texte: "déconnecté tout de suite" } }, { pause: 400 }] },
-  { nom: "Alerte-supprimer-evenement", maquette: planche("Mob-Alertes.dc.html", 2), etapes: [...charge, onglets.cameras, { attendre: { texte: "Personne" } }, { clic: { texte: "Personne", avec: "Garage" } }, { clic: { texte: "Supprimer l'événement" } }, { attendre: { texte: "effacés" } }, { pause: 400 }] },
+  { nom: "Alerte-supprimer-evenement", maquette: planche("Mob-Alertes.dc.html", 2), etapes: [...charge, onglets.cameras, { clic: [{ aria: "Événements" }, { texte: "Événements", dans: "main, #view, [role=main]" }] }, { attendre: { texte: "Personne" } }, { clic: { texte: "Personne", avec: "Garage" } }, { clic: { texte: "Supprimer l'événement" } }, { attendre: { texte: "effacés" } }, { pause: 400 }] },
   { nom: "Alerte-commande-refusee", scenario: "commande-erreur", maquette: planche("Mob-Alertes.dc.html", 3), etapes: [...charge, { clic: ["[role=switch]", { texte: "Plafonnier" }] }, { attendre: [{ texte: "Commande non envoyée" }, { texte: "n'a pas pu être envoyée" }], delai: 4000 }, { pause: 200 }] },
 
   // ---- Mob-Reglages-pages ----

@@ -1,7 +1,7 @@
 // Essai à la main (non embarqué dans le serveur) : node crates/server/web/charts.test.mjs
 // Les repères d'axe au changement d'heure (offset injecté, comme Europe/Paris).
 import assert from "node:assert/strict";
-import { roundMarks, valueOnCurve } from "./charts.js";
+import { axisRange, roundMarks, valueOnCurve, yLabel } from "./charts.js";
 
 const sec = (iso) => Date.parse(iso) / 1000;
 const fall = sec("2026-10-25T01:00:00Z"); // 3 h d'été -> 2 h d'hiver
@@ -37,3 +37,20 @@ const paris = (change, before, after) => (t) => (t < change ? before : after);
   assert.equal(valueOnCurve(segments, 500, 1), 30);
 }
 console.log("ok");
+
+// Axe vertical : des bornes rondes, cinq intervalles au plus, des nombres seuls (C-06 : jamais « °C » sur l'axe).
+{
+  assert.deepEqual(axisRange(16.1, 23.1).marks, [16, 18, 20, 22, 24], "la maquette : 24, 22, 20, 18, 16");
+  assert.equal(axisRange(18.2, 23.1).min, 18);
+  const flat = axisRange(20.1, 20.2);
+  assert.ok(flat.max - flat.min >= 2 * flat.step, "une courbe plate garde deux intervalles");
+  assert.ok(flat.min <= 20.1 && flat.max >= 20.2);
+  for (const [lo, hi] of [[-5, 31], [0, 0.2], [12.3, 12.4], [3, 80]]) {
+    const a = axisRange(lo, hi);
+    assert.ok(a.min <= lo && a.max >= hi, `contient ${lo}…${hi}`);
+    assert.ok((a.max - a.min) / a.step <= 5 || a.step === 50, "cinq intervalles au plus");
+  }
+  assert.equal(yLabel(24, 2), "24");
+  assert.equal(yLabel(20.5, 0.5), "20,5");
+  assert.ok(!yLabel(22, 2).includes("°"), "pas d'unité sur l'axe");
+}

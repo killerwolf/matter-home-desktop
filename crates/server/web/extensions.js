@@ -40,8 +40,20 @@ export function weatherCard(weather) {
     line: parts.join(" · "),
     note: weather.failing ? `Dernier relevé à ${at} : Open-Meteo ne répond pas` : `Relevé à ${at}`,
     stale: Boolean(weather.failing),
-    aria: `Dehors : ${parts.join(", ")}`,
+    aria: `À l'extérieur : ${parts.join(", ")}`,
   };
+}
+
+/** La rangée « À l'extérieur » de Températures : seulement quand l'extension Météo fournit déjà une
+ *  température (sinon `null`, aucune rangée). `sub` : humidité, pression, et l'heure du relevé quand la
+ *  valeur est celle d'avant une erreur. */
+export function outsideRow(weather) {
+  const card = weatherCard(weather);
+  const temperature = weather?.reading?.temperature;
+  if (!card || !Number.isFinite(temperature)) return null;
+  const rest = readingParts(weather.reading).slice(1);
+  if (card.stale) rest.push(card.note);
+  return { temperature, sub: rest.join(" · "), stale: card.stale, aria: `À l'extérieur : ${readingParts(weather.reading).join(", ")}` };
 }
 
 /** La ligne qui renvoie au Mac, sur chaque page d'extension. */
