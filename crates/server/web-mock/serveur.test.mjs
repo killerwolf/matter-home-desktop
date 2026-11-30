@@ -1,0 +1,98 @@
+// Essai du serveur de test : node crates/server/web-mock/serveur.test.mjs
+import assert from "node:assert/strict";
+import { start } from "./serveur.mjs";
+
+const server = await start({ port: 0 });
+const base = `http://127.0.0.1:${server.port}`;
+const get = (path, token) => fetch(base + path, { headers: token ? { Authorization: `Bearer ${token}` } : {}, redirect: "manual" });
+let failed = null;
+
+try {
+  await assert.rejects(start({ port: 8443 }), /8443/);
+
+  // Les fichiers de l'app, la politique de sécurité, le jeu de couleurs et les logotypes.
+  const page = await get("/app/");
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("content-security-policy"), /script-src 'self'; style-src 'self'/);
+  assert.match(await page.text(), /<title>Ostal<\/title>/);
+  assert.equal((await get("/app/tokens.css")).status, 200);
+  assert.equal((await get("/app/logotype-clair.svg")).headers.get("content-type"), "image/svg+xml");
+  assert.equal((await get("/app/sw.js")).status, 404, "pas de service worker : il épinglerait une vieille coquille");
+  assert.equal((await get("/")).headers.get("location"), "/app/");
+
+  // L'API exige un jeton ; le login en donne un.
+  assert.equal((await get("/api/cameras")).status, 401);
+  const login = await fetch(`${base}/api/login`, { method: "POST", body: JSON.stringify({ username: "Hamdi", password: "x", protocol_version: 4 }) });
+  const { token } = await login.json();
+  assert.ok(token);
+  const cameras = await (await get("/api/cameras", token)).json();
+  assert.deepEqual(cameras.cameras.map((c) => c.name), ["Entrée", "Garage", "Jardin"]);
+  assert.equal((await get("/api/inconnu", token)).status, 404);
+
+  // Le WebSocket : sous-protocole rendu, bonjour, état complet, puis l'événement d'une commande.
+  const socket = new WebSocket(`ws://127.0.0.1:${server.port}/api/ws?protocol=4`, ["ostal.v1", `bearer.${token}`]);
+  const messages = [];
+  const waitFor = (test) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("message attendu : " + test)), 4000);
+    const check = () => { const hit = messages.find(test); if (hit) { clearTimeout(timer); resolve(hit); } };
+    socket.addEventListener("message", check);
+    check();
+  });
+  socket.addEventListener("message", (m) => messages.push(JSON.parse(m.data)));
+  await waitFor((m) => m.type === "snapshot");
+  assert.equal(socket.protocol, "ostal.v1");
+  const snap = messages.find((m) => m.type === "snapshot");
+  assert.equal(messages[0].type, "hello");
+  assert.equal(snap.devices.length, 8);
+  assert.equal(snap.plan.floors[0].rooms.length, 4);
+  assert.equal(snap.mode, "present");
+  assert.equal(typeof snap.devices[0].device.node_id, "string");
+
+  const off = await fetch(`${base}/api/devices/1/on-off`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ command: "Off" }) });
+  assert.equal(off.status, 204);
+  const reading = await waitFor((m) => m.type === "event" && m.event.type === "reading" && m.event.node_id === "1" && m.event.metric === "on_off");
+  assert.equal(reading.event.value, 0);
+  assert.equal(reading.seq, snap.seq + 1);
+
+  const mode = await fetch(`${base}/api/mode`, { method: "PUT", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ mode: "absent", source: { kind: "web" } }) });
+  assert.equal((await mode.json()).mode, "absent");
+  await waitFor((m) => m.type === "event" && m.event.type === "mode_changed" && m.event.mode === "absent");
+
+  // L'historique : les extrêmes des maquettes sont sur la grille.
+  const until = Math.floor(Date.now() / 1000);
+  const salon = (await (await get(`/api/devices/2/history?since=${until - 86400}&until=${until}&metrics=temperature&buckets=144`, token)).json()).points.map((p) => p.value);
+  assert.equal(Math.min(...salon), 18.2);
+  assert.equal(Math.max(...salon), 23.1);
+  assert.equal(salon.at(-1), 21.8);
+  const chambre = (await (await get(`/api/devices/7/history?since=${until - 86400}&until=${until}&metrics=temperature`, token)).json()).points.map((p) => p.value);
+  assert.equal(Math.min(...chambre), 16.1);
+  assert.equal(Math.max(...chambre), 20.4);
+
+  // Les scénarios : l'alerte, le plan vide, la coupure (les sockets sont fermés), l'erreur de connexion.
+  const closed = new Promise((resolve) => socket.addEventListener("close", resolve));
+  assert.equal((await get("/__mock/scenario/alerte")).status, 200);
+  await closed;
+  const alert = (await (await get("/api/cameras", token)).json());
+  assert.equal(alert.cameras.length, 3);
+  await get("/app/?scenario=sans-plan");
+  const probe = new WebSocket(`ws://127.0.0.1:${server.port}/api/ws?protocol=4`, ["ostal.v1", `bearer.${token}`]);
+  const plan = await new Promise((resolve) => probe.addEventListener("message", (m) => { const d = JSON.parse(m.data); if (d.type === "snapshot") resolve(d.plan); }));
+  assert.equal(plan.floors[0].rooms.length, 0);
+  probe.close();
+  await get("/__mock/scenario/erreur-connexion");
+  const bad = await fetch(`${base}/api/login`, { method: "POST", body: JSON.stringify({ username: "a", password: "b", protocol_version: 4 }) });
+  assert.equal(bad.status, 401);
+  assert.equal((await bad.json()).error.code, "invalid_credentials");
+  assert.equal((await get("/__mock/scenario/nimporte")).status, 404);
+
+  // « froid » : une requête qui ne reçoit jamais de réponse ; close() doit tout couper.
+  await get("/__mock/scenario/froid");
+  fetch(`${base}/api/cameras`, { headers: { Authorization: "Bearer x" } }).catch(() => {});
+  await new Promise((r) => setTimeout(r, 150));
+  console.log("serveur.test.mjs : OK");
+} catch (error) {
+  failed = error;
+} finally {
+  await server.close();
+}
+if (failed) { console.error(failed); process.exit(1); }
