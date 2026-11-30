@@ -429,7 +429,7 @@ button.row:active, a.row:active { background-color: var(--color-state-hover); }
 .chart .line { fill: none; stroke: var(--series); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .chart .line.dash { stroke-dasharray: 6 3; }
 .chart .cursor { stroke: var(--color-text-secondary); stroke-width: 1; pointer-events: none; }
-/* Le curseur : deux lignes (l'heure, puis « Salon 21,4 °C · Chambre 19,3 °C ») posées sur le haut du graphique,
+/* Le curseur : deux lignes (l'heure, puis « Pièce A 21,4 °C · Pièce B 19,3 °C ») posées sur le haut du graphique,
    sans pousser ce qui suit : rien ne bouge sous le doigt. */
 .readout { position: absolute; z-index: 2; left: 0; right: 0; top: 0; padding: 8px 12px; border-radius: 12px; background: var(--color-surface); border: var(--web-line) solid var(--color-line); pointer-events: none; }
 .readout.off { visibility: hidden; }

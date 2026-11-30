@@ -469,7 +469,7 @@ export function mountPlan(root, ctx) {
       const t = avg.get(r.key);
       r.node.setAttribute("class", `proom${t != null ? ` ${tempClass(t)}` : ""}`);
     }
-    // Le nom de la pièce (gras) porte sa température moyenne (normale), « Salon 21,8 °C ».
+    // Le nom de la pièce (gras) porte sa température moyenne (normale), « Pièce A 21,8 °C ».
     const names = floor?.rooms ?? [];
     labels.forEach((l, idx) => {
       const t = avg.get(rooms[idx]?.key);

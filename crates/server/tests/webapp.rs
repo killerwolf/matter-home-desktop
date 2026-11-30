@@ -118,7 +118,8 @@ fn plan_page_is_wired_into_the_shell_and_cached_by_the_service_worker() {
         assert!(
             !js.contains("http://") && !js.contains("https://") && !js.contains("document.write")
         );
-        assert!(js.contains("Le plan se dessine dans l'application de bureau"));
+        // Le plan vide dit où le dessiner (message constant, jamais une donnée de la maison).
+        assert!(js.contains("Aucun plan") && js.contains("Dessinez-le sur le Mac."));
         // Le service worker garde tous les fichiers de la coquille, plan.js compris.
         let sw = client.request("GET", "/app/sw.js", None, None).await.text();
         for file in [

@@ -47,7 +47,7 @@ export function rowLabel({ name, stale, current, range, humidity, hidden }) {
   return `${parts.join(", ")}. ${hidden ? "Courbe masquée : toucher pour l'afficher" : "Courbe affichée : toucher pour la masquer"}`;
 }
 
-/** La phrase du graphique, pour un lecteur d'écran : « Températures sur 24 heures. Salon : de 18,2 à 23,1 °C. » */
+/** La phrase du graphique, pour un lecteur d'écran : « Températures sur 24 heures. PiÃ¨ce A : de 18,2 à 23,1 °C. » */
 export function chartLabel(windowKey, series) {
   const w = WINDOWS.find((x) => x.key === windowKey) ?? WINDOWS[1];
   const each = series
@@ -260,7 +260,7 @@ export function mountTemps(root, { request, getSensors, getOutside = () => null 
     if (cursorT !== null) showCursor(cursorT);
   }
 
-  /** La ligne de valeurs au-dessus du graphique : l'heure, puis « Salon 21,4 °C · Chambre 19,3 °C ». */
+  /** La ligne de valeurs au-dessus du graphique : l'heure, puis « Pièce A 21,4 °C · Pièce B 19,3 °C ». */
   function showCursor(t) {
     if (!chart?.hasData) return;
     const w = windowOf();
