@@ -2,7 +2,7 @@
 // La phrase d'état : jumelle de protocol::status (crates/protocol/src/status.rs), mêmes cas, mêmes
 // textes, mot pour mot. L'unité de compte est la catégorie, jamais l'appareil.
 import assert from "node:assert/strict";
-import { ASSUMED_NOTE, droppedTogether, allReachable, clockText, headline, isAssumedCover, isExtensionDevice, roomOf, tileOf, unreachableSince, statusSummary, summarize, unreachablePhrase } from "./tiles.js";
+import { ASSUMED_NOTE, alertLine, droppedTogether, allReachable, clockText, headline, isAssumedCover, isExtensionDevice, roomOf, tileOf, unreachableSince, statusSummary, summarize, unreachablePhrase } from "./tiles.js";
 
 const names = (...list) => list;
 const devices = (...p) => ({ kind: "devices", names: p });
@@ -158,4 +158,23 @@ console.log("tiles.test.mjs : ok");
   assert.equal(roomOf(plan, "18446744000695107585").room.name, "Salon");
   assert.equal(roomOf({ ...plan, shutters: [] }, "18446744000695107585"), null);
   assert.equal(roomOf(plan, "42"), null);
+}
+
+// La ligne d'alerte de Maison : un appareil, plusieurs, aucun ; les ponts ne comptent pas.
+{
+  const device = (id, name, state, extra = {}) => [id, { id, info: { name, caps: {}, device_types: [], ...extra }, status: { state }, latest: {} }];
+  const none = new Map([device("1", "Salon", "online"), device("2", "Garage", "connecting")]);
+  assert.equal(alertLine(none), null, "tout répond : rien (un appareil qui se connecte n'est pas à regarder)");
+  const one = new Map([device("1", "Salon", "online"), device("2", "Volet de la chambre", "unreachable")]);
+  assert.deepEqual(alertLine(one), { count: 1, ids: ["2"], text: "Volet de la chambre ne répond plus" });
+  const two = new Map([device("1", "Garage", "unreachable"), device("2", "Cave", "unreachable"), device("3", "Salon", "online")]);
+  const many = alertLine(two);
+  assert.equal(many.text, "2 appareils ne répondent plus");
+  assert.deepEqual(many.ids, ["2", "1"], "par nom : le premier ouvre sa fiche");
+  const bridge = new Map([
+    device("9", "Pont", "unreachable", { device_types: ["Passerelle"] }),
+    device("1", "Salon", "online"),
+  ]);
+  assert.equal(alertLine(bridge), null, "un pont n'entre pas dans le compte (comme statusSummary)");
+  assert.equal(alertLine(new Map()), null);
 }

@@ -48,6 +48,10 @@ Object.assign(ICONS, {
   info: svg24('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', 2),
   check: svg24('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.6),
   chevron: svg24('<path d="M9 6l6 6-6 6"/>', 2),
+  chevronBack: svg24('<path d="M15 6l-6 6 6 6"/>', 2.2),
+  chevronDown: svg24('<path d="m6 9 6 6 6-6"/>', 2.5),
+  // « ⋯ » : le bouton Réglages de la rangée de titre.
+  more: svg24('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>', 1.75),
   person: svg24('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.8 3.6-6 7-6s6.2 2.2 7 6"/>', 1.6),
   car: svg24('<path d="M4 15l1.5-5A2 2 0 0 1 7.4 8.6h9.2a2 2 0 0 1 1.9 1.4L20 15v3h-2v-1H6v1H4z"/><circle cx="7.5" cy="15.5" r="1"/><circle cx="16.5" cy="15.5" r="1"/>', 1.6),
   paw: svg24('<circle cx="7" cy="10" r="1.6"/><circle cx="12" cy="7" r="1.6"/><circle cx="17" cy="10" r="1.6"/><path d="M8.5 17c0-2.3 1.6-4 3.5-4s3.5 1.7 3.5 4c0 1.4-1.2 2-2.2 2-.5 0-.9-.2-1.3-.2s-.8.2-1.3.2c-1 0-2.2-.6-2.2-2z"/>', 1.6),

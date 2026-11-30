@@ -340,6 +340,23 @@ export function statusSummary(devices, cameras = []) {
   return { ...s, ok: s.count === 0 };
 }
 
+/** La ligne d'alerte de Maison (une seule, 44 pt) : `null` quand tout répond. Un appareil : « Garage ne
+ *  répond plus » ; plusieurs : « 2 appareils ne répondent plus ». Les ponts n'entrent pas dans le compte
+ *  (comme `statusSummary`). `ids` : les appareils concernés, par nom, le premier ouvre sa fiche.
+ *  Texte propre à l'app web (lexique : « ne répond plus »), à ne pas confondre avec `unreachablePhrase`,
+ *  jumelle de `protocol::status`. */
+export function alertLine(devices) {
+  const bridges = bridgeIds(devices);
+  const byName = (a, b) => a.info.name.localeCompare(b.info.name, "fr");
+  const down = [...devices.values()].filter((d) => !bridges.has(d.id) && isUnreachable(d)).sort(byName);
+  if (!down.length) return null;
+  return {
+    count: down.length,
+    ids: down.map((d) => d.id),
+    text: down.length === 1 ? `${down[0].info.name} ne répond plus` : `${down.length} appareils ne répondent plus`,
+  };
+}
+
 /** « 18:42 », l'heure locale d'un instant en millisecondes. */
 export function clockText(ms) {
   const d = new Date(ms);

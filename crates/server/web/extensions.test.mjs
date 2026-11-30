@@ -2,7 +2,7 @@
 // Les phrases de la météo extérieure et des extensions.
 import assert from "node:assert/strict";
 import {
-  ON_THE_MAC, bboxStatusText, errorText, readingParts, somfyLastError, somfyStatusText, stateLabel, weatherCard, weatherStatusText,
+  ON_THE_MAC, activeValue, bboxStatusText, errorText, readingParts, somfyLastError, somfyStatusText, stateLabel, weatherCard, weatherStatusText,
 } from "./extensions.js";
 
 const at = Date.UTC(2026, 10, 27, 13, 30) / 1000;
@@ -91,3 +91,10 @@ console.log("extensions.test.mjs : ok");
   assert.match(bboxStatusText(view("ok", { devices: 6, last_ok: at })), /6 appareils actifs sur le Wi-Fi \(relevé à \d\d:\d\d\)/);
   assert.equal(bboxStatusText(null), "");
 }
+
+// La valeur de la rangée « Extensions » de Réglages.
+assert.equal(activeValue(null), "");
+assert.equal(activeValue([]), "Aucune active");
+assert.equal(activeValue([{ enabled: false }, { enabled: false }]), "Aucune active");
+assert.equal(activeValue([{ enabled: true }, { enabled: false }]), "1 active");
+assert.equal(activeValue([{ enabled: true }, { enabled: true }, { enabled: false }]), "2 actives");

@@ -1,13 +1,83 @@
 # App web mobile (PWA)
 
-## Refonte « Nuit et Lueur » (préversion, sans changement de version)
+## Refonte iPhone : la coquille (lot 1, préversion)
 
-- **Coquille** : en-tête de 52 px (logotype de 32 px, pastille de mode à cible de 44 px) et barre du
+Maquettes : `docs/refonte-mobile/canvas` (`Mob-*`), cotes dans `docs/refonte-mobile/GABARIT-MOBILE.md`,
+architecture dans `docs/refonte-mobile/archi.md`. Les tuiles de pièce, les fiches d'appareil, Températures,
+Caméras et Plan gardent leur contenu d'avant : ils sont refaits par les lots suivants (repères « LOT 2 à 5 »
+dans `app.js` et `app.css`).
+
+- **Texte** : tailles en `rem` sur `font: -apple-system-body` (repli 17 px), donc le texte suit le réglage
+  « Taille du texte » de l'iPhone (Dynamic Type). Échelle en variables `--fs-*` (grand titre 34 pt, Title 2
+  22, Body 17, Subheadline 15, Footnote 13, Caption 12). Seul le libellé d'onglet reste à 10 px. Cibles de
+  44 pt au moins, zones sûres `env(safe-area-inset-*)`, thèmes clair et sombre par `prefers-color-scheme`
+  (le voile des feuilles est tiré des jetons).
+- **Quatre onglets** : Maison · Températures · Caméras · Plan (libellés entiers, 49 pt + zone sûre). « Mode »
+  n'est plus un onglet. Un second toucher sur l'onglet actif remonte en haut ; chaque onglet garde son
+  défilement. Pas d'adresse par onglet pour l'instant (`#evenement=` d'une notification et le retour du plein
+  écran caméra n'y sont pas mêlés).
+- **Rangée de titre** (52 pt, sans logo) : grand titre de 34 pt qui se replie en titre de 17 pt au centre dès
+  qu'on défile (la rangée garde sa hauteur : rien ne bouge) ; **pastille de mode** à droite sur les quatre vues
+  (Présent : fond Lueur ; autres : fond doux, bord d'accent ; liaison perdue : grisée, la feuille s'ouvre et
+  dit « Modifiable quand la maison répond. ») ; « ⋯ » (Réglages) sur Maison seulement.
+- **Maison** : plus rien avant la première pièce (ni carte d'état, ni présence, ni météo, ni « Installer sur
+  l'iPhone », ni titre « Pièces »). **Une ligne d'alerte de 44 pt** quand un appareil ne répond plus
+  (`alertLine` de `tiles.js` : « Garage ne répond plus » + « Voir › » qui ouvre sa fiche ; plusieurs :
+  « 2 appareils ne répondent plus » + « Voir › » qui mène à la première pièce touchée). Exception gardée : la
+  carte « Demande à valider » d'un agent d'IA (voir plus bas) n'apparaît que quand une demande existe.
+- **Liaison perdue** : après un premier état, la ligne d'alerte « Plus de connexion à la maison · Réessayer »
+  (toutes vues), les dernières valeurs restent, les commandes sont inertes (`sendCommand` ne part pas, aucun
+  message d'échec ; la fiche grise ses boutons). **Au démarrage à froid** (`coldStartPhase` de `api.js`) :
+  des squelettes pendant 3 s, puis « Plus de connexion à la maison » / « Vérifiez que le Mac serveur est
+  allumé. » / « Réessayer » ; la reprise automatique continue derrière. Un seul rendu pour les quatre vues.
+  Les mots (`LOST_TITLE`, `LOST_HINT`) sont dans `api.js` ; `HOUSE_SILENT` et `HOUSE_HINT*` restent la phrase
+  jumelle des textes du Mac (voir « À reprendre côté Mac » dans le CHANGELOG).
+- **Feuille** (`showSheet` / `closeSheet` / `enableSheetDrag` dans `app.js`) : poignée de 16 pt, barre de 52
+  (titre centré, « Fermer »), **hauteur du contenu** plafonnée (au-delà, le contenu défile dans la feuille),
+  se ferme par « Fermer », le voile, Échap, ou **en la tirant vers le bas** (poignée et barre de titre) ; le
+  fond devient inerte, le focus reste dans la feuille puis revient à ce qui l'a ouverte. Les pages de Réglages
+  prennent presque tout l'écran (`#sheet.tall`).
+- **Mode** : la pastille ouvre une feuille avec la présence en une ligne (« Hamdi est là · Léa n'est pas là
+  depuis 17:20 », `presenceLine`) et quatre rangées de 44 pt (coche sur l'actif, l'effet sur les caméras sous
+  l'actif seulement). Elle **se ferme au choix** une fois le serveur confirmé ; la rangée choisie porte un
+  indicateur. Un changement de mode venu d'ailleurs est une notification brève (« Mode Absent · raccourci
+  iPhone »).
+- **Réglages** (« ⋯ ») : une feuille en liste groupée, deux groupes sans titre : Notifications, Mon téléphone
+  (absent sans box reliée), Raccourcis et widget, Extensions ; puis le compte (« Hamdi · 2 connexions ») et
+  **Se déconnecter** (alerte de confirmation) ; une seule phrase en pied : « Agents d'IA, journal et plan :
+  dans l'app de bureau. ». Les valeurs (Activées, Installés, 1 active, 2 connexions) arrivent en tâche de
+  fond et se posent sur place. Les pages s'empilent dans la même feuille (« ‹ Retour ») :
+  - **Notifications** : « Autoriser » (cet appareil) ; « Me prévenir pour » (détections de caméra, pile
+    faible, un appareil ne répond plus, demande d'un agent, automatismes « Notifier ») ; « Envoyer un essai » ;
+    l'interrupteur « Notifications de la maison » (il coupe tout, pour tous les appareils) et les appareils
+    abonnés (« Retirer l'accès ») restent dessous.
+  - **Raccourcis et widget** : une rangée par élément (« Installés » / « À installer »), « Retirer l'accès »
+    seulement pour ce qui est installé, les liens des raccourcis et les 4 étapes du widget après l'installation.
+  - **Extensions** (lecture seule) : nom, Active / Inactive, « Se règle dans Ostal Server, sur le Mac ».
+  - **Compte** : connexions ouvertes (« Sur place · 18:31 »), « Retirer l'accès » pour chacune sauf « Cette
+    connexion ».
+  - Plus de « Mes agents » (jeton, `.mcp.json`) sur le téléphone : tout est dans l'app de bureau.
+- **Connexion et choix du téléphone** : « Ostal » (le logotype servi) à 120 pt sous la zone sûre, toujours à
+  la même place ; deux champs de 50 pt, bouton principal toujours actif ; une seule ligne d'erreur sous le
+  champ (« Trop d'essais. Réessayez dans 30 s. »). Le choix du téléphone est une page (grand titre, liste de
+  boutons radio, « Actualiser la liste », « Plus tard… » la première fois, « Choisir ce téléphone » grisé
+  tant que rien n'est choisi), sans phrase d'explication.
+- **Alertes et notifications brèves** : l'alerte de confirmation est une carte de 270 pt, boutons empilés
+  (« Annuler » puis l'action, en rouge si elle détruit). Une erreur de commande est une ligne de 44 pt posée
+  au-dessus de la barre d'onglets : « Commande non envoyée. · Réessayer » (le bouton refait le même ordre).
+- **Essais** : `for f in crates/server/web/*.test.mjs; do node "$f"; done` (alerte, démarrage à froid, valeurs
+  des rangées de Réglages, présence, catégories de notification…).
+
+## Refonte « Nuit et Lueur » (préversion, sans changement de version) : état d'avant les lots mobiles
+
+Ce qui suit décrit l'app avant la refonte iPhone ; les points que le lot 1 remplace sont signalés.
+
+- **Coquille** (remplacée par le lot 1 ci-dessus) : en-tête de 52 px (logotype de 32 px, pastille de mode à cible de 44 px) et barre du
   bas à cinq entrées : Appareils, Plan, Temp., Caméras et **Mode**. Mode montre le mode actuel avec
   son icône et ouvre la feuille des modes (quatre lignes, l'effet de chaque mode d'après `effect`
   de `mode.js`, « Actif » sur le mode du serveur). Le choix ne s'affiche qu'après la réponse du
   serveur. Le menu déroulant n'existe plus.
-- **Appareils** : carte de phrase d'état (`statusSummary` de `tiles.js`, jumelle de
+- **Appareils** (carte d'état, « Installer » et titre « Pièces » retirés par le lot 1) : carte de phrase d'état (`statusSummary` de `tiles.js`, jumelle de
   `protocol::status`, essayée par `tiles.test.mjs`) avec « À jour à HH:MM » ; carte « Installer sur
   l'iPhone » (étapes : raccourcis, widget, notifications, d'après `GET /api/tokens` et l'abonnement
   push) qui disparaît quand tout est fait ; pièces en cartes sur deux colonnes, une ligne par appareil.
@@ -17,7 +87,7 @@
   automatisations qui partiraient, un compte à rebours (5 minutes) et **Autoriser** / **Refuser**.
   Tout est écrit avec `textContent` (la logique pure est dans `agents.js`, essayée par
   `agents.test.mjs`). Voir [Agents d'IA](agents-ia.md#les-confirmations-e3).
-- **Mes agents** : bouton en bas de l'accueil, à côté de « Mes connexions ». La feuille liste **vos**
+- **Mes agents** (retiré du téléphone par le lot 1 : voir l'app de bureau) : bouton en bas de l'accueil, à côté de « Mes connexions ». La feuille liste **vos**
   agents d'IA (droits, appareils permis, expiration, dernier appel depuis le démarrage du serveur) avec
   « Révoquer », et « Ajouter un agent » (nom, durée, droits, appareils permis). Le jeton s'affiche
   **une seule fois**, avec les lignes à copier pour Claude Code et Cursor (Trousseau, variable
@@ -25,11 +95,11 @@
   Elle dit si l'accès des agents est éteint sur le serveur, sans pouvoir l'allumer (c'est dans Ostal
   Server › Réglages › Agents IA). La logique pure est dans `agents.js`. Voir
   [Agents d'IA](agents-ia.md#créer-un-agent-app-web).
-- **La maison ne répond pas** : bandeau « La maison ne répond pas. » (`role="alert"`) avec la piste : à la maison, Mac éteint, en veille ou hors du Wi-Fi ; par
+- **La maison ne répond pas** (remplacé par le lot 1 : ligne d'alerte, squelettes, « Plus de connexion à la maison ») : bandeau « La maison ne répond pas. » (`role="alert"`) avec la piste : à la maison, Mac éteint, en veille ou hors du Wi-Fi ; par
   Tailscale (`.ts.net`, 100.64.0.0/10), Mac en veille ou Tailscale inactif et « Réessayer » ; les cartes restent à 0,55 d'opacité avec « Dernières valeurs
   connues. Lu à HH:MM. » ; la pastille de mode passe en gris. Le texte vient de `api.js`
   (`HOUSE_SILENT`, `houseHint()`), repris par l'écran de connexion.
-- **Extensions** (bouton en bas de l'accueil) : **en lecture seule**. La liste dit l'état de chaque
+- **Extensions** (page de Réglages depuis le lot 1) : **en lecture seule**. La liste dit l'état de chaque
   extension (Active / Inactive) ; sa page dit ce qui sort de la maison, l'état en une phrase (lieu et
   heure du dernier relevé de la météo, nombre de volets Somfy, box reliée…) et « Se règle dans Ostal
   Server, sur le Mac ». Ni interrupteur, ni recherche de lieu, ni compte, ni choix des volets : le
@@ -37,7 +107,7 @@
   appareils Somfy, « Actualiser » : 403). Elle n'affiche ni identifiant, ni adresse, ni secret. La
   météo reste sur la carte « Dehors » et sur le plan, les volets se pilotent depuis leurs tuiles et
   le plan. Logique pure dans `extensions.js`, essayée par `node crates/server/web/extensions.test.mjs`.
-- **Confirmations** : un dialogue `[Annuler][Révoquer]` dans la page (`askConfirm`) remplace
+- **Confirmations** : un dialogue `[Annuler][action]` dans la page (`askConfirm`) remplace
   `confirm()` pour supprimer un événement, révoquer un jeton ou un abonnement.
 - **Vocabulaire** : « injoignable » partout (jamais « hors ligne » ni « en ligne »), un seul nom : « Ostal ».
 - **Plan** : s'ouvre sur le plan entier (ajustement complet), noms courts toujours visibles, légende, boutons de 44 px, feuille à demi ouverte.
@@ -72,7 +142,7 @@ pas de framework, pas de nouvelle dépendance Rust.
   - Garde-fous : retour visuel immédiat (la tuile montre l'effet attendu et un contour pendant
     l'envoi), pas de double envoi (un nouveau tap est ignoré tant que la commande n'est pas
     acquittée et pendant 400 ms), l'attente cesse à l'événement attendu, au refus, ou après 5 s.
-  - Tout en bas : **Notifications** (alertes sur l'iPhone ou l'iPad même app fermée, catégories,
+  - (Avant le lot 1) Tout en bas : **Notifications** (alertes sur l'iPhone ou l'iPad même app fermée, catégories,
     appareils abonnés ; voir [Notifications](notifications.md)), **Widgets et raccourcis** (voir
     plus bas) et « Se déconnecter ».
 - **Températures** : **tous les capteurs sur un seul graphique** (SVG dessiné à la main, sans
@@ -139,8 +209,8 @@ pas de framework, pas de nouvelle dépendance Rust.
     comme `charts.test.mjs`, à la main) et des tests du serveur (fichier servi avec la CSP stricte,
     service worker, onglet).
 - **Mode de la maison** (ticket n° 8) : `mode.js` (libellés, caméra éteinte ou non, sans dépendance). La
-  pastille « Mode : … » de la barre du haut suit le `mode` du snapshot et l'événement `mode_changed` ;
-  un tap ouvre un petit menu de quatre choix (`PUT /api/mode` avec le jeton de session de la page, la
+  pastille de mode de la rangée de titre suit le `mode` du snapshot et l'événement `mode_changed` ;
+  un tap ouvre une feuille de quatre choix (`PUT /api/mode` avec le jeton de session de la page, la
   pastille ne change qu'à la confirmation du serveur). Une caméra éteinte dans le mode actuel n'ouvre ni
   flux ni image fixe (« Éteinte en mode Nuit »). Essai : `node crates/server/web/mode.test.mjs`. Le
   cache du service worker passe en `v4`.

@@ -1,36 +1,60 @@
 /* App web Ostal, charte « Nuit et Lueur ». Les couleurs, tailles et polices viennent de tokens.css
    (design system, généré depuis design/tokens.json) : aucune valeur de couleur ici, seulement des
    var(--color-…) ; le thème clair ou sombre suit le système (prefers-color-scheme, déjà dans
-   tokens.css). Style « cartes » : coins arrondis (--radius-card), un trait fin, des aplats.
-   Les valeurs propres au web sont les variables --web-* ci-dessous ; design/tokens.css, partagé
-   avec le client de bureau, n'est pas touché. La mise en page vise l'iPhone (390 × 844) et reste
-   utilisable plus large (le contenu se centre et s'arrête à 1100 px). */
+   tokens.css). Les valeurs propres au web sont les variables --web-* ci-dessous ; design/tokens.css,
+   partagé avec le client de bureau, n'est pas touché.
+
+   Refonte iPhone (lot 1, la coquille) : texte en rem sur la taille du texte de l'iPhone (Dynamic Type),
+   zones sûres, grand titre qui se replie, barre de 4 onglets, feuilles à la hauteur de leur contenu,
+   listes groupées. Maquettes : docs/refonte-mobile/canvas (Mob-*), cotes dans GABARIT-MOBILE.md.
+   Les tuiles de pièce, fiches, températures, caméras et plan gardent leur style d'avant jusqu'aux lots
+   suivants (repères « LOT 2/3/4/5 » plus bas). */
 :root {
-  --web-radius: var(--radius-card); /* cartes, boutons, champs */
-  --web-radius-sheet: 14px;         /* haut d'une feuille */
+  --web-radius: var(--radius-card); /* cartes d'avant la refonte (tuiles, plan, caméras) */
+  --web-radius-group: 12px;         /* liste groupée, tuile, bouton principal */
+  --web-radius-sheet: 20px;         /* haut d'une feuille */
   --web-line: 1px;                  /* trait de séparation (couleur --color-line) */
   --web-gutter: 16px;               /* marge latérale du contenu */
   --web-gap: 12px;                  /* espace entre deux cartes */
-  --web-head-h: 52px;               /* en-tête */
-  --web-tab-h: 49px;                /* barre du bas, sans l'indicateur d'accueil (safe-area) */
-  --web-control-h: 44px;            /* cible tactile : bouton, ligne cochable */
-  --web-font: 14px;                 /* corps du texte */
-  --web-font-small: 13px;
+  --web-head-h: 52px;               /* rangée de titre, sans la zone sûre du haut */
+  --web-tab-h: 49px;                /* barre d'onglets (trait haut compris), sans la zone sûre du bas */
+  --web-control-h: 44px;            /* cible tactile : bouton, rangée */
+  --web-button-h: 50px;             /* bouton principal, champ */
   --web-content-max: 1100px;
+  --web-sheet-max: 640px;           /* largeur d'une feuille sur grand écran */
+  /* Dynamic Type : « Large » = 17 px = 1 rem ; la taille suit le réglage de l'iPhone. */
+  --fs-large-title: 2rem;           /* 34 pt, grand titre d'onglet */
+  --fs-title2: 1.294rem;            /* 22 pt, température de pièce, titre d'écran */
+  --fs-title3: 1.176rem;            /* 20 pt */
+  --fs-body: 1rem;                  /* 17 pt, Body et Headline */
+  --fs-sub: 0.882rem;               /* 15 pt, Subheadline : états, valeurs */
+  --fs-foot: 0.765rem;              /* 13 pt, Footnote : notes */
+  --fs-caption: 0.706rem;           /* 12 pt, Caption 1 : le plancher (sauf le libellé d'onglet, 10 px) */
+  --web-font: var(--fs-sub);
+  --web-font-small: var(--fs-foot);
+  /* Le voile derrière une feuille ou un dialogue, pris sur les jetons (sombre : le fond ; clair : le texte). */
+  --web-veil: color-mix(in srgb, var(--color-text) 35%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --web-veil: color-mix(in srgb, var(--color-bg) 70%, transparent); }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
-html { -webkit-text-size-adjust: 100%; }
+/* La taille de base est celle du texte de l'iPhone (Réglages › Taille du texte) ; ailleurs 17 px. */
+html { font-size: 17px; -webkit-text-size-adjust: 100%; }
+@supports (font: -apple-system-body) {
+  html { font: -apple-system-body; }
+}
 html.noscroll, html.noscroll body { overflow: hidden; }
 body {
   margin: 0;
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-family);
-  font-size: var(--web-font);
-  line-height: var(--font-line-height);
+  font-size: var(--fs-body);
+  line-height: 1.294;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
 }
@@ -40,7 +64,7 @@ a { color: var(--color-accent-text); }
 .muted { color: var(--color-text-secondary); }
 .error, .err { color: var(--color-error); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-accent-text); outline-offset: 2px; }
 
 #app { min-height: 100dvh; display: flex; flex-direction: column; }
 
@@ -52,99 +76,305 @@ a { color: var(--color-accent-text); }
 
 .ico svg { width: 100%; height: 100%; display: block; }
 
-/* ---- En-tête : le logotype, la pastille du mode ---- */
+/* ---- Rangée de titre : grand titre, pastille de mode, « ⋯ » (Maison seulement) ----
+   La rangée garde la même hauteur grande ou repliée : seul le titre change (34 pt à gauche, puis 17 pt
+   au centre), donc rien ne bouge sous le doigt quand on défile. */
 #topbar {
   position: sticky; top: 0; z-index: 5;
-  display: flex; align-items: center; justify-content: space-between; gap: var(--web-gap);
+  display: flex; align-items: center; gap: 0;
   min-height: calc(var(--web-head-h) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) calc(env(safe-area-inset-right) + var(--web-gutter)) 0 calc(env(safe-area-inset-left) + var(--web-gutter));
-  background: var(--color-surface);
-  border-bottom: var(--web-line) solid var(--color-line);
+  padding: env(safe-area-inset-top) calc(env(safe-area-inset-right) + 4px) 0 calc(env(safe-area-inset-left) + var(--web-gutter));
+  background: var(--color-bg);
+  border-bottom: var(--web-line) solid transparent;
 }
-#topbar .brand { display: flex; line-height: 0; }
-#topbar .brand img { height: 32px; width: auto; display: block; }
-/* Le bouton fait 44 px de haut (cible tactile) ; la pastille visible, 28 px. */
-.mode-chip { min-height: var(--web-control-h); padding: 0; background: none; border: 0; }
-.mode-chip .pill {
-  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px;
-  font-size: var(--web-font-small); font-weight: var(--font-weight-strong);
-  background: var(--color-accent-soft); color: var(--color-accent-text); border: 1.5px solid var(--color-accent-text);
+#topbar.collapsed { background: var(--color-surface); border-bottom-color: var(--color-line); }
+#title {
+  flex: 1; min-width: 0; margin: 0;
+  font-size: var(--fs-large-title); line-height: 1.206; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.mode-chip .pill .ico { width: 14px; height: 14px; }
+#topbar.collapsed #title {
+  position: absolute; left: 50%; transform: translateX(-50%); flex: none; max-width: calc(100% - 256px);
+  font-size: var(--fs-body); line-height: 1.294; font-weight: 600;
+}
+/* Le bouton fait 44 pt de haut (cible tactile) ; la pastille visible, 32 pt. */
+.mode-chip { flex: none; margin-left: auto; min-height: var(--web-control-h); padding: 0; background: none; border: 0; display: inline-flex; align-items: center; }
+.mode-pill {
+  height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 4px;
+  border-radius: 16px; border: 1px solid var(--color-accent);
+  font-size: var(--fs-sub); line-height: 1.333; font-weight: var(--font-weight-strong);
+  background: var(--color-accent-soft); color: var(--color-accent-text);
+}
+.mode-pill .ico { width: 14px; height: 14px; }
 /* Présent : quelqu'un est là, la maison est « allumée » (Lueur, jamais une alerte). */
-.mode-chip.present .pill { background: var(--color-lueur); color: var(--color-on-lueur); border: 0; }
-/* La maison ne répond pas : la pastille passe en gris et ne change plus rien. */
-.mode-chip.lost { cursor: default; }
-.mode-chip.lost .pill { background: var(--color-surface-alt); color: var(--color-text-secondary); border: var(--web-line) solid var(--color-line); }
+.mode-chip.present .mode-pill { background: var(--color-lueur); color: var(--color-on-lueur); border-color: var(--color-lueur); }
+/* La maison ne répond plus : la pastille grise ; on peut toujours l'ouvrir, la feuille le dit. */
+.mode-chip.lost .mode-pill { background: var(--color-surface-alt); color: var(--color-text-secondary); border-color: var(--color-line); }
+.more { flex: none; width: var(--web-control-h); height: var(--web-control-h); padding: 0; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; color: var(--color-accent-text); }
+.more .ico { width: 24px; height: 24px; }
 
-/* ---- La maison ne répond pas ---- */
-#lost {
-  margin: var(--web-gap) auto 0; width: calc(100% - 2 * var(--web-gutter)); max-width: calc(var(--web-content-max) - 2 * var(--web-gutter));
-  padding: 14px 16px; border-radius: var(--web-radius); background: var(--color-banner-warn);
-  display: flex; flex-direction: column; gap: 8px;
+/* ---- Ligne d'alerte (44 pt) : un appareil ne répond plus, ou plus de connexion à la maison ---- */
+#alert-slot { margin: 0 calc(env(safe-area-inset-right) + var(--web-gutter)) 4px calc(env(safe-area-inset-left) + var(--web-gutter)); }
+.alert-line {
+  width: 100%; min-height: var(--web-control-h); display: flex; align-items: center; gap: 8px; padding: 0 0 0 12px;
+  border: 0; border-radius: var(--web-radius-group); background: var(--color-banner-warn); color: var(--color-text);
+  font-size: var(--fs-sub); line-height: 1.333; font-weight: var(--font-weight-strong); text-align: left;
 }
-#lost h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 1.3; color: var(--color-warn); }
-#lost h2 .ico { flex: none; width: 20px; height: 20px; }
-#lost p { margin: 0; font-size: var(--web-font); }
-#lost .primary { margin-top: 4px; }
+.alert-line .ico { flex: none; width: 20px; height: 20px; color: var(--color-warn); }
+.alert-line .alert-text { flex: 1; min-width: 0; padding: 4px 0; }
+button.alert-line { padding-right: 12px; }
+button.alert-line .alert-action { min-height: 0; padding: 0; }
+.alert-action { flex: none; min-height: var(--web-control-h); padding: 0 12px; display: inline-flex; align-items: center; background: none; border: 0; color: var(--color-accent-text); font-weight: var(--font-weight-strong); }
 
+/* ---- Contenu de l'onglet ---- */
 #view {
   flex: 1; width: 100%; max-width: var(--web-content-max); margin: 0 auto;
-  padding: var(--web-gap) calc(env(safe-area-inset-right) + var(--web-gutter)) calc(var(--web-tab-h) + env(safe-area-inset-bottom) + var(--web-gap)) calc(env(safe-area-inset-left) + var(--web-gutter));
+  padding: 8px calc(env(safe-area-inset-right) + var(--web-gutter)) calc(var(--web-tab-h) + env(safe-area-inset-bottom) + var(--web-gutter)) calc(env(safe-area-inset-left) + var(--web-gutter));
   display: flex; flex-direction: column; gap: var(--web-gap);
 }
 #view > * { flex: none; }
 
-/* ---- Barre du bas : quatre onglets et le mode actuel ---- */
+/* Démarrage à froid : des squelettes, puis « Plus de connexion à la maison » (sans « Chargement… » qui ne finit pas). */
+.skel { height: 94px; display: flex; flex-direction: column; gap: 12px; padding: 20px 16px 0; border-radius: var(--web-radius-group); background: var(--color-surface); border: var(--web-line) solid var(--color-line); }
+.skel i { display: block; width: 200px; max-width: 70%; height: 17px; border-radius: 6px; background: var(--color-surface-alt); }
+.skel i + i { width: 120px; height: 15px; }
+#view > .cold { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.cold h2 { margin: 0; font-size: var(--fs-title2); line-height: 1.273; font-weight: var(--font-weight-strong); }
+.cold p { margin: 0; color: var(--color-text-secondary); }
+.cold .primary { margin-top: 16px; }
+
+/* ---- Barre d'onglets : quatre vues, jamais un réglage ---- */
 #tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
-  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
-  padding: 4px env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  display: flex;
   min-height: calc(var(--web-tab-h) + env(safe-area-inset-bottom));
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--color-surface);
   border-top: var(--web-line) solid var(--color-line);
 }
-#tabs button {
-  min-height: var(--web-control-h);
+#tabs a {
+  flex: 1; min-width: 0; min-height: 48px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  background: none; border: 0; color: var(--color-text-secondary);
-  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary); text-decoration: none;
+  font-size: 10px; line-height: 12px; /* la seule exception sous 12 : le libellé d'onglet (valeur système d'iOS) */
 }
-#tabs button .ico { width: 24px; height: 24px; }
-#tabs button[aria-current="page"] { color: var(--color-accent-text); font-weight: var(--font-weight-strong); }
-/* Le mode : sa couleur dit où l'on est (Lueur pour Présent), un tap ouvre la feuille des modes. */
-#tabs .tab-mode { font-weight: var(--font-weight-strong); color: var(--color-accent-text); }
-#tabs .tab-mode.present { color: var(--color-lueur-text); }
-#tabs .tab-mode.lost { color: var(--color-text-secondary); font-weight: var(--font-weight-normal); }
+#tabs a .ico { width: 24px; height: 24px; }
+#tabs a[aria-current="page"] { color: var(--color-accent-text); font-weight: var(--font-weight-strong); }
 
-/* ---- Cartes, boutons ---- */
-.card { padding: 12px 14px; background: var(--color-surface); border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius); }
-.view-title { margin: 4px 0 0; font-size: var(--font-size-title); font-weight: var(--font-weight-strong); }
-.view-note { margin: -6px 0 0; font-size: var(--web-font-small); color: var(--color-text-secondary); }
-
-/* La phrase d'état : la même sur le Mac, le bureau, l'iPhone et le widget. */
-.state { display: flex; align-items: flex-start; gap: 8px; }
-.state .ico { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--color-ok); }
-.state.warn .ico, .state.warn .state-title { color: var(--color-warn); }
-.state-title { font-size: 17px; font-weight: var(--font-weight-strong); line-height: 1.3; }
-.state-detail { font-size: var(--web-font); }
-.state.ok .state-detail { color: var(--color-text-secondary); }
-.state-time { margin-top: 6px; font-size: var(--web-font-small); color: var(--color-text-secondary); }
-/* Un changement venu d'ailleurs prend la place de la carte d'état quelques secondes. */
+/* ---- Boutons ---- */
+button.primary, .controls button, .btn, .widgets-link {
+  min-height: var(--web-control-h); padding: 0 var(--space-lg); border-radius: var(--web-radius);
+  border: var(--web-line) solid var(--color-line); background: var(--color-surface-alt); color: var(--color-text);
+  font-size: var(--fs-sub); font-weight: var(--font-weight-strong);
+}
+button.primary {
+  width: 100%; min-height: var(--web-button-h); border-radius: var(--web-radius-group);
+  background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent);
+  font-size: var(--fs-body);
+}
+button.primary:hover:not(:disabled) { background: var(--color-accent-hover); }
+button.secondary { width: 100%; min-height: var(--web-button-h); border-radius: var(--web-radius-group); border: var(--web-line) solid var(--color-line); background: var(--color-surface-alt); color: var(--color-text); font-size: var(--fs-body); font-weight: var(--font-weight-strong); }
+button.secondary.danger { color: var(--color-error); }
+.btn.danger-btn, button.danger-btn { background: var(--color-surface); border-color: var(--color-error); color: var(--color-error); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; margin: var(--web-gap) 0; }
+.controls button { flex: 1; min-width: 96px; }
+.controls button.active, .controls button[aria-pressed="true"] { background: var(--color-accent-soft); border-color: var(--color-accent-text); color: var(--color-accent-text); }
+button:disabled { color: var(--color-text-faint); cursor: not-allowed; }
+button.primary:disabled { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); opacity: 0.45; }
+.ghost { background: none; border: 0; color: var(--color-accent-text); padding: 0 var(--space-md); min-height: var(--web-control-h); font-weight: var(--font-weight-strong); }
+.danger { color: var(--color-error); }
+.why { margin: 0; font-size: var(--fs-foot); color: var(--color-text-secondary); } /* la raison d'un bouton grisé */
+.link-button {
+  min-height: var(--web-control-h); padding: 0; display: flex; align-items: center; justify-content: flex-start;
+  background: none; border: 0; color: var(--color-accent-text); font-size: var(--fs-sub); font-weight: var(--font-weight-strong);
+}
 .notice {
-  margin: 0; padding: 10px 14px; border-radius: var(--web-radius); background: var(--color-banner-info);
-  display: flex; align-items: center; gap: 10px; font-size: var(--web-font); font-weight: var(--font-weight-strong);
+  margin: 0; padding: 10px 14px; border-radius: var(--web-radius-group); background: var(--color-banner-info);
+  display: flex; align-items: center; gap: 10px; font-size: var(--fs-sub); font-weight: var(--font-weight-strong);
 }
 .notice .ico { flex: none; width: 20px; height: 20px; color: var(--color-accent-text); }
+.card { padding: 12px 14px; background: var(--color-surface); border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius); }
 
-/* « Demande à valider » : un agent d'IA attend l'accord d'une personne (5 minutes). */
+/* ---- Liste groupée iOS : une carte, des rangées de 44 pt, un séparateur qui commence à 16 pt ---- */
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.group { display: flex; flex-direction: column; gap: 6px; }
+.group-title { margin: 0; padding: 0 16px; font-size: var(--fs-foot); line-height: 1.385; font-weight: var(--font-weight-normal); color: var(--color-text-secondary); }
+.group-note { margin: 0; padding: 0 16px; font-size: var(--fs-foot); line-height: 1.385; color: var(--color-text-secondary); }
+.group-note.center { text-align: center; }
+.group-note.error { color: var(--color-error); }
+.list { display: flex; flex-direction: column; overflow: hidden; border-radius: var(--web-radius-group); background: var(--color-surface); border: var(--web-line) solid var(--color-line); }
+.row {
+  width: 100%; min-height: var(--web-control-h); display: flex; align-items: center; gap: 8px; padding: 0 16px;
+  background-color: transparent; border: 0; border-radius: 0; color: var(--color-text); text-align: left; text-decoration: none;
+  font-size: var(--fs-body); line-height: 1.294;
+}
+/* Le séparateur n'est pas un trait de bord à bord : il commence à 16 pt, comme dans Réglages d'iOS. */
+.list > * + * {
+  background-image: linear-gradient(var(--color-line), var(--color-line));
+  background-size: calc(100% - 16px) 1px; background-position: 16px 0; background-repeat: no-repeat;
+}
+button.row:active, a.row:active { background-color: var(--color-state-hover); }
+.row .row-text { flex: 1; min-width: 0; padding: 4px 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.row .row-sub { font-size: var(--fs-sub); line-height: 1.333; color: var(--color-text-secondary); }
+.row .row-value { flex: none; max-width: 50%; text-align: right; font-size: var(--fs-sub); line-height: 1.333; color: var(--color-text-secondary); }
+.row .chev { flex: none; width: 16px; height: 16px; color: var(--color-text-faint); }
+.row.danger { color: var(--color-error); }
+.row .ok-here { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sub); color: var(--color-ok); }
+.row .ok-here .ico { width: 16px; height: 16px; }
+.row .row-action { flex: none; min-height: var(--web-control-h); padding: 0 12px; display: inline-flex; align-items: center; background: none; border: 0; border-radius: 0; color: var(--color-error); font-size: var(--fs-sub); font-weight: var(--font-weight-strong); }
+.row.has-action { padding-right: 4px; }
+.row.check { gap: 12px; }
+
+/* Interrupteur 51 × 31, case 24 et bouton radio 24 : le vrai champ (clavier, lecteur d'écran) est
+   dessus, transparent ; le dessin est le frère qui le suit. */
+.toggle { position: relative; flex: none; width: 51px; height: 31px; }
+.toggle input, .cb input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.toggle .track { display: block; width: 51px; height: 31px; padding: 2px; border-radius: 16px; background: var(--color-surface-alt); box-shadow: inset 0 0 0 1px var(--color-control-line); }
+.toggle .track::after { content: ""; display: block; width: 27px; height: 27px; border-radius: 50%; background: var(--color-on-accent); }
+.toggle input:checked + .track { background: var(--color-ok); box-shadow: none; }
+.toggle input:checked + .track::after { transform: translateX(20px); }
+.toggle input:disabled + .track { opacity: 0.45; }
+.toggle input:focus-visible + .track, .cb input:focus-visible + .box { outline: 2px solid var(--color-accent-text); outline-offset: 2px; }
+.cb { position: relative; flex: none; width: 24px; height: 24px; }
+.cb .box { display: block; width: 24px; height: 24px; border-radius: 7px; border: 1.5px solid var(--color-control-line); }
+.cb input[type="radio"] + .box { border-radius: 50%; }
+.cb input:checked + .box { background: var(--color-accent); border-color: var(--color-accent); }
+.cb input[type="checkbox"]:checked + .box::after { content: ""; display: block; width: 6px; height: 11px; margin: 3px 0 0 8px; border: solid var(--color-on-accent); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.cb input[type="radio"]:checked + .box::after { content: ""; display: block; width: 8px; height: 8px; margin: 6px; border-radius: 50%; background: var(--color-on-accent); }
+.cb input:disabled + .box { opacity: 0.45; }
+
+/* ---- Feuille : une carte posée en bas, à la hauteur de son contenu (plafonnée, puis elle défile) ---- */
+#sheet-backdrop { position: fixed; inset: 0; z-index: 9; background: var(--web-veil); }
+#sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: flex; flex-direction: column; max-width: var(--web-sheet-max); margin: 0 auto;
+  max-height: calc(100dvh - env(safe-area-inset-top) - 8px); overflow: hidden;
+  background: var(--color-surface); border-top: var(--web-line) solid var(--color-line);
+  border-radius: var(--web-radius-sheet) var(--web-radius-sheet) 0 0;
+}
+/* Les pages de Réglages (Notifications, Compte…) : presque tout l'écran, sous la zone sûre (maquette : 62 pt du haut). */
+#sheet.tall { height: calc(100dvh - env(safe-area-inset-top) - 8px); }
+/* La poignée tient dans 16 pt et sert à tirer la feuille vers le bas pour la fermer. */
+.grab { flex: none; height: 16px; padding-top: 6px; display: flex; justify-content: center; touch-action: none; cursor: grab; }
+.grab span { width: 36px; height: 5px; border-radius: 3px; background: var(--color-text-faint); }
+.sheet-bar { flex: none; min-height: 52px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; touch-action: none; }
+.sheet-bar h2 { grid-column: 2; margin: 0; padding: 0 4px; font-size: var(--fs-body); line-height: 1.294; font-weight: var(--font-weight-strong); text-align: center; }
+#sheet-back { grid-column: 1; justify-self: start; display: inline-flex; align-items: center; gap: 2px; padding: 0 0 0 8px; font-weight: var(--font-weight-normal); }
+#sheet-back .ico { width: 20px; height: 20px; }
+#sheet-close { grid-column: 3; justify-self: end; padding: 0 16px; }
+#sheet-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column;
+  padding: 4px calc(env(safe-area-inset-right) + var(--web-gutter)) calc(var(--web-gutter) + env(safe-area-inset-bottom)) calc(env(safe-area-inset-left) + var(--web-gutter));
+}
+#sheet-body > * { flex: none; }
+#sheet-body h3 { margin: var(--web-gap) 0 4px; font-size: var(--fs-foot); font-weight: var(--font-weight-strong); color: var(--color-text-secondary); }
+#sheet-body p { margin: 0 0 8px; }
+.sheet-value { font-size: var(--fs-large-title); font-weight: var(--font-weight-strong); line-height: 1.206; }
+.sheet-value.warn { color: var(--color-warn); }
+.sheet-value.lit { color: var(--color-lueur-text); }
+.sheet-sub { margin-top: 4px; font-size: var(--fs-foot); }
+.range { font-size: var(--fs-caption); margin: var(--web-gap) 0 4px; }
+details { margin-top: var(--web-gap); border-top: var(--web-line) solid var(--color-line); }
+summary {
+  min-height: var(--web-control-h); display: flex; align-items: center; justify-content: space-between;
+  font-size: var(--fs-sub); list-style: none; cursor: pointer;
+}
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "›"; color: var(--color-text-secondary); font-size: 22px; line-height: 1; transition: none; }
+details[open] > summary::after { transform: rotate(90deg); }
+dl.tech { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--web-gap); margin: 0 0 var(--web-gap); font-size: var(--fs-foot); }
+dl.tech dt { color: var(--color-text-secondary); }
+dl.tech dd { margin: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  #sheet:not([hidden]) { animation: sheet-in 0.22s ease-out; }
+  #sheet.settling { transition: transform 0.16s ease-out; }
+  @keyframes sheet-in { from { transform: translateY(100%); } }
+}
+
+/* La feuille du mode : la présence en une ligne, puis quatre rangées ; elle se ferme au choix. */
+.mode-presence { margin: 0; padding: 0 0 12px; font-size: var(--fs-sub); line-height: 1.333; color: var(--color-text-secondary); }
+.mode-list .row { gap: 12px; }
+.mode-list .row > .ico:first-child { flex: none; width: 24px; height: 24px; color: var(--color-text-secondary); }
+.mode-list .row.present > .ico:first-child { color: var(--color-lueur-text); }
+.mode-list .row[aria-pressed="true"] { min-height: 52px; }
+.mode-list .row[aria-pressed="true"] > .ico:first-child { color: var(--color-accent-text); }
+.mode-list .row.present[aria-pressed="true"] > .ico:first-child { color: var(--color-lueur-text); }
+.mode-list .row .mode-effect { font-size: var(--fs-foot); line-height: 1.385; color: var(--color-text-secondary); }
+.mode-list .row .check { flex: none; width: 20px; height: 20px; color: var(--color-accent-text); }
+.mode-list .row:disabled { color: var(--color-text); opacity: 0.6; }
+.spin { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--color-line); border-top-color: var(--color-accent-text); }
+@media (prefers-reduced-motion: no-preference) { .spin { animation: spin 0.8s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } } }
+
+/* ---- Alerte (confirmation) : 270 pt de large, deux boutons empilés, comme sur iOS ---- */
+#confirm { position: fixed; inset: 0; z-index: 14; display: flex; align-items: center; justify-content: center; padding: var(--web-gutter); background: var(--web-veil); }
+.confirm-box { width: 270px; max-width: 100%; overflow: hidden; border-radius: 14px; background: var(--color-surface-alt); border: var(--web-line) solid var(--color-line); text-align: center; }
+.confirm-box h2 { margin: 0; padding: 16px 16px 4px; font-size: var(--fs-body); line-height: 1.294; font-weight: var(--font-weight-strong); }
+.confirm-box p { margin: 0; padding: 0 16px 16px; font-size: var(--fs-foot); line-height: 1.385; color: var(--color-text-secondary); }
+.confirm-actions { display: flex; flex-direction: column; }
+.confirm-actions button { min-height: var(--web-control-h); padding: 0 16px; border: 0; border-top: var(--web-line) solid var(--color-line); border-radius: 0; background: none; color: var(--color-error); font-size: var(--fs-body); font-weight: var(--font-weight-normal); }
+.confirm-actions #confirm-cancel { color: var(--color-accent-text); font-weight: var(--font-weight-strong); }
+.confirm-actions #confirm-ok.plain { color: var(--color-accent-text); }
+
+/* ---- Notification brève et erreur de commande : au-dessus de la barre d'onglets, jamais sur le titre ---- */
+.toast {
+  position: fixed; z-index: 20; left: calc(env(safe-area-inset-left) + var(--web-gutter)); right: calc(env(safe-area-inset-right) + var(--web-gutter));
+  bottom: calc(var(--web-tab-h) + env(safe-area-inset-bottom) + 8px); max-width: calc(var(--web-sheet-max) - 32px); margin: 0 auto;
+  min-height: var(--web-control-h); display: flex; align-items: center; gap: 8px; padding: 0 0 0 12px;
+  border-radius: var(--web-radius-group); background: var(--color-surface-alt); border: var(--web-line) solid var(--color-line);
+  font-size: var(--fs-sub); line-height: 1.333;
+}
+.toast.error { border-color: var(--color-error); }
+.toast .ico { flex: none; width: 20px; height: 20px; color: var(--color-accent-text); }
+.toast.error .ico { color: var(--color-error); }
+.toast .toast-text { flex: 1; min-width: 0; padding: 8px 0; }
+.toast:not(:has(button)) { padding-right: 12px; }
+.toast button { flex: none; min-height: var(--web-control-h); padding: 0 12px; background: none; border: 0; border-radius: 0; color: var(--color-accent-text); font-weight: var(--font-weight-strong); }
+
+/* ---- Connexion : « Ostal » à 120 pt sous la zone sûre, toujours à la même place (états compris) ---- */
+#login {
+  min-height: 100dvh; display: flex; flex-direction: column; align-items: center;
+  padding: calc(env(safe-area-inset-top) + 120px) calc(env(safe-area-inset-right) + var(--web-gutter)) calc(env(safe-area-inset-bottom) + 34px) calc(env(safe-area-inset-left) + var(--web-gutter));
+}
+#login > * { width: 100%; max-width: 420px; }
+.login-logo { margin: 0; text-align: center; line-height: 0; }
+.login-logo img { height: 41px; width: auto; max-width: 100%; }
+#login .notice { margin-top: 24px; }
+#login-form { margin-top: 48px; display: flex; flex-direction: column; gap: 16px; }
+#login .notice:not([hidden]) + #login-form { margin-top: 24px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: var(--fs-sub); line-height: 1.333; color: var(--color-text-secondary); }
+.field input {
+  width: 100%; min-height: var(--web-button-h); padding: 0 16px; border-radius: 10px;
+  border: var(--web-line) solid var(--color-control-line); background: var(--color-bg); color: var(--color-text);
+  font-size: var(--fs-body); /* au moins 16 px : iOS ne zoome pas */
+}
+.field input[aria-invalid="true"] { border-color: var(--color-error); }
+.field-error { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-sub); line-height: 1.333; color: var(--color-error); }
+.field-error .ico { flex: none; width: 16px; height: 16px; }
+#login-form .primary { margin-top: 8px; }
+
+/* ---- Lequel est votre téléphone ? : une page, comme la connexion (grand titre, liste, bouton) ---- */
+#phone-pick { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--color-bg); padding-top: env(safe-area-inset-top); }
+.pick-top { flex: none; display: flex; justify-content: flex-end; padding: 0 calc(env(safe-area-inset-right) + 4px) 0 env(safe-area-inset-left); }
+.pick-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px calc(env(safe-area-inset-right) + var(--web-gutter)) 0 calc(env(safe-area-inset-left) + var(--web-gutter)); display: flex; flex-direction: column; gap: 0; width: 100%; max-width: 560px; margin: 0 auto; }
+.pick-title { margin: 0; font-size: var(--fs-large-title); line-height: 1.206; font-weight: 700; }
+.pick-intro { margin: 8px 0 0; font-size: var(--fs-sub); line-height: 1.333; color: var(--color-text-secondary); }
+.pick-list { margin-top: 16px; }
+.pick-empty { margin: 16px 0 0; padding: 14px 16px; border-radius: var(--web-radius-group); background: var(--color-surface); border: var(--web-line) solid var(--color-line); color: var(--color-text-secondary); }
+.pick-links { display: flex; flex-direction: column; align-items: flex-start; margin-top: 8px; }
+.pick-links button { padding: 0 16px; font-weight: var(--font-weight-normal); text-align: left; }
+.pick-body .error { margin: 8px 0 0; }
+.pick-foot { flex: none; padding: 12px calc(env(safe-area-inset-right) + var(--web-gutter)) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + var(--web-gutter)); width: 100%; max-width: 560px; margin: 0 auto; }
+
+
+/* « Demande à valider » (agent d'IA qui attend l'accord d'une personne) : gardée, hors de la liste des retraits de la refonte ; elle n'apparaît que quand une demande existe. */
 #requests-slot { display: flex; flex-direction: column; gap: var(--web-gap); }
 .requests-title { margin: 0; font-size: var(--font-size-title); font-weight: var(--font-weight-strong); }
 .requests { display: flex; flex-direction: column; gap: var(--web-gap); }
 .request { display: flex; flex-direction: column; gap: 8px; border-color: var(--color-warn); }
 .request-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .request-left { font-size: var(--web-font-small); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.request p, .request ul { margin: 0; font-size: var(--web-font); overflow-wrap: anywhere; }
+.request p, .request ul { margin: 0; font-size: var(--fs-sub); overflow-wrap: anywhere; }
 .request-text { font-weight: var(--font-weight-strong); }
 .request-why { padding-left: 18px; color: var(--color-text-secondary); }
 .request-rules { color: var(--color-text-secondary); }
@@ -152,40 +382,7 @@ a { color: var(--color-accent-text); }
 .request-actions { display: flex; gap: 8px; }
 .request-actions button { flex: 1; width: auto; }
 
-/* « Installer sur l'iPhone » : trois étapes, la carte disparaît quand tout est fait. */
-.install { padding: 12px 14px; border-radius: var(--web-radius); background: var(--color-accent-soft); display: flex; flex-direction: column; gap: 8px; }
-.install-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.install h2 { margin: 0; font-size: var(--font-size-title); font-weight: var(--font-weight-strong); color: var(--color-accent-text); }
-.install-step { font-size: var(--web-font-small); color: var(--color-text-secondary); }
-.progress { display: flex; gap: 4px; }
-.progress span { flex: 1; height: 4px; border-radius: 2px; background: var(--color-surface); }
-.progress span.done { background: var(--color-accent); }
-.install-actions { display: flex; gap: 16px; flex-wrap: wrap; }
-.conn-account { margin: 0; font-weight: var(--font-weight-strong); }
-.install p { margin: 0; font-size: var(--web-font); }
-.link-button {
-  min-height: var(--web-control-h); padding: 0; display: flex; align-items: center; justify-content: flex-start;
-  background: none; border: 0; color: var(--color-accent-text); font-size: 15px; font-weight: var(--font-weight-strong);
-}
-
-button.primary, .controls button, .btn, .widgets-link {
-  min-height: var(--web-control-h); padding: 0 var(--space-lg); border-radius: var(--web-radius);
-  border: var(--web-line) solid var(--color-line); background: var(--color-surface-alt); color: var(--color-text);
-  font-size: 15px; font-weight: var(--font-weight-strong);
-}
-button.primary { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); width: 100%; }
-button.primary:hover:not(:disabled) { background: var(--color-accent-hover); }
-.btn.danger-btn, button.danger-btn { background: var(--color-surface); border-color: var(--color-error); color: var(--color-error); }
-.controls { display: flex; flex-wrap: wrap; gap: 8px; margin: var(--web-gap) 0; }
-.controls button { flex: 1; min-width: 96px; }
-.controls button.active, .controls button[aria-pressed="true"] { background: var(--color-accent-soft); border-color: var(--color-accent-text); color: var(--color-accent-text); }
-button:disabled { color: var(--color-text-faint); cursor: not-allowed; }
-button.primary:disabled { background: var(--color-surface-alt); border-color: var(--color-line); }
-.ghost { background: none; border: 0; color: var(--color-accent-text); padding: 0 var(--space-sm); min-height: var(--web-control-h); font-weight: var(--font-weight-strong); }
-.danger { color: var(--color-error); }
-.why { margin: 0; font-size: var(--web-font-small); color: var(--color-text-secondary); } /* la raison d'un bouton grisé */
-
-/* ---- Pièces : des cartes sur deux colonnes, une ligne par appareil ---- */
+/* ---- LOT 2 (tuiles de pièce) : cartes d'avant la refonte, sur deux colonnes ---- */
 .rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--web-gap); align-items: start; }
 @media (max-width: 599px) {
   .rooms > .room:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -240,91 +437,7 @@ button.primary:disabled { background: var(--color-surface-alt); border-color: va
 /* Dernières valeurs connues : la maison ne répond pas, les cartes s'atténuent. */
 .rooms.stale { opacity: 0.55; }
 
-/* ---- Feuilles (détail d'un appareil, mode, notifications, widgets) ---- */
-#sheet-backdrop { position: fixed; inset: 0; z-index: 9; background: color-mix(in srgb, var(--color-text) 42%, transparent); }
-#sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  max-height: 88dvh; min-height: 260px; overflow-y: auto;
-  background: var(--color-surface); border-radius: var(--web-radius-sheet) var(--web-radius-sheet) 0 0;
-  padding: 0 calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + var(--web-gap)) calc(env(safe-area-inset-left) + 20px);
-  max-width: 640px; margin: 0 auto;
-}
-#sheet.half { max-height: 60dvh; }
-#sheet.tall { min-height: 80dvh; }
-#sheet .grab { width: 36px; height: 5px; margin: 8px auto 11px; border-radius: 3px; background: var(--color-line); }
-#sheet header { display: flex; align-items: center; justify-content: space-between; gap: var(--web-gap); min-height: calc(var(--web-head-h) - 11px); margin-right: -8px; }
-#sheet h2 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: var(--font-weight-strong); }
-#sheet-close { font-size: 15px; }
-#sheet-body { display: flex; flex-direction: column; padding-top: 4px; }
-#sheet-body h3 { margin: var(--web-gap) 0 4px; font-size: var(--web-font-small); font-weight: var(--font-weight-strong); color: var(--color-text-secondary); }
-#sheet-body p { margin: 0 0 8px; }
-.sheet-value { font-size: 34px; font-weight: var(--font-weight-strong); line-height: 40px; }
-.sheet-value.warn { color: var(--color-warn); }
-.sheet-value.lit { color: var(--color-lueur-text); }
-.sheet-sub { margin-top: 4px; font-size: var(--web-font-small); }
-.range { font-size: 12px; margin: var(--web-gap) 0 4px; }
-details { margin-top: var(--web-gap); border-top: var(--web-line) solid var(--color-line); }
-summary {
-  min-height: var(--web-control-h); display: flex; align-items: center; justify-content: space-between;
-  font-size: 15px; list-style: none; cursor: pointer;
-}
-summary::-webkit-details-marker { display: none; }
-summary::after { content: "›"; color: var(--color-text-secondary); font-size: 22px; line-height: 1; transition: none; }
-details[open] > summary::after { transform: rotate(90deg); }
-dl.tech { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--web-gap); margin: 0 0 var(--web-gap); font-size: var(--web-font-small); }
-dl.tech dt { color: var(--color-text-secondary); }
-dl.tech dd { margin: 0; overflow-wrap: anywhere; }
-
-/* La feuille des modes : quatre lignes, l'effet sous le nom, « Actif » sur le mode du serveur. */
-.modes { display: flex; flex-direction: column; gap: 6px; padding: var(--web-gap) 0 0; }
-.mode-row {
-  width: 100%; min-height: 72px; padding: 6px 12px; display: flex; align-items: center; gap: 12px; text-align: left;
-  background: var(--color-surface); border: var(--web-line) solid var(--color-line); border-radius: 12px; color: var(--color-text);
-}
-.mode-row .ico { flex: none; width: 24px; height: 24px; }
-.mode-row .mode-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.mode-row .mode-name { font-size: 15px; line-height: 1.3; font-weight: var(--font-weight-strong); }
-.mode-row .mode-effect { font-size: var(--web-font-small); line-height: 1.4; color: var(--color-text-secondary); }
-.mode-row .mode-state { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--web-font-small); font-weight: var(--font-weight-strong); color: var(--color-accent-text); }
-.mode-row .mode-state .ico { width: 18px; height: 18px; }
-/* Absent, Nuit et Vacances : un autre style que Présent (fond doux, bordure et icône d'accent). */
-.mode-row.away { background: var(--color-accent-soft); border-color: var(--color-accent-text); }
-.mode-row.away .ico { color: var(--color-accent-text); }
-.mode-row.present .ico { color: var(--color-lueur-text); }
-.mode-row.present .mode-state { color: var(--color-lueur-text); }
-.mode-row[aria-pressed="true"] { border-width: 2px; padding: 5px 11px; }
-.mode-row[aria-pressed="true"].present { border-color: var(--color-lueur); }
-.mode-row:disabled { color: var(--color-text); opacity: 0.7; }
-
-/* Confirmation : deux boutons qui se partagent la largeur, [Annuler][action]. */
-#confirm { position: fixed; inset: 0; z-index: 14; display: flex; align-items: center; justify-content: center; padding: var(--web-gutter); background: color-mix(in srgb, var(--color-text) 42%, transparent); }
-.confirm-box { width: 100%; max-width: 320px; padding: 20px 16px 16px; border-radius: 14px; background: var(--color-surface); display: flex; flex-direction: column; gap: 8px; text-align: center; }
-.confirm-box h2 { margin: 0; font-size: 17px; line-height: 1.3; }
-.confirm-box p { margin: 0 0 8px; font-size: var(--web-font); }
-.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.confirm-actions button { min-height: var(--web-control-h); border-radius: var(--web-radius); border: var(--web-line) solid var(--color-line); background: var(--color-surface-alt); font-size: 15px; font-weight: var(--font-weight-strong); }
-.confirm-actions #confirm-ok { background: var(--color-surface); border-color: var(--color-error); color: var(--color-error); }
-.confirm-actions #confirm-ok.plain { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
-
-/* ---- Connexion ---- */
-#login { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: var(--web-gutter); }
-#login-form { width: 100%; max-width: 360px; display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
-#login-form h1 { margin: 0; text-align: center; line-height: 0; }
-#login-form h1 img { height: 64px; width: auto; }
-.login-intro { margin: 14px 0 0; text-align: center; font-size: 15px; color: var(--color-text-secondary); }
-#login-form .notice { margin-top: 14px; }
-#login-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: var(--font-weight-strong); color: var(--color-text); }
-#login-form input {
-  min-height: var(--web-control-h); padding: 0 12px; border-radius: var(--web-radius);
-  border: var(--web-line) solid var(--color-line); background: var(--color-surface); font-size: 16px; /* 16 px : iOS ne zoome pas */
-  font-weight: var(--font-weight-normal);
-}
-#login-form input[aria-invalid="true"] { border: 1.5px solid var(--color-error); }
-.field-error { margin: -4px 0 0; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: var(--font-weight-strong); color: var(--color-error); }
-.field-error .ico { flex: none; width: 16px; height: 16px; }
-#login-form .primary { margin-top: 10px; }
-
-/* ---- Températures : un graphique, une durée, une légende ---- */
+/* ---- LOT 4 : Températures ---- */
 .temps { display: flex; flex-direction: column; gap: var(--web-gap); }
 .temps-bar { display: flex; flex-direction: column; gap: 4px; }
 .temps-note { font-size: 12px; min-height: 0; }
@@ -386,6 +499,7 @@ dl.tech dd { margin: 0; overflow-wrap: anywhere; }
 }
 .empty { text-align: center; color: var(--color-text-secondary); padding: var(--space-xl) 0; margin: 0; }
 
+/* ---- LOT 5 : Plan ---- */
 /* ---- Plan (lecture seule) ----
    Le plan occupe l'écran sous la barre du haut, au-dessus de la légende et des onglets ; le SVG
    reçoit tous les gestes (touch-action: none) : un doigt déplace, deux doigts pincent. */
@@ -451,7 +565,8 @@ dl.tech dd { margin: 0; overflow-wrap: anywhere; }
 .plan-legend i.on { background: var(--color-lueur); border: 1px solid var(--color-lueur-text); }
 .plan-legend i.tint { border-radius: 3px; border: 1px solid var(--color-text-secondary); background: color-mix(in srgb, var(--temp-22) calc(var(--temp-fill-alpha) * 100%), var(--color-surface)); }
 
-/* ---- Caméras ---- */
+
+/* ---- LOT 4 : Caméras et événements ---- */
 .cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--web-gap); }
 .cam {
   position: relative; overflow: hidden; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--web-radius);
@@ -480,11 +595,8 @@ dl.tech dd { margin: 0; overflow-wrap: anywhere; }
 .banner.info { background: var(--color-banner-info); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .tile, #tabs button { transition: background-color 0.12s; }
+  .tile, #tabs a { transition: background-color 0.12s; }
 }
-
-.toast { position: fixed; z-index: 20; left: var(--web-gutter); right: var(--web-gutter); top: calc(env(safe-area-inset-top) + 8px); margin: 0; font-weight: var(--font-weight-strong); }
-
 /* Événements de détection (ticket n° 18) : une carte par passage. */
 .events { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 .ev-title { font-size: 18px; line-height: 1.3; font-weight: var(--font-weight-strong); margin: 0; }
@@ -507,7 +619,7 @@ dl.tech dd { margin: 0; overflow-wrap: anywhere; }
 .ev-description.niv-2 { color: var(--color-error); font-weight: var(--font-weight-strong); }
 .ev-shot, .ev-clip { width: 100%; max-height: 60vh; display: block; background: var(--color-surface-alt); border-radius: var(--web-radius); margin-bottom: 8px; }
 
-/* Widgets et raccourcis : étapes numérotées, liens de téléchargement, script à copier à la main. */
+/* ---- Pages de Réglages : étapes, liens, script à copier ---- */
 .w-section { display: flex; flex-direction: column; gap: 10px; }
 #sheet-body .w-section h3 { margin: 0; font-size: 17px; line-height: 1.3; color: var(--color-text); }
 .w-section hr, #sheet-body hr { width: 100%; margin: var(--web-gap) 0; border: 0; border-top: var(--web-line) solid var(--color-line); }
@@ -529,116 +641,9 @@ dl.tech dd { margin: 0; overflow-wrap: anywhere; }
 .widgets-script { width: 100%; min-height: 12em; margin: 8px 0; font: var(--web-font-small) ui-monospace, monospace; background: var(--color-surface); color: var(--color-text); border: var(--web-line) solid var(--color-line); border-radius: 6px; }
 .offscreen { position: fixed; left: -9999px; top: 0; opacity: 0; }
 
-/* Notifications (ticket n° 17) : réglages dans la feuille. */
-.switch-row { min-height: var(--web-control-h); display: flex; align-items: center; justify-content: space-between; gap: var(--web-gap); font-size: 15px; line-height: 1.3; }
-.switch { flex: none; position: relative; width: 51px; height: var(--web-control-h); padding: 0; border: 0; background: none; }
-.switch::before { content: ""; position: absolute; left: 0; top: 6px; width: 51px; height: 31px; border-radius: 16px; background: var(--color-line); }
-.switch::after { content: ""; position: absolute; left: 2px; top: 8px; width: 27px; height: 27px; border-radius: 50%; background: var(--color-surface); box-shadow: 0 1px 3px color-mix(in srgb, var(--color-text) 30%, transparent); }
-.switch[aria-checked="true"]::before { background: var(--color-ok); }
-.switch[aria-checked="true"]::after { left: 22px; }
-.switch:disabled { opacity: 0.5; }
-.push-check { display: flex; align-items: center; gap: 10px; min-height: var(--web-control-h); font-size: 15px; line-height: 1.3; }
-.push-check input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent); }
-.push-list { list-style: none; margin: 0; padding: 0; }
-.push-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; padding: 6px 0; border-bottom: var(--web-line) solid var(--color-line); }
-.push-list li:last-child { border-bottom: 0; }
-.push-list .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.push-list .who strong { font-size: 15px; line-height: 1.3; }
-.push-list .who span { font-size: var(--web-font-small); color: var(--color-text-secondary); }
-.push-list .btn { flex: none; padding: 0 14px; }
-.btn-why { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.btn-why > button { flex: none; width: auto; }
-.btn-why > p { flex: 1 1 200px; }
-.push-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-.push-actions .btn { width: 100%; }
-
-/* Mes connexions : une carte par téléphone ou ordinateur. */
-.conn-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.conn { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px; background: var(--color-surface); border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius); }
-.conn .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.conn .who strong { font-size: 15px; line-height: 1.3; }
-.conn .who span { font-size: var(--web-font-small); color: var(--color-text-secondary); }
-.conn .btn { flex: none; padding: 0 14px; }
-.conn-here { flex: none; font-size: var(--web-font-small); font-weight: var(--font-weight-strong); color: var(--color-ok); }
-
-/* ---- Présence : qui est à la maison (carte de l'accueil) ---- */
-.presence { display: flex; align-items: center; gap: var(--web-gap); }
-.presence-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.presence-lead { font-size: 15px; font-weight: var(--font-weight-strong); }
-.presence-away { color: var(--color-text-secondary); }
-.presence-mode, .presence-note { font-size: var(--web-font-small); color: var(--color-text-secondary); }
-.presence-note { color: var(--color-warn); }
-.faces { flex: none; display: flex; gap: 4px; }
-.face { width: 40px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.face-name { font-size: 12px; max-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.avatar {
-  position: relative; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  background: var(--color-accent-soft); color: var(--color-accent-text); font-size: var(--web-font-small); font-weight: var(--font-weight-strong); overflow: hidden;
-}
-/* Pas là : gris, barré d'un trait (le sens ne tient pas à la couleur seule). */
-.avatar.away { background: var(--color-surface-alt); color: var(--color-text-faint); border: var(--web-line) solid var(--color-line); }
-.avatar.away::after { content: ""; position: absolute; left: -2px; right: -2px; top: 50%; border-top: 1.6px solid var(--color-text-secondary); transform: rotate(-45deg); }
-
-/* ---- Lequel est votre téléphone ? (plein écran, première connexion ou « Mon téléphone ») ---- */
-#phone-pick { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--color-bg); }
-.pick-head {
-  flex: none; min-height: calc(var(--web-head-h) + env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between;
-  padding: env(safe-area-inset-top) var(--web-gutter) 0; background: var(--color-surface); border-bottom: var(--web-line) solid var(--color-line);
-}
-.pick-head .brand { display: flex; line-height: 0; }
-.pick-head .brand img { height: 32px; width: auto; }
-.pick-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px var(--web-gutter) 8px; display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 560px; margin: 0 auto; }
-.pick-title { margin: 0; font-size: 22px; line-height: 1.2; font-weight: var(--font-weight-strong); }
-.pick-intro { margin: 8px 0 0; font-size: var(--web-font); color: var(--color-text-secondary); }
-.pick-group { display: flex; flex-direction: column; gap: 14px; }
-.pick-list, .pick-later, .pick-empty { background: var(--color-surface); border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius); overflow: hidden; }
-.pick-list h2 { margin: 0; padding: 10px 14px; font-size: 12px; font-weight: var(--font-weight-strong); color: var(--color-text-secondary); border-bottom: var(--web-line) solid var(--color-line); }
-.pick-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; cursor: pointer; border-bottom: var(--web-line) solid var(--color-line); }
-.pick-row:last-child { border-bottom: 0; }
-.pick-row.chosen { background: var(--color-accent-soft); }
-.pick-row input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--color-accent); }
-.pick-ico { flex: none; width: 18px; height: 18px; color: var(--color-text-secondary); }
-.pick-row.chosen .pick-ico { color: var(--color-accent-text); }
-.pick-name { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
-.pick-row.chosen .pick-name { font-weight: var(--font-weight-strong); }
-.pick-ok { font-size: var(--web-font-small); font-weight: var(--font-weight-strong); color: var(--color-accent-text); }
-.pick-refresh { align-self: flex-end; width: auto; }
-.pick-list .pick-refresh { display: block; margin-left: auto; }
-.pick-later { min-height: 44px; border-bottom: 0; }
-.pick-empty { margin: 0; padding: 14px; color: var(--color-text-secondary); }
-.pick-why { padding: 12px 14px; background: var(--color-accent-soft); border-radius: var(--web-radius); display: flex; flex-direction: column; gap: 6px; }
-.pick-why h2 { margin: 0; font-size: var(--web-font); font-weight: var(--font-weight-strong); color: var(--color-accent-text); }
-.pick-why p { margin: 0; }
-.pick-privacy { font-size: var(--web-font-small); color: var(--color-text-secondary); }
-.pick-foot { flex: none; padding: 12px var(--web-gutter) calc(12px + env(safe-area-inset-bottom)); background: var(--color-bg); width: 100%; max-width: 560px; margin: 0 auto; }
-
-/* Mes agents : formulaire, jeton affiché une fois, lignes à copier. */
-.agent-form { display: flex; flex-direction: column; gap: 8px; }
-.agent-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: var(--font-weight-strong); }
-.agent-field input, .agent-field select { min-height: var(--web-control-h); padding: 0 12px; border-radius: var(--web-radius); border: var(--web-line) solid var(--color-line); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 16px; font-weight: var(--font-weight-normal); }
-.agent-fixed { margin: 0; font-size: var(--web-font); }
-.agent-note { margin: -6px 0 0 28px; }
-.agent-actions { display: flex; gap: 8px; margin-top: 8px; }
-.agent-actions button { flex: 1; width: auto; }
-.agent-secret { flex-direction: column; align-items: stretch; }
-.agent-secret-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; width: 100%; }
-.agent-snippet { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
-.agent-snippet strong { font-size: var(--web-font); line-height: 1.3; }
-.agent-code { min-height: 0; margin: 0; overflow-wrap: anywhere; resize: none; }
-
-/* Météo extérieure (extension) : la carte « Dehors » de l'accueil et l'étiquette posée sur le plan. */
-.weather { display: flex; flex-direction: column; gap: 2px; }
-.weather-title { font-size: var(--web-font-small); color: var(--color-text-secondary); }
-.weather-line { font-size: 17px; font-weight: var(--font-weight-strong); }
-.weather-note { font-size: var(--web-font-small); color: var(--color-text-secondary); }
-.weather.stale .weather-note, .plan-weather.stale small { color: var(--color-warn); }
+/* Météo extérieure : l'étiquette posée sur le plan (la carte « Dehors » de l'accueil n'existe plus). */
 .plan-weather { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 6px 10px; background: var(--color-surface); border: var(--web-line) solid var(--color-line); border-radius: var(--web-radius); font-size: var(--web-font-small); }
 .plan-weather[hidden] { display: none; }
 .plan-weather strong { color: var(--color-text-secondary); font-weight: var(--font-weight-strong); }
 .plan-weather span { font-size: 14px; font-weight: var(--font-weight-strong); }
 .plan-weather small { color: var(--color-text-secondary); font-size: 11px; }
-
-/* Extensions (feuille des réglages) */
-.ext-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.ext-item { display: flex; align-items: center; justify-content: space-between; gap: var(--web-gap); }
-.ext-open { flex: 1; min-width: 0; min-height: var(--web-control-h); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 0; background: none; border: 0; text-align: left; color: inherit; font: inherit; }

@@ -50,6 +50,15 @@ export const ON_THE_MAC = "Se règle dans Ostal Server, sur le Mac";
 /** L'état d'une extension en un mot, pour la liste. */
 export const stateLabel = (view) => (view?.enabled ? "Active" : "Inactive");
 
+/** La valeur de la rangée « Extensions » de Réglages : « 1 active », « 2 actives » ou « Aucune active »
+ *  (`""` tant que la liste n'est pas arrivée). */
+export function activeValue(list) {
+  if (!Array.isArray(list)) return "";
+  const n = list.filter((e) => e?.enabled).length;
+  if (n === 0) return "Aucune active";
+  return n === 1 ? "1 active" : `${n} actives`;
+}
+
 /** Ce que dit la page de la météo, d'après `view.status` (lieu, dernier relevé). */
 export function weatherStatusText(view) {
   const status = view?.status ?? {};
