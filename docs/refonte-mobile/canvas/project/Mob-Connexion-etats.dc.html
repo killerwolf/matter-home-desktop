@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mob Connexion états</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 1339px; height: 960px; box-sizing: border-box; padding: 40px; display: flex; gap: 40px; background: #060d11; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 17px; line-height: 22px;">
+
+  <!-- Téléphone 1 : identifiant incorrect -->
+  <div style="flex: none; width: 393px; display: flex; flex-direction: column; gap: 10px;">
+    <p style="margin: 0; height: 18px; font-size: 13px; line-height: 18px; color: #9aacb5;">Identifiant incorrect</p>
+    <div style="width: 393px; height: 852px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 40px; background: #0b151b; color: #e8eef1; font-size: 17px; line-height: 22px;">
+      <div style="flex: none; height: 54px;"></div>
+      <main style="flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 120px 16px 34px; overflow: hidden;">
+        <h1 style="margin: 0; text-align: center; font-size: 34px; line-height: 41px; font-weight: 700;">Ostal</h1>
+        <form style="margin: 48px 0 0; display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="identifiant-1" style="font-size: 15px; line-height: 20px; color: #9aacb5;">Identifiant</label>
+            <input id="identifiant-1" type="text" autocomplete="username" value="Hamdo" style="width: 100%; height: 50px; box-sizing: border-box; padding: 0 16px; border-radius: 10px; border: 1px solid #6a8190; background: #0b151b; color: #e8eef1; font: inherit;" />
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="mot-de-passe-1" style="font-size: 15px; line-height: 20px; color: #9aacb5;">Mot de passe</label>
+            <input id="mot-de-passe-1" type="password" autocomplete="current-password" value="demodemo" aria-invalid="true" aria-describedby="erreur-1" style="width: 100%; height: 50px; box-sizing: border-box; padding: 0 16px; border-radius: 10px; border: 1px solid #f27066; background: #0b151b; color: #e8eef1; font: inherit;" />
+            <p id="erreur-1" role="alert" style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; color: #f27066;">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>Identifiant ou mot de passe incorrect.
+            </p>
+          </div>
+          <div style="margin-top: 8px;">
+            <button type="submit" style="width: 100%; height: 50px; box-sizing: border-box; border: 0; border-radius: 12px; background: #0b5f86; color: #ffffff; font: inherit; font-weight: 600;">Se connecter</button>
+          </div>
+        </form>
+      </main>
+    </div>
+  </div>
+
+  <!-- Téléphone 2 : trop d'essais -->
+  <div style="flex: none; width: 393px; display: flex; flex-direction: column; gap: 10px;">
+    <p style="margin: 0; height: 18px; font-size: 13px; line-height: 18px; color: #9aacb5;">Trop d'essais</p>
+    <div style="width: 393px; height: 852px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 40px; background: #0b151b; color: #e8eef1; font-size: 17px; line-height: 22px;">
+      <div style="flex: none; height: 54px;"></div>
+      <main style="flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 120px 16px 34px; overflow: hidden;">
+        <h1 style="margin: 0; text-align: center; font-size: 34px; line-height: 41px; font-weight: 700;">Ostal</h1>
+        <form style="margin: 48px 0 0; display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="identifiant-2" style="font-size: 15px; line-height: 20px; color: #9aacb5;">Identifiant</label>
+            <input id="identifiant-2" type="text" autocomplete="username" value="Hamdi" style="width: 100%; height: 50px; box-sizing: border-box; padding: 0 16px; border-radius: 10px; border: 1px solid #6a8190; background: #0b151b; color: #e8eef1; font: inherit;" />
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <label for="mot-de-passe-2" style="font-size: 15px; line-height: 20px; color: #9aacb5;">Mot de passe</label>
+            <input id="mot-de-passe-2" type="password" autocomplete="current-password" value="demodemo" aria-invalid="true" aria-describedby="erreur-2" style="width: 100%; height: 50px; box-sizing: border-box; padding: 0 16px; border-radius: 10px; border: 1px solid #f27066; background: #0b151b; color: #e8eef1; font: inherit;" />
+            <p id="erreur-2" role="alert" style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; color: #f27066;">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none;"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>Trop d'essais. Réessayez dans 30 s.
+            </p>
+          </div>
+          <div style="margin-top: 8px;">
+            <button type="submit" style="width: 100%; height: 50px; box-sizing: border-box; border: 0; border-radius: 12px; background: #0b5f86; color: #ffffff; font: inherit; font-weight: 600;">Se connecter</button>
+          </div>
+        </form>
+      </main>
+    </div>
+  </div>
+
+  <!-- Téléphone 3 : choix du téléphone -->
+  <div style="flex: none; width: 393px; display: flex; flex-direction: column; gap: 10px;">
+    <p style="margin: 0; height: 18px; font-size: 13px; line-height: 18px; color: #9aacb5;">Choix du téléphone</p>
+    <div style="width: 393px; height: 852px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 40px; background: #0b151b; color: #e8eef1; font-size: 17px; line-height: 22px;">
+      <div style="flex: none; height: 54px;"></div>
+      <main style="flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 8px 16px 34px; overflow: hidden;">
+
+        <h1 style="margin: 0; font-size: 34px; line-height: 41px; font-weight: 700;">Lequel est votre téléphone&#160;?</h1>
+        <p style="margin: 8px 0 0; font-size: 15px; line-height: 20px; color: #9aacb5;">Vus sur le Wi-Fi de la maison.</p>
+
+        <div role="radiogroup" aria-label="Téléphones vus sur le Wi-Fi" style="margin-top: 16px; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: #12202a; border: 1px solid #2a3c47;">
+          <label for="tel-1" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 16px;">
+            <span style="position: relative; flex: none; width: 24px; height: 24px;">
+              <input id="tel-1" type="radio" name="telephone" style="position: absolute; left: 0; top: 0; width: 24px; height: 24px; margin: 0; opacity: 0;" />
+              <span aria-hidden="true" style="width: 24px; height: 24px; box-sizing: border-box; display: block; border-radius: 50%; border: 1.5px solid #6a8190;"></span>
+            </span>
+            <span style="flex: 1; min-width: 0;">iPhone de Hamdi</span>
+          </label>
+          <div aria-hidden="true" style="height: 1px; margin-left: 52px; background: #2a3c47;"></div>
+          <label for="tel-2" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 16px;">
+            <span style="position: relative; flex: none; width: 24px; height: 24px;">
+              <input id="tel-2" type="radio" name="telephone" style="position: absolute; left: 0; top: 0; width: 24px; height: 24px; margin: 0; opacity: 0;" />
+              <span aria-hidden="true" style="width: 24px; height: 24px; box-sizing: border-box; display: block; border-radius: 50%; border: 1.5px solid #6a8190;"></span>
+            </span>
+            <span style="flex: 1; min-width: 0;">Pixel 8</span>
+          </label>
+          <div aria-hidden="true" style="height: 1px; margin-left: 52px; background: #2a3c47;"></div>
+          <label for="tel-3" style="min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 16px;">
+            <span style="position: relative; flex: none; width: 24px; height: 24px;">
+              <input id="tel-3" type="radio" name="telephone" style="position: absolute; left: 0; top: 0; width: 24px; height: 24px; margin: 0; opacity: 0;" />
+              <span aria-hidden="true" style="width: 24px; height: 24px; box-sizing: border-box; display: block; border-radius: 50%; border: 1.5px solid #6a8190;"></span>
+            </span>
+            <span style="flex: 1; min-width: 0;">Téléphone inconnu</span>
+          </label>
+        </div>
+
+        <button type="button" style="margin-top: 8px; height: 44px; align-self: flex-start; padding: 0 16px; border: 0; background: transparent; color: #5fb6de; font: inherit;">Actualiser la liste</button>
+        <a href="Mob-Maison.dc.html" style="height: 44px; align-self: flex-start; display: inline-flex; align-items: center; padding: 0 16px; text-decoration: none;">Plus tard : je n'ai pas mon téléphone ici</a>
+
+        <div style="flex: 1;"></div>
+
+        <button type="button" style="width: 100%; height: 50px; box-sizing: border-box; border: 0; border-radius: 12px; background: #0b5f86; color: #ffffff; font: inherit; font-weight: 600;">Choisir ce téléphone</button>
+
+      </main>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1339,"height":960}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

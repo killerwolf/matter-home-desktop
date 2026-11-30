@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mob Connexion</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5fb6de}a:hover{color:#8fd0ee}
+</style>
+</helmet>
+<div style="width: 393px; height: 852px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 40px; background: #0b151b; color: #e8eef1; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 17px; line-height: 22px;">
+
+  <div style="flex: none; height: 54px;"></div>
+
+  <!-- Budget : 54 + 120 (marge) + 41 (nom) + 48 + 74 + 16 + 74 + 24 + 50 + 8 + 18 = 527 sur 852 ; reste 325 -->
+  <main style="flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 120px 16px 34px; overflow: hidden;">
+
+    <h1 style="margin: 0; text-align: center; font-size: 34px; line-height: 41px; font-weight: 700;">Ostal</h1>
+
+    <form style="margin: 48px 0 0; display: flex; flex-direction: column; gap: 16px;">
+
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <label for="identifiant" style="font-size: 15px; line-height: 20px; color: #9aacb5;">Identifiant</label>
+        <input id="identifiant" type="text" autocomplete="username" style="width: 100%; height: 50px; box-sizing: border-box; padding: 0 16px; border-radius: 10px; border: 1px solid #6a8190; background: #0b151b; color: #e8eef1; font: inherit;" />
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <label for="mot-de-passe" style="font-size: 15px; line-height: 20px; color: #9aacb5;">Mot de passe</label>
+        <input id="mot-de-passe" type="password" autocomplete="current-password" style="width: 100%; height: 50px; box-sizing: border-box; padding: 0 16px; border-radius: 10px; border: 1px solid #6a8190; background: #0b151b; color: #e8eef1; font: inherit;" />
+      </div>
+
+      <div style="margin-top: 8px;">
+        <button type="submit" style="width: 100%; height: 50px; box-sizing: border-box; border: 0; border-radius: 12px; background: #0b5f86; color: #ffffff; font: inherit; font-weight: 600;">Se connecter</button>
+      </div>
+
+    </form>
+
+  </main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":393,"height":852}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
