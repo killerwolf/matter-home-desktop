@@ -22,7 +22,8 @@ Caméras, Événements et Plan (lot 3).
 - **Maison** : plus rien avant la première pièce (ni carte d'état, ni présence, ni météo, ni « Installer sur
   l'iPhone », ni titre « Pièces »). **Une ligne d'alerte de 44 pt** quand un appareil ne répond plus
   (`alertLine` de `tiles.js` : « Garage ne répond plus » + « Voir › » qui ouvre sa fiche ; plusieurs :
-  « 2 appareils ne répondent plus » + « Voir › » qui mène à la première pièce touchée). Exception gardée : la
+  « 2 appareils ne répondent plus » + « Voir › » qui mène à la première pièce touchée ; un nom qui existe plusieurs
+  fois dans la maison est précédé de sa pièce : « Chambre · Volet ne répond plus »). Exception gardée : la
   carte « Demande à valider » d'un agent d'IA (voir plus bas) n'apparaît que quand une demande existe.
 - **Liaison perdue** : après un premier état, la ligne d'alerte « Plus de connexion à la maison · Réessayer »
   (toutes vues), les dernières valeurs restent, les commandes sont inertes (`sendCommand` ne part pas, aucun
@@ -59,8 +60,8 @@ Caméras, Événements et Plan (lot 3).
 - **Connexion et choix du téléphone** : « Ostal » (le logotype servi) à 120 pt sous la zone sûre, toujours à
   la même place ; deux champs de 50 pt, bouton principal toujours actif ; une seule ligne d'erreur sous le
   champ (« Trop d'essais. Réessayez dans 30 s. »). Le choix du téléphone est une page (grand titre, liste de
-  boutons radio, « Actualiser la liste », « Plus tard… » la première fois, « Choisir ce téléphone » grisé
-  tant que rien n'est choisi), sans phrase d'explication.
+  boutons radio, « Actualiser la liste », « Plus tard… » la première fois, « Choisir ce téléphone » toujours
+  actif : sans choix, un message sous la liste demande d'en choisir un), sans phrase d'explication.
 - **Alertes et notifications brèves** : l'alerte de confirmation est une carte de 270 pt, boutons empilés
   (« Annuler » puis l'action, en rouge si elle détruit). Une erreur de commande est une ligne de 44 pt posée
   au-dessus de la barre d'onglets : « Commande non envoyée. · Réessayer » (le bouton refait le même ordre).
@@ -132,7 +133,7 @@ pas de framework, pas de nouvelle dépendance Rust.
   (« Fermée » / « Ouverte », avec son nom s'il y en a plusieurs), humidité, puis la **température de la pièce**
   en grand, teintée par palier (lien vers Températures) ; les autres pastilles ouvrent la fiche du capteur ; la
   grappe passe à la ligne si elle ne tient pas. Dessous, une **rangée de 44 pt** par appareil commandable
-  (lampes, volets, prises, puis le reste) : **toucher la rangée ouvre la fiche, le contrôle à droite commande**
+  (lampes, prises, volets, puis le reste) : **toucher la rangée ouvre la fiche, le contrôle à droite commande**
   (lampe : interrupteur Lueur ; prise : valeur en W + interrupteur ; volet : valeur + flèche 44 × 44 qui ferme
   ou ouvre ; « Ne répond plus » en warn, sans contrôle). Plus d'appui long, de chevron ni de deux colonnes. Une
   lampe allumée teinte la tuile (Lueur) ; un appareil qui ne répond plus lui donne un bord warn de 2 pt. **Couper

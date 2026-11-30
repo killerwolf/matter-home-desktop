@@ -347,16 +347,20 @@ export function statusSummary(devices, cameras = []) {
  *  (comme `statusSummary`). `ids` : les appareils concernés, par nom, le premier ouvre sa fiche.
  *  Texte propre à l'app web (lexique : « ne répond plus »), à ne pas confondre avec `unreachablePhrase`,
  *  jumelle de `protocol::status`. */
-export function alertLine(devices) {
+export function alertLine(devices, plan = null) {
   const bridges = bridgeIds(devices);
   const byName = (a, b) => a.info.name.localeCompare(b.info.name, "fr");
-  const down = [...devices.values()].filter((d) => !bridges.has(d.id) && isUnreachable(d)).sort(byName);
+  const shown = [...devices.values()].filter((d) => !bridges.has(d.id));
+  const down = shown.filter(isUnreachable).sort(byName);
   if (!down.length) return null;
-  return {
-    count: down.length,
-    ids: down.map((d) => d.id),
-    text: down.length === 1 ? `${down[0].info.name} ne répond plus` : `${down.length} appareils ne répondent plus`,
-  };
+  let text = `${down.length} appareils ne répondent plus`;
+  if (down.length === 1) {
+    // Un nom qui existe plusieurs fois dans la maison (« Volet ») est précédé de sa pièce : « Chambre · Volet ne répond plus ».
+    const key = (d) => d.info.name.trim().toLowerCase();
+    const room = shown.filter((d) => key(d) === key(down[0])).length > 1 ? roomOf(plan, down[0].id)?.room.name : null;
+    text = `${room ? `${room} · ` : ""}${down[0].info.name} ne répond plus`;
+  }
+  return { count: down.length, ids: down.map((d) => d.id), text };
 }
 
 /** « 18:42 », l'heure locale d'un instant en millisecondes. */
@@ -392,9 +396,9 @@ export function kindOf(d) {
   return "info";
 }
 
-// Par type : lampes, volets, prises, puis le reste (archi.md § 5 et la planche « sans plan » ; la Cuisine de
+// Par type : lampes, prises, volets, puis le reste (archi.md § 5 et la planche « sans plan » ; la Cuisine de
 // Mob-Maison dessine le Frigo avant le Volet : écart connu, la règle écrite l'emporte).
-const ROW_RANK = { light: 0, cover: 1, plug: 2, info: 3 };
+const ROW_RANK = { light: 0, plug: 1, cover: 2, info: 3 };
 const byNameThenId = (a, b) => a.info.name.toLowerCase().localeCompare(b.info.name.toLowerCase(), "fr") || (a.id < b.id ? -1 : 1);
 
 /** La rangée d'un appareil commandable (ou sans contrôle) : ce qu'on dit, ce qui commande. `expect` : une

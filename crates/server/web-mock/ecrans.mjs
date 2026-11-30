@@ -9,6 +9,7 @@
 //   session    false : pas de jeton enregistré (écrans de connexion)
 //   taille     [largeur, hauteur], [393, 852] par défaut
 //   zonesSures { top, bottom, left, right }, { 54, 34, 0, 0 } par défaut (GABARIT-MOBILE.md)
+//   pwa        true : l'app se croit installée (écran d'accueil), notifications autorisées et abonnée
 //   langueUA   "iphone" (défaut) : l'app se croit sur un iPhone (cartes « Installer »…)
 //   graines    { clé: valeur } en plus dans le stockage local ; `telephonePlusTard: false` pour que la
 //              question « Lequel est votre téléphone ? » s'ouvre d'elle-même
@@ -28,6 +29,7 @@
 //   { toucher: sel, dx, dy }      touche à (dx, dy) ∈ [0, 1] de l'élément (curseur d'un graphique)
 //   { defiler: sel | null, y }    fait défiler
 //   { scenario: nom }             change de scénario en cours de route
+//   { verifier: expr, message }   l'écran est « non atteint » (avec le message) si l'expression est fausse
 //   { pause: ms }  { taillePolice: "23px" }  { js: "expression" }
 //   { attendreAbsent: sel }       attend qu'un élément disparaisse
 // `optionnel: true` sur une étape : un échec est ignoré.
@@ -108,7 +110,7 @@ export default [
   { nom: "Alerte-commande-refusee", scenario: "commande-erreur", maquette: planche("Mob-Alertes.dc.html", 3), etapes: [...charge, { clic: ["[role=switch]", { texte: "Plafonnier" }] }, { attendre: [{ texte: "Commande non envoyée" }, { texte: "n'a pas pu être envoyée" }], delai: 4000 }, { pause: 200 }] },
 
   // ---- Mob-Reglages-pages ----
-  { nom: "Reglages-notifications", maquette: planche("Mob-Reglages-pages.dc.html", 0), etapes: pageReglages("Notifications", [{ texte: "Me prévenir pour" }, { texte: "Autoriser" }, { texte: "Retour" }]) },
+  { nom: "Reglages-notifications", pwa: true, maquette: planche("Mob-Reglages-pages.dc.html", 0), etapes: [...pageReglages("Notifications", { texte: "Me prévenir pour" }), { pause: 400 }] },
   { nom: "Reglages-raccourcis", maquette: planche("Mob-Reglages-pages.dc.html", 1), etapes: pageReglages("Raccourcis et widget", { texte: "Mes raccourcis" }) },
   { nom: "Reglages-compte", maquette: planche("Mob-Reglages-pages.dc.html", 2), etapes: pageReglages("Hamdi", { texte: "Connexions ouvertes" }) },
 ];

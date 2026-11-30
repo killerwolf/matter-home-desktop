@@ -177,6 +177,13 @@ console.log("tiles.test.mjs : ok");
   ]);
   assert.equal(alertLine(bridge), null, "un pont n'entre pas dans le compte (comme statusSummary)");
   assert.equal(alertLine(new Map()), null);
+  // Un nom qui n'est pas unique dans la maison est précédé de sa pièce.
+  const plan = { floors: [{ id: 1, rooms: [{ id: 1, name: "Salon", x: 0, y: 0, w: 4, h: 3 }, { id: 2, name: "Chambre", x: 5, y: 0, w: 4, h: 3 }],
+    items: [{ id: "a", kind: { type: "Device", node_id: "1" }, x: 1, y: 1 }, { id: "b", kind: { type: "Device", node_id: "2" }, x: 6, y: 1 }] }] };
+  const twins = new Map([device("1", "Volet", "online"), device("2", "Volet", "unreachable")]);
+  assert.equal(alertLine(twins, plan).text, "Chambre · Volet ne répond plus");
+  assert.equal(alertLine(twins).text, "Volet ne répond plus", "sans plan : pas de pièce à nommer");
+  assert.equal(alertLine(new Map([device("1", "Volet", "unreachable")]), plan).text, "Volet ne répond plus", "nom unique : sans pièce");
 }
 
 // ---------------------------------------------------------------------------
@@ -238,12 +245,12 @@ const home = (...list) => new Map(list);
   assert.equal(m.temp, null);
   assert.deepEqual(m.pills, []);
   assert.equal(m.lit, false);
-  // lampes, volets, prises
-  assert.deepEqual(m.rows.map((r) => r.name), ["Volet", "Frigo"]);
-  assert.equal(m.rows[1].value, "86 W");
-  assert.equal(m.rows[1].control.tone, "ok");
-  assert.equal(m.rows[0].value, "35 %");
-  assert.equal(m.rows[0].control.icon, "arrowDown", "ouvert à 35 % : fermer");
+  // lampes, prises, volets (la Cuisine de la maquette : Frigo, puis Volet)
+  assert.deepEqual(m.rows.map((r) => r.name), ["Frigo", "Volet"]);
+  assert.equal(m.rows[0].value, "86 W");
+  assert.equal(m.rows[0].control.tone, "ok");
+  assert.equal(m.rows[1].value, "35 %");
+  assert.equal(m.rows[1].control.icon, "arrowDown", "ouvert à 35 % : fermer");
   assert.equal(roomModel(["2"], home(shutter("2", "Volet", 0))).rows[0].control.icon, "arrowUp", "fermé : ouvrir");
   const off = roomModel(["1"], home(plug("1", "Frigo", false))).rows[0];
   assert.equal(off.value, "");

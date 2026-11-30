@@ -27,7 +27,8 @@ Scénarios : `normal`, `alerte` (Volet de la chambre ne répond plus), `sans-pla
 `vide-temperatures` (aucun thermomètre), `historique-vide`, `hors-ligne` (l'API coupe les connexions),
 `froid` (l'API ne répond jamais), `connexion` (pas de session), `erreur-connexion`, `trop-d-essais`,
 `camera-panne` (Garage), `camera-connexion`, `camera-codec`, `commande-erreur`, `meteo` (relevé
-« À l'extérieur »), `sans-evenement`.
+« À l'extérieur »), `sans-evenement`, `grande-maison` (dix pièces : Maison défile, le grand titre se replie).
+Les abonnements aux notifications (`POST /api/push/subscriptions`, cases, retrait) sont gardés en mémoire.
 
 ## Capturer et mesurer en une commande
 
@@ -47,6 +48,16 @@ Résultat dans le dossier de sortie : `rapport.md` (tableau écran par écran : 
 — en-tête, contenu, barre d'onglets — et tranches de 71 px les plus écartées), `rapport.json`,
 `captures.json` (état de chaque capture, erreurs de console de l'app), et les images `app/`,
 `maquette/` et `ecart/` (app | maquette | écarts en rouge).
+
+Position du texte, mot à mot : `--geo` écrit aussi `geo/app/<écran>.json` et `geo/maquette/<écran>.json` (chaque
+texte visible avec sa boîte), et `node crates/server/web-mock/geodiff.mjs <sortie> [fragment de nom…]` liste, pour chaque
+texte de la maquette, l'écart de position (dx, dy), de largeur, de police et de graisse avec l'app, puis les textes
+manquants ou en trop (`BOITES=1` ajoute les boîtes des sections, boutons, liens…). C'est l'outil pour trouver pourquoi un
+écran s'écarte de la maquette d'un pixel.
+
+Vérifier un comportement qui n'a pas de maquette : `--ecrans crates/server/web-mock/ecrans-verif.mjs --sans-maquettes`
+(grand titre qui se replie à 17 pt après défilement et revient en haut, feuille plafonnée sous la zone sûre dont le corps
+défile). Une étape `{ verifier: "expression", message }` marque l'écran « non atteint » si l'expression est fausse.
 
 Mesurer deux images à part : `node crates/server/web-mock/ecart.mjs a.png b.png [ecart.png]`.
 
@@ -70,7 +81,10 @@ node crates/server/web-mock/serveur.test.mjs
   de 23 px sur `html`. Les polices sont celles du Mac, pas SF : l'écart de texte n'est jamais nul.
 - Les caméras n'ont aucune vidéo : le flux annonce « en direct » sans image, les captures sont des
   dégradés. Les clips d'événements répondent 404.
-- Pas de service worker (il épinglerait une vieille coquille) ni de notifications push réelles.
+- Pas de service worker (il épinglerait une vieille coquille) ni de notifications push réelles. Pour l'écran
+  Réglages › Notifications, l'entrée `pwa: true` de `ecrans.mjs` fait croire à l'app qu'elle est installée sur l'écran
+  d'accueil, notifications autorisées et déjà abonnée (faux service worker et faux abonnement injectés par la capture ;
+  l'app n'est pas modifiée).
 - L'heure affichée (« À jour à… ») est celle de la capture : elle diffère toujours de la maquette.
 - Les données sont déterministes (aucun `Math.random`) ; seuls les repères relatifs à « aujourd'hui »
   suivent la date du jour, à l'heure de Paris.

@@ -211,7 +211,7 @@ Une `<section>` par pièce, largeur 361, rayon 12, fond `surface`, trait 1 px `l
 | Ponts | tuile « Ponts » : une rangée par pont (« 3 appareils » en valeur), lien sans contrôle | 48 + 45 n |
 | Appareils d'un pont | dans leur pièce ; « Exposé par {pont} » dans la fiche | |
 
-Ordre des rangées : par type (lampes, volets, prises) puis par nom ; plus de tri alphabétique mêlant capteurs et
+Ordre des rangées : par type (lampes, prises, volets : les interrupteurs groupés, comme la Cuisine de `Mob-Maison`) puis par nom ; plus de tri alphabétique mêlant capteurs et
 commandes (M-30). L'étage n'est jamais écrit sur la tuile (M-08).
 **Dynamic Type** : la tuile **grandit**, rien ne se tronque : nom sur plusieurs lignes, état à la ligne sous le nom
 dès que le nom ne tient plus, grappe de capteurs sur une deuxième ligne dès qu'elle ne tient plus à côté du nom (planche « grand texte » : Chambre à xxxLarge, en-tête 108 au lieu de 56 ; rangées de 61, bouton de volet 52 × 60).

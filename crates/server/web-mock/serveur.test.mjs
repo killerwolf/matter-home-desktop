@@ -68,6 +68,22 @@ try {
   assert.equal(Math.min(...chambre), 16.1);
   assert.equal(Math.max(...chambre), 20.4);
 
+  // Les notifications : aucun abonnement au départ ; un abonnement créé par POST (idempotent) apparaît dans l'état du serveur,
+  // sans son adresse de push ; ses cases se changent, il se retire.
+  const auth = { Authorization: `Bearer ${token}` };
+  assert.deepEqual((await (await get("/api/push", token)).json()).subscriptions, []);
+  const abonnement = { endpoint: "https://push.example.test/essai", keys: { p256dh: "a", auth: "b" }, label: "iPhone" };
+  const cree = await (await fetch(`${base}/api/push/subscriptions`, { method: "POST", headers: auth, body: JSON.stringify(abonnement) })).json();
+  assert.equal(cree.label, "iPhone");
+  assert.equal(cree.endpoint, undefined, "l'adresse de push ne ressort jamais");
+  assert.equal((await (await fetch(`${base}/api/push/subscriptions`, { method: "POST", headers: auth, body: JSON.stringify(abonnement) })).json()).id, cree.id);
+  assert.equal((await (await get("/api/push", token)).json()).subscriptions.length, 1);
+  const change = await (await fetch(`${base}/api/push/subscriptions/${cree.id}`, { method: "PUT", headers: auth, body: JSON.stringify({ categories: { battery: false } }) })).json();
+  assert.equal(change.categories.battery, false);
+  assert.equal(change.categories.detections, true);
+  assert.equal((await fetch(`${base}/api/push/subscriptions/${cree.id}`, { method: "DELETE", headers: auth })).status, 204);
+  assert.deepEqual((await (await get("/api/push", token)).json()).subscriptions, []);
+
   // Les scénarios : l'alerte, le plan vide, la coupure (les sockets sont fermés), l'erreur de connexion.
   const closed = new Promise((resolve) => socket.addEventListener("close", resolve));
   assert.equal((await get("/__mock/scenario/alerte")).status, 200);
@@ -79,6 +95,12 @@ try {
   const plan = await new Promise((resolve) => probe.addEventListener("message", (m) => { const d = JSON.parse(m.data); if (d.type === "snapshot") resolve(d.plan); }));
   assert.equal(plan.floors[0].rooms.length, 0);
   probe.close();
+  await get("/__mock/scenario/grande-maison");
+  const big = new WebSocket(`ws://127.0.0.1:${server.port}/api/ws?protocol=4`, ["ostal.v1", `bearer.${token}`]);
+  const grande = await new Promise((resolve) => big.addEventListener("message", (m) => { const d = JSON.parse(m.data); if (d.type === "snapshot") resolve(d); }));
+  assert.equal(grande.plan.floors[0].rooms.length, 10, "dix pièces : Maison dépasse l'écran");
+  assert.equal(grande.devices.length, 14);
+  big.close();
   await get("/__mock/scenario/erreur-connexion");
   const bad = await fetch(`${base}/api/login`, { method: "POST", body: JSON.stringify({ username: "a", password: "b", protocol_version: 4 }) });
   assert.equal(bad.status, 401);

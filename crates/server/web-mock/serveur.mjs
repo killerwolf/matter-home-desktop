@@ -38,6 +38,7 @@ export const SCENARIOS = {
   "commande-erreur": "Toute commande d'appareil est refusée (erreur 500).",
   meteo: "L'extension Météo a un relevé : « À l'extérieur » 7,4 °C.",
   "sans-evenement": "Aucun événement de détection.",
+  "grande-maison": "Dix pièces (six de plus que la démo, chacune avec une lampe) : l'écran Maison défile, le grand titre se replie.",
 };
 
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; media-src blob:; "
@@ -173,6 +174,7 @@ function seedEvents(now) {
   ];
 }
 
+const PUSH_KEY = "BM3Vbjq0mG2SyqW9v4q1c3o0k8m2l5n7p9r1t3v5x7z9B1D3F5H7J9L1N3P5R7T9V1X3Z5b7d9f1h3j5l7n9p1r3t5";
 const INSTALLATION = "mock-installation-0001";
 function seedState(scenario, nowMs = Date.now()) {
   const now = Math.floor(nowMs / 1000);
@@ -184,6 +186,16 @@ function seedState(scenario, nowMs = Date.now()) {
     v.status = { state: "unreachable", code: "device_unreachable", detail: null, retry_in_s: 30 };
     v.last_seen = parisClock(nowMs, 0, 18, 2);
     v.mode = { mode: "polling", every_s: 60 };
+  }
+  if (scenario === "grande-maison") {
+    // Six pièces de plus, sous la Chambre : une lampe chacune (la dernière allumée), pour que Maison dépasse l'écran.
+    const noms = ["Bureau", "Couloir", "Garage", "Cave", "Terrasse", "Atelier"];
+    noms.forEach((nom, i) => {
+      const id = String(20 + i);
+      devices.push(device(id, `Lampe ${nom.toLowerCase()}`, ["Lampe"], { on_off: true, power: true }, [reading("on_off", i === noms.length - 1 ? 1 : 0, now - 30), reading("power", 0, now - 30)], now, { icon: "Light" }));
+      plan.floors[0].rooms.push({ id: String(10 + i), name: nom, x: 0, y: 18.5 + i * 3, w: 10, h: 3 });
+      plan.floors[0].items.push(item(100 + i, id, 5, 20 + i * 3));
+    });
   }
   if (scenario === "sans-plan") plan = { version: 1, floors: [{ id: "1", name: "Rez-de-chaussée", rooms: [], items: [] }], shutters: [] };
   if (scenario === "vide-temperatures") {
@@ -210,6 +222,7 @@ function seedState(scenario, nowMs = Date.now()) {
       ? { enabled: true, place: "Lyon", reading: { temperature: 7.4, humidity: 82, pressure: 1014, at: now - 600 }, failing: false }
       : { enabled: true, place: "Lyon", reading: null, failing: false },
     pushEnabled: true,
+    pushSubs: [],
     connections: [
       { id: INSTALLATION, name: "iPhone", kind: "web", device: "iphone", via: "local", last_seen: parisClock(nowMs, 0, 18, 31), current: true },
       { id: "mock-installation-0002", name: "iPad", kind: "web", device: "ipad", via: "tailscale", last_seen: parisClock(nowMs, 1, 21, 4), current: false },
@@ -429,8 +442,27 @@ export function start({ port = 0, scenario = "normal", quiet = true, web = WEB }
         ],
       });
     }
-    if (method === "GET" && pathname === "/api/push") return sendJson(res, 200, { enabled: S.pushEnabled, public_key: "BM3Vbjq0mG2SyqW9v4q1c3o0k8m2l5n7p9r1t3v5x7z9B1D3F5H7J9L1N3P5R7T9V1X3Z5b7d9f1h3j5l7n9p1r3t5", subscriptions: [] });
-    if (method === "PUT" && pathname === "/api/push") { S.pushEnabled = Boolean(body?.enabled); return sendJson(res, 200, { enabled: S.pushEnabled, public_key: "BM3Vbjq0mG2SyqW9v4q1c3o0k8m2l5n7p9r1t3v5x7z9B1D3F5H7J9L1N3P5R7T9V1X3Z5b7d9f1h3j5l7n9p1r3t5", subscriptions: [] }); }
+    // Notifications : l'état du serveur, et les abonnements (un abonnement par appareil, créé par POST, comme le vrai serveur).
+    const pushView = () => ({ enabled: S.pushEnabled, public_key: PUSH_KEY, subscriptions: S.pushSubs.map(({ endpoint, ...vue }) => vue) });
+    if (method === "GET" && pathname === "/api/push") return sendJson(res, 200, pushView());
+    if (method === "PUT" && pathname === "/api/push") { S.pushEnabled = Boolean(body?.enabled); return sendJson(res, 200, pushView()); }
+    if (method === "POST" && pathname === "/api/push/subscriptions") {
+      let sub = S.pushSubs.find((p) => p.endpoint === body?.endpoint);
+      if (!sub) {
+        sub = { id: `mock-abonnement-${S.pushSubs.length + 1}`, endpoint: body?.endpoint, label: String(body?.label ?? "iPhone"), service: "Apple", created_at: Math.floor(Date.now() / 1000) - 86400 * 3, last_error: null,
+          categories: { detections: true, battery: true, unreachable: true, agent_requests: false, rules: true } };
+        S.pushSubs.push(sub);
+      }
+      const { endpoint, ...vue } = sub;
+      return sendJson(res, 200, vue);
+    }
+    if ((m = /^\/api\/push\/subscriptions\/([\w-]+)(\/test)?$/.exec(pathname))) {
+      const sub = S.pushSubs.find((p) => p.id === m[1]);
+      if (!sub) return apiError(res, 404, "not_found");
+      if (m[2] && method === "POST") return sendJson(res, 204);
+      if (method === "PUT") { sub.categories = { ...sub.categories, ...(body?.categories ?? {}) }; const { endpoint, ...vue } = sub; return sendJson(res, 200, vue); }
+      if (method === "DELETE") { S.pushSubs = S.pushSubs.filter((p) => p.id !== sub.id); return sendJson(res, 204); }
+    }
     if (method === "GET" && pathname === "/api/me/installations") return sendJson(res, 200, { connections: S.connections });
     if (method === "DELETE" && (m = /^\/api\/me\/installations\/([\w-]+)$/.exec(pathname))) {
       if (!S.connections.some((c) => c.id === m[1])) return apiError(res, 404, "not_found");

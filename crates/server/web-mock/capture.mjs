@@ -27,7 +27,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Les options
 // ---------------------------------------------------------------------------
 function options(argv) {
-  const o = { sortie: path.join(os.tmpdir(), "ostal-web-mock", "mesure"), seulement: null, mesure: true, maquettes: true, app: true, ecrans: path.join(HERE, "ecrans.mjs"), chrome: CHROME, web: undefined };
+  const o = { sortie: path.join(os.tmpdir(), "ostal-web-mock", "mesure"), seulement: null, mesure: true, maquettes: true, app: true, geo: false, ecrans: path.join(HERE, "ecrans.mjs"), chrome: CHROME, web: undefined };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--sortie") o.sortie = path.resolve(argv[++i]);
@@ -35,6 +35,7 @@ function options(argv) {
     else if (a === "--sans-mesure") o.mesure = false;
     else if (a === "--sans-maquettes") o.maquettes = false;
     else if (a === "--sans-app") o.app = false;
+    else if (a === "--geo") o.geo = true;
     else if (a === "--ecrans") o.ecrans = path.resolve(argv[++i]);
     else if (a === "--chrome") o.chrome = argv[++i];
     else if (a === "--web") o.web = path.resolve(argv[++i]);
@@ -164,6 +165,40 @@ const AIDE_PAGE = `(() => {
   };
 })();`;
 
+// Géométrie : chaque morceau de texte visible avec sa boîte (relative à l'origine donnée), pour comparer
+// l'app et la maquette au pixel près (geodiff.mjs). Les espaces sont normalisés.
+const GEO = (ox, oy) => `(() => {
+  const out = [];
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const t = n.textContent.replace(/[\\u00a0\\u202f]/g, " ").replace(/\\s+/g, " ").trim();
+    if (!t) continue;
+    const el = n.parentElement; if (!el || el.closest("[hidden]")) continue;
+    const cs = getComputedStyle(el); if (cs.visibility === "hidden" || cs.display === "none" || cs.opacity === "0") continue;
+    const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect();
+    if (!b.width || !b.height) continue;
+    out.push({ t, x: +(b.left - ${ox}).toFixed(1), y: +(b.top - ${oy}).toFixed(1), w: +b.width.toFixed(1), h: +b.height.toFixed(1), fs: cs.fontSize, fw: cs.fontWeight });
+  }
+  // Les boîtes : sections, en-têtes, listes, rangées… (clés « <tag> »), pour voir d'où vient un décalage.
+  for (const el of document.querySelectorAll("section, header, main, nav, aside, h1, h2, [role=dialog], [role=switch], button, a, label, .room, .drow, .list, .row, #sheet, #sheet-body")) {
+    if (el.closest("[hidden]")) continue;
+    const b = el.getBoundingClientRect(); if (!b.width || !b.height) continue;
+    out.push({ t: "<" + el.tagName.toLowerCase() + ">", box: true, x: +(b.left - ${ox}).toFixed(1), y: +(b.top - ${oy}).toFixed(1), w: +b.width.toFixed(1), h: +b.height.toFixed(1), fs: "", fw: "" });
+  }
+  return out;
+})()`;
+
+// App installée (écran d'accueil iPhone), notifications autorisées, abonnement existant.
+const SIMULER_PWA = `(() => {
+  try { Object.defineProperty(navigator, "standalone", { get: () => true }); } catch (e) { /* déjà défini */ }
+  try { Object.defineProperty(Notification, "permission", { get: () => "granted" }); } catch (e) { /* déjà défini */ }
+  const sub = { endpoint: "https://push.example.test/capture", options: { applicationServerKey: null },
+    toJSON() { return { endpoint: this.endpoint, keys: { p256dh: "capture", auth: "capture" } }; }, unsubscribe: async () => true };
+  const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => sub } };
+  try { Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { ready: Promise.resolve(reg), register: async () => reg, addEventListener() {} } }); } catch (e) { /* déjà défini */ }
+  if (!("PushManager" in window)) window.PushManager = function PushManager() {};
+})();`;
+
 // ---------------------------------------------------------------------------
 // Une page de l'app
 // ---------------------------------------------------------------------------
@@ -172,7 +207,7 @@ class EtapeManquee extends Error {}
 const enTableau = (x) => (Array.isArray(x) ? x : [x]);
 const decrire = (spec) => (typeof spec === "string" ? spec : spec.texte !== undefined ? `texte « ${spec.texte} »${spec.avec ? ` + « ${spec.avec} »` : ""}${spec.dans ? ` dans ${spec.dans}` : ""}` : `aria « ${spec.aria} »`);
 const decrireEtape = (etape) => {
-  const [cle] = Object.keys(etape).filter((k) => !["optionnel", "delai", "marque", "dx", "dy", "texte", "y"].includes(k));
+  const [cle] = Object.keys(etape).filter((k) => !["optionnel", "delai", "marque", "dx", "dy", "texte", "y", "message"].includes(k));
   const v = etape[cle];
   return `${cle} ${typeof v === "object" && v !== null ? enTableau(v).map(decrire).join(" | ") : v}`;
 };
@@ -213,6 +248,9 @@ async function ouvrirPage(cdp, entree, serveur, surete) {
   for (const [k, v] of Object.entries(entree.graines ?? {})) if (k !== "telephonePlusTard") graines[k] = String(v);
   await s("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { try { const g = ${JSON.stringify(graines)}; for (const k in g) if (localStorage.getItem(k) === null) localStorage.setItem(k, g[k]); } catch (e) { /* page sans stockage */ } })();` });
   await s("Page.addScriptToEvaluateOnNewDocument", { source: AIDE_PAGE });
+  // `pwa: true` : l'app se croit installée sur l'écran d'accueil, notifications autorisées et déjà abonnée
+  // (faux service worker, faux abonnement : le serveur de test les enregistre). Rien ne change dans l'app.
+  if (entree.pwa) await s("Page.addScriptToEvaluateOnNewDocument", { source: SIMULER_PWA });
 
   const evaluer = async (expression) => {
     const r = await s("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
@@ -257,6 +295,8 @@ async function ouvrirPage(cdp, entree, serveur, surete) {
     if (e.scenario !== undefined) { serveur.setScenario(e.scenario); await sleep(300); return; }
     if (e.taillePolice !== undefined) { await evaluer(`document.documentElement.style.setProperty("font-size", ${JSON.stringify(e.taillePolice)}, "important")`); return; }
     if (e.js !== undefined) { await evaluer(e.js); return; }
+    // { verifier: "expression", message } : l'écran est marqué « non atteint » avec ce message si l'expression est fausse.
+    if (e.verifier !== undefined) { const ok = await evaluer(e.verifier); if (!ok) throw new EtapeManquee(`vérification : ${e.message ?? e.verifier}`); return; }
     if (e.attendre !== undefined) { if (!(await attendre(enTableau(e.attendre), delai))) rater("attente"); return; }
     if (e.attendreAbsent !== undefined) {
       const fin = Date.now() + delai;
@@ -343,6 +383,7 @@ async function capturerApp(cdp, serveur, entree, sortie, surete) {
       }
     }
     await sleep(entree.attente ?? 700);
+    if (o.geo) { fs.mkdirSync(path.join(sortie, "geo", "app"), { recursive: true }); fs.writeFileSync(path.join(sortie, "geo", "app", `${entree.nom}.json`), JSON.stringify(await page.evaluer(GEO(0, 0)))); }
     const png = await page.capturer();
     fs.mkdirSync(path.join(sortie, "app"), { recursive: true });
     fs.writeFileSync(path.join(sortie, resultat.fichier), png);
@@ -389,6 +430,11 @@ async function capturerMaquette(cdp, entree, sortie) {
     if (!cadre) { resultat.statut = "absente"; resultat.raison = `téléphone ${rang + 1} introuvable (${cadres.length} cadre(s) de ${pw}×${ph} dans ${m.fichier})`; return resultat; }
     // Coins carrés comme ceux de l'app (le cadre dessiné a 40 px de rayon).
     await page.evaluer(`window.__cadres[${rang}].style.borderRadius = "0"`);
+    if (o.geo) {
+      const tout = await page.evaluer(GEO(cadre.x, cadre.y));
+      fs.mkdirSync(path.join(sortie, "geo", "maquette"), { recursive: true });
+      fs.writeFileSync(path.join(sortie, "geo", "maquette", `${entree.nom}.json`), JSON.stringify(tout.filter((g) => g.x >= -1 && g.y >= -1 && g.x < pw && g.y < ph)));
+    }
     const png = await page.capturer({ x: Math.round(cadre.x), y: Math.round(cadre.y), width: pw, height: ph });
     fs.mkdirSync(path.join(sortie, "maquette"), { recursive: true });
     fs.writeFileSync(path.join(sortie, resultat.fichier), png);

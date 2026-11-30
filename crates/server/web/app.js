@@ -179,7 +179,7 @@ function askConfirm({ title, text, action, plain = false }) {
   return new Promise((resolve) => {
     const box = $("#confirm");
     const opener = document.activeElement;
-    $("#confirm-title").textContent = title;
+    $("#confirm-title").textContent = title.replace(/ \?$/, "\u00a0?"); // l'espace insécable garde le « ? » avec le dernier mot
     $("#confirm-text").textContent = text;
     const ok = $("#confirm-ok");
     ok.textContent = action;
@@ -484,7 +484,8 @@ function openPhonePick(first) {
   $("#phone-pick").hidden = false;
   document.documentElement.classList.add("noscroll");
   renderPhonePick();
-  $("#pick-body").querySelector("input[type=radio]:checked, input[type=radio]")?.focus();
+  // Le focus va au titre (lu par le lecteur d'écran), pas sur un bouton radio : aucun choix n'est suggéré.
+  $("#pick-heading")?.focus();
 }
 
 function closePhonePick() {
@@ -496,7 +497,7 @@ function closePhonePick() {
 
 /** La page « Lequel est votre téléphone ? » (maquette `Mob-Connexion-etats`) : grand titre, une phrase, la
  *  liste des téléphones vus sur le Wi-Fi, « Actualiser la liste », « Plus tard » (première fois), puis le
- *  bouton, grisé tant qu'aucun téléphone n'est choisi (aucune phrase d'explication en plus). */
+ *  bouton, toujours actif : sans choix, il demande de choisir (message sous la liste), il ne se grise pas. */
 function renderPhonePick() {
   const t = presence.chooserTexts(pick.phones);
   const list = presence.listWithMine(pick.phones);
@@ -506,6 +507,7 @@ function renderPhonePick() {
   body.replaceChildren();
   const heading = make("h1", "pick-title", t.title);
   heading.id = "pick-heading";
+  heading.tabIndex = -1;
   body.append(heading, make("p", "pick-intro", t.intro));
   if (list.length) {
     const group = make("div", "list pick-list");
@@ -548,11 +550,16 @@ function renderPhonePick() {
   body.scrollTop = keep;
   const confirm = $("#pick-confirm");
   confirm.textContent = t.confirm;
-  confirm.disabled = pick.busy || !pick.choice || !list.some((n) => n.toLowerCase() === pick.choice);
+  confirm.disabled = pick.busy;
 }
 
 async function confirmPhonePick() {
-  if (pick.busy || !pick.choice) return;
+  if (pick.busy) return;
+  if (!pick.choice || !presence.listWithMine(pick.phones).some((n) => n.toLowerCase() === pick.choice)) {
+    pick.error = "Choisissez d'abord un téléphone dans la liste.";
+    renderPhonePick();
+    return;
+  }
   const name = (presence.listWithMine(pick.phones).find((n) => n.toLowerCase() === pick.choice)) ?? pick.choice;
   if (pick.phones?.mine && pick.phones.mine.toLowerCase() === name.toLowerCase()) { closePhonePick(); return; }
   pick.busy = true;
@@ -1280,9 +1287,11 @@ const sheetEl = $("#sheet");
 
 /** Affiche la feuille. `size` : « tall » pour les pages de Réglages (presque tout l'écran), sinon à la
  *  hauteur du contenu. */
-function showSheet(size = "") {
+function showSheet(size = "", kind = "") {
   if (sheetEl.hidden) sheetOpener = document.activeElement;
   sheetEl.classList.toggle("tall", size === "tall");
+  sheetEl.classList.toggle("fiche", kind === "fiche"); // la fiche d'un appareil : barre de titre aux cotes de Mob-Fiche-*
+  sheetEl.classList.toggle("settings", settingsUi.open); // la poignée de Réglages est d'un point plus courte (maquettes)
   sheetEl.classList.remove("settling");
   sheetEl.style.removeProperty("transform");
   $("#sheet-back").hidden = !settingsUi.open || settingsUi.page === "root";
@@ -1355,7 +1364,7 @@ function openDetail(id) {
   sheetId = id;
   techOpen = false;
   renderSheet(true);
-  showSheet();
+  showSheet("", "fiche");
 }
 
 let techOpen = false; // « Informations techniques » dépliées dans la fiche ouverte
@@ -1821,7 +1830,6 @@ function renderPush() {
       inner.append(make("strong", "", "Ajouter Ostal à l'écran d'accueil"), make("p", "", support.text), steps);
       callout.appendChild(inner);
       device.appendChild(callout);
-      note(device, "Inactif dans Safari : ouvrez Ostal depuis l'icône de l'écran d'accueil pour l'activer.");
     } else note(device, support.text, support.reason === "ios-too-old" ? "group-note error" : "group-note");
   } else if (!mine && !st.public_key) {
     note(device, "Le serveur n'a pas encore de clé de notification : redémarrez-le et rouvrez cette page.");
@@ -2383,7 +2391,7 @@ function patchAlert() {
   const slot = $("#alert-slot");
   const lost = state.loaded && Boolean(state.lostAt);
   const alert = lost || !state.loaded ? null
-    : tab === "devices" ? alertLine(state.devices)
+    : tab === "devices" ? alertLine(state.devices, state.plan)
       : tab === "cameras" && camPage === "list" ? cameraAlertNow() : null;
   const retrying = lost && state.connection === "connecting";
   const key = JSON.stringify([lost, retrying, alert?.text ?? null, alert?.ids[0] ?? null, alert ? tab : null]);
