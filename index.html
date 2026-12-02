@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ostal : la domotique Matter locale pour Mac</title>
-<meta name="description" content="Ostal pilote vos appareils Matter depuis un Mac de la maison : modes, présence, caméras, accès à distance, un compte par personne. Aucun cloud de l'éditeur. Libre et gratuit.">
+<title>Ostal : la domotique Matter locale pour Mac</title>
+<meta name="description" content="Ostal pilote vos appareils Matter depuis un Mac de la maison : modes, présence, caméras, accès à distance, un compte par personne. Aucun cloud de l'éditeur. Libre et gratuit.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f5f6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b151b" media="(prefers-color-scheme: dark)">
@@ -116,7 +116,7 @@ html.seq .stage{display:block;position:sticky;top:var(--hd);height:calc(100vh - 
 .world{position:absolute;inset:0;transform-origin:50% 50%;transition:transform 1.1s cubic-bezier(.65,0,.35,1)}
 .world .mac{position:absolute;left:3%;top:50%;width:84%;transform:translateY(-54%)}
 .world .phone{position:absolute;right:4%;top:50%;width:23%;transform:translateY(-40%)}
-.world[data-f="mac"]{transform:scale(1.1) translate(5%,1%)}
+.world[data-f="mac"]{transform:scale(1.04) translate(0,1%)}
 .world[data-f="phone"]{transform:scale(1.55) translate(-26%,-4%)}
 .world[data-f="both"]{transform:scale(.96)}
 .lay{position:absolute;inset:0;opacity:0;transition:opacity .6s}
@@ -126,19 +126,20 @@ html.seq .stage{display:block;position:sticky;top:var(--hd);height:calc(100vh - 
 
 /* Appareils : Mac et iPhone. Tout l'intérieur est en unités du dessin (--u : 1 px d'un écran de 960 ; --p : 1 pt d'un iPhone de 393). */
 .mac{max-width:100%}
-.mbz{background:#1a1d20;border-radius:14px 14px 0 0;padding:1.6% 1.6% 2.4%;box-shadow:0 30px 60px -30px rgba(10,30,40,.45)}
-.msc{position:relative;container-type:inline-size;aspect-ratio:16/10;overflow:hidden;background:#c6d3d9;border-radius:3px}
+.mbz{background:#1a1d20;border-radius:10px 10px 0 0;padding:.9% .9% 1.3%;box-shadow:0 30px 60px -30px rgba(10,30,40,.45)}
+.msc{position:relative;container-type:inline-size;aspect-ratio:16/10;overflow:hidden;background:#c6d3d9;border-radius:2px}
 .mbase{height:14px;margin:0 -6%;background:linear-gradient(#d4dadd,#9aa4a9);border-radius:0 0 12px 12px;position:relative}
 .mbase::after{content:"";position:absolute;left:42%;right:42%;top:0;height:5px;background:#868f94;border-radius:0 0 6px 6px}
-.phone{max-width:280px;background:#15191c;border-radius:40px;padding:3.4%;box-shadow:0 30px 60px -28px rgba(10,30,40,.55),inset 0 0 0 2px #2f363b}
-.psc{position:relative;container-type:inline-size;aspect-ratio:393/852;overflow:hidden;border-radius:30px;background:#000}
+/* Cadre fin, comme un iPhone récent vu de face : bord fixe de 3 px, coins en % (le rayon suit la taille de l'appareil). */
+.phone{max-width:280px;background:#15191c;border-radius:7% / 3.2%;padding:3px;box-shadow:0 30px 60px -28px rgba(10,30,40,.55),inset 0 0 0 1px #2f363b}
+.psc{position:relative;container-type:inline-size;aspect-ratio:393/852;overflow:hidden;border-radius:6% / 2.8%;background:#000}
 .duo{position:relative;padding-bottom:6%}
 .duo .mac{width:86%}
 .duo .phone{position:absolute;right:0;bottom:0;width:27%}
 .fig .phone{margin:0 auto;width:min(72%,280px)}
 .fig>.mac{width:90%;margin:0 auto}
 .fig .duo .phone{width:27%;margin:0}
-@media (max-width:600px){.duo .mac{width:80%}.duo .phone,.fig .duo .phone{width:34%}}
+@media (max-width:600px){.duo{aspect-ratio:100/78}.duo .mac{width:80%}.duo .phone,.fig .duo .phone{width:34%}}
 
 /* Fenêtre d'app macOS (clair ou sombre selon data-t) */
 .ap{--u:calc(100cqw/960);position:absolute;inset:0;font-family:var(--font);color:#10232d;background:#f3f5f6;display:flex;flex-direction:column;font-size:calc(13*var(--u));line-height:1.35}
@@ -346,7 +347,7 @@ footer a{color:var(--text-2)}
    <button type="button" data-set-lang="fr" aria-pressed="true" lang="fr-FR" title="Français">FR</button>
    <button type="button" data-set-lang="en" aria-pressed="false" lang="en-GB" title="English">EN</button>
   </div>
-  <a class="gh" href="https://github.com/killerwolf/matter-home-desktop"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+  <a class="gh" href="https://github.com/killerwolf/matter-home-desktop" aria-label="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
   <a class="btn sm" href="https://github.com/killerwolf/matter-home-desktop/releases/latest"><span lang="fr">Télécharger</span><span lang="en">Download</span></a>
  </div>
 </header>
@@ -357,7 +358,7 @@ footer a{color:var(--text-2)}
   <div>
    <p class="eyebrow"><span lang="fr">Domotique Matter locale pour Mac · libre et gratuite</span><span lang="en">Local Matter home automation for the Mac · free and open source</span></p>
    <h1 id="h1"><span lang="fr">Votre maison se pilote <em>depuis chez vous</em>, pas depuis un cloud.</span><span lang="en">Your home runs <em>from your home</em>, not from a cloud.</span></h1>
-   <p class="lead" lang="fr">Ostal pilote les appareils Matter déjà présents dans l'app Maison d'Apple, Thread ou Wi-Fi, depuis un Mac de la maison (un ancien suffit). Modes, caméras, automatisations, accès à distance : tout tourne chez vous, et rien ne sort sans une option que vous activez.</p>
+   <p class="lead" lang="fr">Ostal pilote les appareils Matter déjà présents dans l'app Maison d'Apple, Thread ou Wi-Fi, depuis un Mac de la maison (un ancien suffit). Modes, caméras, automatisations, accès à distance : tout tourne chez vous, et rien ne sort sans une option que vous activez.</p>
    <p class="lead" lang="en">Ostal controls the Matter devices already in Apple's Home app, over Thread or Wi-Fi, from a Mac in your home (an old one will do). Modes, cameras, automations, remote access: it all runs at home, and nothing leaves unless you switch it on.</p>
    <div class="cta">
     <a class="btn" href="https://github.com/killerwolf/matter-home-desktop/releases/latest"><span lang="fr">Télécharger pour Mac</span><span lang="en">Download for Mac</span></a>
@@ -367,27 +368,27 @@ footer a{color:var(--text-2)}
    <p class="note" lang="en">Stable release 2.0.0 · 2.1 features are in pre-release · MIT licence</p>
   </div>
   <div>
-   <p class="sr" lang="fr">Un Mac affiche l'app Ostal et ses appareils ; un iPhone affiche l'app web d'Ostal, maison en mode Présent.</p>
+   <p class="sr" lang="fr">Un Mac affiche l'app Ostal et ses appareils ; un iPhone affiche l'app web d'Ostal, maison en mode Présent.</p>
    <p class="sr" lang="en">A Mac shows the Ostal app and its devices; an iPhone shows the Ostal web app, with the home in Present mode.</p>
    <div class="duo" aria-hidden="true" translate="no">
     <div class="mac"><div class="mbz"><div class="msc" data-hero="mac">
      <div class="lay"><div class="ap">
       <div class="tb"><span class="tl"><i></i><i></i><i></i></span>Ostal</div>
-      <div class="tool"><span class="tab cur">Appareils</span><span class="tab">Plan</span><span class="tab">Températures</span><span class="tab">Caméras</span><span class="tab">Automatisations</span><span class="sp"></span><span class="mode">Mode : Présent</span></div>
+      <div class="tool"><span class="tab cur">Appareils</span><span class="tab">Plan</span><span class="tab">Températures</span><span class="tab">Caméras</span><span class="tab">Automatisations</span><span class="sp"></span><span class="mode">Mode : Présent</span></div>
       <div class="body">
        <p class="cap">Salon</p>
        <div class="tiles">
-        <div class="tile"><svg><use href="#i-therm"/></svg><span class="n">Thermomètre du salon</span><span class="v">20,6 °C <small>46 %</small></span></div>
+        <div class="tile"><svg><use href="#i-therm"/></svg><span class="n">Thermomètre du salon</span><span class="v">20,6 °C <small>46 %</small></span></div>
         <div class="tile on"><svg><use href="#i-lamp"/></svg><span class="n">Lampe du canapé</span><span class="v">Allumée</span></div>
-        <div class="tile"><svg><use href="#i-shut"/></svg><span class="n">Volets du salon</span><span class="v">Ouverts <small>100 %</small></span></div>
-        <div class="tile"><svg><use href="#i-plug"/></svg><span class="n">Prise de la télé</span><span class="v">42 W <small>allumée</small></span></div>
+        <div class="tile"><svg><use href="#i-shut"/></svg><span class="n">Volets du salon</span><span class="v">Ouverts <small>100 %</small></span></div>
+        <div class="tile"><svg><use href="#i-plug"/></svg><span class="n">Prise de la télé</span><span class="v">42 W <small>allumée</small></span></div>
        </div>
        <p class="cap" style="margin-top:calc(16*var(--u))">Entrée</p>
        <div class="tiles">
         <div class="tile"><svg><use href="#i-door"/></svg><span class="n">Porte d'entrée</span><span class="v">Fermée <small>depuis 08:12</small></span></div>
         <div class="tile"><svg><use href="#i-lamp"/></svg><span class="n">Lampe de l'entrée</span><span class="v">Éteinte</span></div>
         <div class="tile"><svg><use href="#i-bat"/></svg><span class="n">Capteur du garage</span><span class="v w">Fermé <small>pile faible</small></span></div>
-        <div class="tile"><svg><use href="#i-therm"/></svg><span class="n">Thermomètre de l'entrée</span><span class="v">18,4 °C <small>52 %</small></span></div>
+        <div class="tile"><svg><use href="#i-therm"/></svg><span class="n">Thermomètre de l'entrée</span><span class="v">18,4 °C <small>52 %</small></span></div>
        </div>
       </div>
      </div></div>
@@ -397,14 +398,14 @@ footer a{color:var(--text-2)}
       <div class="st">07:30</div>
       <div class="vh"><h5>Maison</h5><span class="md">Présent ⌄</span><span class="more">⋯</span></div>
       <div class="list">
-       <div class="sec"><div class="sh"><span class="nm">Salon</span><span class="rd">46 %</span><span class="tp" style="background:rgba(201,169,74,.28)">20,6°</span></div>
+       <div class="sec"><div class="sh"><span class="nm">Salon</span><span class="rd">46 %</span><span class="tp" style="background:rgba(201,169,74,.28)">20,6°</span></div>
         <div class="row"><svg><use href="#i-shut"/></svg><span class="n">Volets du salon</span><span class="v">Ouverts</span></div>
         <div class="row on"><svg><use href="#i-lamp"/></svg><span class="n">Lampe du canapé</span><span class="sw on"></span></div></div>
        <div class="sec"><div class="sh"><span class="nm">Entrée</span><span class="tp" style="background:rgba(79,159,192,.28)">18,4°</span></div>
         <div class="row"><svg><use href="#i-lamp"/></svg><span class="n">Lampe de l'entrée</span><span class="sw"></span></div>
         <div class="row"><svg><use href="#i-door"/></svg><span class="n">Porte d'entrée</span><span class="v">Fermée</span></div></div>
        <div class="sec"><div class="sh"><span class="nm">Cuisine</span><span class="tp" style="background:rgba(201,169,74,.28)">21,0°</span></div>
-        <div class="row"><svg><use href="#i-plug"/></svg><span class="n">Prise de la bouilloire</span><span class="v">0 W</span></div></div>
+        <div class="row"><svg><use href="#i-plug"/></svg><span class="n">Prise de la bouilloire</span><span class="v">0 W</span></div></div>
       </div>
       <div class="tabs"><span class="cur"><svg><use href="#i-home"/></svg>Maison</span><span><svg><use href="#i-chart"/></svg>Températures</span><span><svg><use href="#i-cam"/></svg>Caméras</span><span><svg><use href="#i-map"/></svg>Plan</span></div>
      </div></div>
@@ -417,7 +418,7 @@ footer a{color:var(--text-2)}
 <section class="why" aria-labelledby="h-why">
  <div class="wrap">
   <h2 id="h-why"><span lang="fr">Ce qu'Ostal change chez vous</span><span lang="en">What Ostal changes at home</span></h2>
-  <p class="sub" lang="fr">Un Mac reste allumé dans un coin : c'est le serveur. Il parle Matter à vos appareils, exécute les règles et garde l'historique. Les autres Mac et les iPhone du foyer s'y connectent.</p>
+  <p class="sub" lang="fr">Un Mac reste allumé dans un coin : c'est le serveur. Il parle Matter à vos appareils, exécute les règles et garde l'historique. Les autres Mac et les iPhone du foyer s'y connectent.</p>
   <p class="sub" lang="en">A Mac stays on somewhere in the house: that's the server. It speaks Matter to your devices, runs the rules and keeps the history. The household's other Macs and iPhones connect to it.</p>
   <div class="grid">
    <div class="card"><div class="ic"><svg aria-hidden="true"><use href="#i-lock"/></svg></div>
@@ -430,15 +431,15 @@ footer a{color:var(--text-2)}
     <p lang="en">Ostal joins Apple Home as one more controller, using Home's pairing code. Thermometers, doors, plugs, lights, shutters, Matter bridges included.</p></div>
    <div class="card"><div class="ic on"><svg aria-hidden="true"><use href="#i-home"/></svg></div>
     <h3><span lang="fr">Des modes pour toute la maison</span><span lang="en">Modes for the whole home</span></h3>
-    <p lang="fr">Présent, Absent, Nuit, Vacances : un seul mode, le même pour tous, qui déclenche des règles et dit à chaque caméra quoi faire.</p>
+    <p lang="fr">Présent, Absent, Nuit, Vacances : un seul mode, le même pour tous, qui déclenche des règles et dit à chaque caméra quoi faire.</p>
     <p lang="en">Present, Away, Night, Holiday: one mode, the same for everyone, that triggers rules and tells each camera what to do.</p></div>
    <div class="card"><div class="ic"><svg aria-hidden="true"><use href="#i-cam"/></svg></div>
     <h3><span lang="fr">Caméras et détection sur le Mac</span><span lang="en">Cameras, with detection on the Mac</span></h3>
-    <p lang="fr">Caméras RTSP en direct et sur le plan. Le Mac repère personnes, animaux et véhicules lui-même : aucune image ne part.</p>
+    <p lang="fr">Caméras RTSP en direct et sur le plan. Le Mac repère personnes, animaux et véhicules lui-même : aucune image ne part.</p>
     <p lang="en">RTSP cameras, live and on the floor plan. The Mac spots people, animals and vehicles by itself: no image leaves.</p></div>
    <div class="card"><div class="ic"><svg aria-hidden="true"><use href="#i-globe"/></svg></div>
     <h3><span lang="fr">La maison, de loin</span><span lang="en">Your home, from afar</span></h3>
-    <p lang="fr">Depuis l'iPhone, l'iPad ou un autre Mac, par votre réseau privé Tailscale : rien n'est ouvert sur Internet. Notifications même app fermée.</p>
+    <p lang="fr">Depuis l'iPhone, l'iPad ou un autre Mac, par votre réseau privé Tailscale : rien n'est ouvert sur Internet. Notifications même app fermée.</p>
     <p lang="en">From your iPhone, iPad or another Mac, through your private Tailscale network: nothing is opened to the Internet. Notifications even when the app is closed.</p></div>
    <div class="card"><div class="ic"><svg aria-hidden="true"><use href="#i-people"/></svg></div>
     <h3><span lang="fr">Pour toute la famille</span><span lang="en">For the whole family</span> <span class="badge"><span lang="fr">2.1 · préversion</span><span lang="en">2.1 · pre-release</span></span></h3>
@@ -460,20 +461,20 @@ footer a{color:var(--text-2)}
      <div class="txt">
       <p class="when"><time>07:30</time></p>
       <h3 id="s1"><span lang="fr">Les volets s'ouvrent, même app fermée.</span><span lang="en">The shutters open, even with the app closed.</span></h3>
-      <p lang="fr">Les automatisations tournent sur le serveur, en continu. Quand, Si, Alors : une heure, une porte, une mesure, un mode ou une détection pilote lampes, prises et volets, envoie une notification, appelle un webhook ou change le mode.</p>
+      <p lang="fr">Les automatisations tournent sur le serveur, en continu. Quand, Si, Alors : une heure, une porte, une mesure, un mode ou une détection pilote lampes, prises et volets, envoie une notification, appelle un webhook ou change le mode.</p>
       <p lang="en">Automations run on the server, all the time. When, If, Then: a time, a door, a reading, a mode or a detection drives lights, plugs and shutters, sends a notification, calls a webhook or changes the mode.</p>
      </div>
      <figure class="fig" aria-hidden="true" translate="no">
       <div class="mac"><div class="mbz"><div class="msc"><div class="lay" data-dev="mac"><div class="ap">
        <div class="tb"><span class="tl"><i></i><i></i><i></i></span>Ostal</div>
-       <div class="tool"><span class="tab">Appareils</span><span class="tab">Plan</span><span class="tab">Températures</span><span class="tab">Caméras</span><span class="tab cur">Automatisations</span><span class="sp"></span><span class="mode">Mode : Présent</span></div>
+       <div class="tool"><span class="tab">Appareils</span><span class="tab">Plan</span><span class="tab">Températures</span><span class="tab">Caméras</span><span class="tab cur">Automatisations</span><span class="sp"></span><span class="mode">Mode : Présent</span></div>
        <div class="body"><div class="split">
-        <div class="rl"><div class="cur"><b>Volets du matin</b><span>À 07:30, en semaine</span></div><div><b>Accueil</b><span>Quand le mode devient Présent</span></div><div><b>Nuit à 23 h</b><span>À 23:00, tous les jours</span></div><div><b>Porte ouverte la nuit</b><span>Quand la porte d'entrée s'ouvre</span></div><span class="btnm" style="align-self:flex-start">+ Nouvelle règle</span></div>
+        <div class="rl"><div class="cur"><b>Volets du matin</b><span>À 07:30, en semaine</span></div><div><b>Accueil</b><span>Quand le mode devient Présent</span></div><div><b>Nuit à 23 h</b><span>À 23:00, tous les jours</span></div><div><b>Porte ouverte la nuit</b><span>Quand la porte d'entrée s'ouvre</span></div><span class="btnm" style="align-self:flex-start">+ Nouvelle règle</span></div>
         <div class="ed">
          <div class="nm"><span>Volets du matin</span><em>Active</em></div>
-         <div class="blk"><b>Quand</b><span class="chip">à une heure : 07:30</span><span class="chip g">lun.</span><span class="chip g">mar.</span><span class="chip g">mer.</span><span class="chip g">jeu.</span><span class="chip g">ven.</span></div>
+         <div class="blk"><b>Quand</b><span class="chip">à une heure : 07:30</span><span class="chip g">lun.</span><span class="chip g">mar.</span><span class="chip g">mer.</span><span class="chip g">jeu.</span><span class="chip g">ven.</span></div>
          <div class="blk"><b>Si</b><span class="chip">le mode est Présent</span></div>
-         <div class="blk"><b>Alors</b><span class="chip">ouvrir : Volets du salon</span><span class="chip">ouvrir : Volets de la cuisine</span></div>
+         <div class="blk"><b>Alors</b><span class="chip">ouvrir : Volets du salon</span><span class="chip">ouvrir : Volets de la cuisine</span></div>
          <span class="btnm">▶ Tester</span>
         </div>
        </div></div>
@@ -485,14 +486,14 @@ footer a{color:var(--text-2)}
      <div class="txt">
       <p class="when"><time>08:40</time> <span class="badge"><span lang="fr">2.1 · préversion</span><span lang="en">2.1 · pre-release</span></span></p>
       <h3 id="s2"><span lang="fr">Le dernier qui part met la maison en Absent.</span><span lang="en">The last one out sets the home to Away.</span></h3>
-      <p lang="fr">Chacun dit « Je pars » ou « Je rentre » d'un raccourci sur l'iPhone, ou laisse Ostal voir son téléphone sur le Wi-Fi de la box (pour l'instant une Bbox, éteint par défaut). Tant que quelqu'un est là, la maison reste en Présent.</p>
+      <p lang="fr">Chacun dit « Je pars » ou « Je rentre » d'un raccourci sur l'iPhone, ou laisse Ostal voir son téléphone sur le Wi-Fi de la box (pour l'instant une Bbox, éteint par défaut). Tant que quelqu'un est là, la maison reste en Présent.</p>
       <p lang="en">Everyone says “I'm leaving” or “I'm home” from an iPhone shortcut, or lets Ostal see their phone on the router's Wi-Fi (a Bbox for now, off by default). As long as someone is home, the home stays Present.</p>
-      <p class="small" lang="fr">Pas de géolocalisation : seuls les noms des téléphones sont gardés.</p>
+      <p class="small" lang="fr">Pas de géolocalisation : seuls les noms des téléphones sont gardés.</p>
       <p class="small" lang="en">No location tracking: only phone names are kept.</p>
      </div>
      <figure class="fig" aria-hidden="true" translate="no">
       <div class="phone"><div class="psc"><div class="lay" data-dev="phone"><div class="lk">
-       <div class="d">mardi 9 décembre</div><div class="t">08:52</div>
+       <div class="d">mercredi 9 décembre</div><div class="t">08:52</div>
        <div class="ns">
         <div class="nt"><svg><use href="#mk"/></svg><div class="c"><div class="h"><b>Je pars</b><span>08:40</span></div>Maison en mode Absent.</div></div>
        </div><div class="bar"></div>
@@ -504,13 +505,13 @@ footer a{color:var(--text-2)}
      <div class="txt">
       <p class="when"><time>10:15</time></p>
       <h3 id="s3"><span lang="fr">En Absent, les caméras surveillent.</span><span lang="en">In Away mode, the cameras keep watch.</span></h3>
-      <p lang="fr">Chaque caméra a un comportement par mode : éteinte, diffusion ou surveillance. Une caméra intérieure est éteinte quand vous êtes là, et éteinte veut dire aucune connexion.</p>
+      <p lang="fr">Chaque caméra a un comportement par mode : éteinte, diffusion ou surveillance. Une caméra intérieure est éteinte quand vous êtes là, et éteinte veut dire aucune connexion.</p>
       <p lang="en">Each camera has a behaviour per mode: off, streaming or watching. An indoor camera is off while you're home, and off means no connection at all.</p>
      </div>
      <figure class="fig" aria-hidden="true" translate="no">
       <div class="mac"><div class="mbz"><div class="msc"><div class="lay" data-dev="mac"><div class="ap">
        <div class="tb"><span class="tl"><i></i><i></i><i></i></span>Ostal</div>
-       <div class="tool"><span class="tab">Appareils</span><span class="tab">Plan</span><span class="tab">Températures</span><span class="tab cur">Caméras</span><span class="tab">Automatisations</span><span class="sp"></span><span class="mode away">Mode : Absent</span></div>
+       <div class="tool"><span class="tab">Appareils</span><span class="tab">Plan</span><span class="tab">Températures</span><span class="tab cur">Caméras</span><span class="tab">Automatisations</span><span class="sp"></span><span class="mode away">Mode : Absent</span></div>
        <div class="body">
         <div class="cams">
          <div class="cam"><svg viewBox="0 0 160 90"><use href="#sc-door"/></svg><div class="lb">Entrée<i>Surveillance</i></div></div>
@@ -518,9 +519,9 @@ footer a{color:var(--text-2)}
          <div class="cam"><svg viewBox="0 0 160 90"><use href="#sc-living"/></svg><div class="lb">Salon<i>Surveillance</i></div></div>
         </div>
         <div class="camrow">
-         <div><b>Entrée · Extérieure</b>Présent : Diffusion · Absent : Surveillance</div>
-         <div><b>Jardin · Extérieure</b>Présent : Diffusion · Absent : Surveillance</div>
-         <div><b>Salon · Intérieure</b>Présent : Éteinte · Absent : Surveillance</div>
+         <div><b>Entrée · Extérieure</b>Présent : Diffusion · Absent : Surveillance</div>
+         <div><b>Jardin · Extérieure</b>Présent : Diffusion · Absent : Surveillance</div>
+         <div><b>Salon · Intérieure</b>Présent : Éteinte · Absent : Surveillance</div>
         </div>
         <p class="cap" style="margin-top:calc(16*var(--u))">Événements</p>
         <div class="log">
@@ -537,14 +538,14 @@ footer a{color:var(--text-2)}
      <div class="txt">
       <p class="when"><time>14:05</time></p>
       <h3 id="s4"><span lang="fr">Quelqu'un passe devant l'entrée. Vous le savez, où que vous soyez.</span><span lang="en">Someone walks past the front door. You know it, wherever you are.</span></h3>
-      <p lang="fr">Le Mac analyse les images lui-même et fait d'un passage un seul événement, avec une capture et un court clip. Une notification chiffrée de bout en bout arrive sur l'iPhone, même app fermée ; de l'extérieur, vous ouvrez la fiche par votre réseau privé Tailscale.</p>
+      <p lang="fr">Le Mac analyse les images lui-même et fait d'un passage un seul événement, avec une capture et un court clip. Une notification chiffrée de bout en bout arrive sur l'iPhone, même app fermée ; de l'extérieur, vous ouvrez la fiche par votre réseau privé Tailscale.</p>
       <p lang="en">The Mac analyses the images itself and turns one visit into one event, with a snapshot and a short clip. An end-to-end encrypted notification reaches your iPhone, even with the app closed; from outside, you open the event over your private Tailscale network.</p>
-      <p class="small" lang="fr">En option, avec votre propre clé : une phrase qui décrit l'événement. Seule la capture part alors, jamais la vidéo.</p>
+      <p class="small" lang="fr">En option, avec votre propre clé : une phrase qui décrit l'événement. Seule la capture part alors, jamais la vidéo.</p>
       <p class="small" lang="en">Optional, with your own API key: a sentence describing the event. Only the snapshot is sent then, never the video.</p>
      </div>
      <figure class="fig" aria-hidden="true" translate="no">
       <div class="phone"><div class="psc"><div class="lay" data-dev="phone"><div class="lk">
-       <div class="d">mardi 9 décembre</div><div class="t">14:06</div>
+       <div class="d">mercredi 9 décembre</div><div class="t">14:06</div>
        <div class="ns">
         <div class="nt"><svg><use href="#mk"/></svg><div class="c"><div class="h"><b>Entrée · personne</b><span>14:05</span></div>Passage détecté, mode Absent.
          <div class="shot"><svg viewBox="0 0 160 90"><use href="#sc-door"/><g fill="#9fb0b8"><circle cx="40" cy="36" r="6"/><path d="M31 66v-14a9 9 0 0 1 18 0v14z"/></g><rect x="27" y="27" width="26" height="41" fill="none" stroke="#ffc35a" stroke-width="1.5"/></svg></div></div></div>
@@ -557,21 +558,21 @@ footer a{color:var(--text-2)}
      <div class="txt">
       <p class="when"><time>18:20</time></p>
       <h3 id="s5"><span lang="fr">Vous rentrez, la maison aussi.</span><span lang="en">You come home, and so does the house.</span></h3>
-      <p lang="fr">La maison repasse en Présent : la règle « Accueil » allume la lampe de l'entrée, la caméra du salon s'éteint. Sur l'iPhone, l'app web d'Ostal, posée sur l'écran d'accueil, montre toute la maison pièce par pièce.</p>
+      <p lang="fr">La maison repasse en Présent : la règle « Accueil » allume la lampe de l'entrée, la caméra du salon s'éteint. Sur l'iPhone, l'app web d'Ostal, posée sur l'écran d'accueil, montre toute la maison pièce par pièce.</p>
       <p lang="en">The home switches back to Present: the “Welcome” rule turns on the hall light and the living-room camera turns off. On the iPhone, Ostal's web app, added to the Home Screen, shows the whole home room by room.</p>
      </div>
      <figure class="fig" aria-hidden="true" translate="no">
       <div class="duo">
        <div class="mac"><div class="mbz"><div class="msc"><div class="lay" data-dev="mac"><div class="ap">
         <div class="tb"><span class="tl"><i></i><i></i><i></i></span>Ostal</div>
-        <div class="tool"><span class="tab">Appareils</span><span class="tab">Plan</span><span class="tab">Températures</span><span class="tab">Caméras</span><span class="tab cur">Automatisations</span><span class="sp"></span><span class="mode">Mode : Présent</span></div>
+        <div class="tool"><span class="tab">Appareils</span><span class="tab">Plan</span><span class="tab">Températures</span><span class="tab">Caméras</span><span class="tab cur">Automatisations</span><span class="sp"></span><span class="mode">Mode : Présent</span></div>
         <div class="body"><div class="split">
-         <div class="rl"><div><b>Volets du matin</b><span>À 07:30, en semaine</span></div><div class="cur"><b>Accueil</b><span>Exécutée à 18:20</span></div><div><b>Nuit à 23 h</b><span>À 23:00, tous les jours</span></div><div><b>Porte ouverte la nuit</b><span>Quand la porte d'entrée s'ouvre</span></div></div>
+         <div class="rl"><div><b>Volets du matin</b><span>À 07:30, en semaine</span></div><div class="cur"><b>Accueil</b><span>Exécutée à 18:20</span></div><div><b>Nuit à 23 h</b><span>À 23:00, tous les jours</span></div><div><b>Porte ouverte la nuit</b><span>Quand la porte d'entrée s'ouvre</span></div></div>
          <div class="ed">
           <div class="nm"><span>Accueil</span><em>Active</em></div>
           <div class="blk"><b>Quand</b><span class="chip">le mode devient Présent</span></div>
           <div class="blk"><b>Si</b><span class="chip g">aucune condition</span></div>
-          <div class="blk"><b>Alors</b><span class="chip">allumer : Lampe de l'entrée</span><span class="chip">notification : « Bon retour ({source}) »</span></div>
+          <div class="blk"><b>Alors</b><span class="chip">allumer : Lampe de l'entrée</span><span class="chip">notification : « Bon retour ({source}) »</span></div>
           <span class="btnm">▶ Tester</span>
          </div>
         </div></div>
@@ -583,11 +584,11 @@ footer a{color:var(--text-2)}
          <div class="sec"><div class="sh lit"><span class="nm">Entrée</span><span class="tp" style="background:rgba(79,159,192,.28)">18,9°</span></div>
           <div class="row on"><svg><use href="#i-lamp"/></svg><span class="n">Lampe de l'entrée</span><span class="sw on"></span></div>
           <div class="row"><svg><use href="#i-door"/></svg><span class="n">Porte d'entrée</span><span class="v">Fermée</span></div></div>
-         <div class="sec"><div class="sh"><span class="nm">Salon</span><span class="rd">48 %</span><span class="tp" style="background:rgba(201,169,74,.28)">20,4°</span></div>
+         <div class="sec"><div class="sh"><span class="nm">Salon</span><span class="rd">48 %</span><span class="tp" style="background:rgba(201,169,74,.28)">20,4°</span></div>
           <div class="row"><svg><use href="#i-shut"/></svg><span class="n">Volets du salon</span><span class="v">Ouverts</span></div>
           <div class="row"><svg><use href="#i-cam"/></svg><span class="n">Caméra du salon</span><span class="v">Éteinte</span></div></div>
          <div class="sec"><div class="sh"><span class="nm">Cuisine</span><span class="tp" style="background:rgba(201,169,74,.28)">20,8°</span></div>
-          <div class="row"><svg><use href="#i-plug"/></svg><span class="n">Prise de la bouilloire</span><span class="v">0 W</span></div></div>
+          <div class="row"><svg><use href="#i-plug"/></svg><span class="n">Prise de la bouilloire</span><span class="v">0 W</span></div></div>
         </div>
         <div class="tabs"><span class="cur"><svg><use href="#i-home"/></svg>Maison</span><span><svg><use href="#i-chart"/></svg>Températures</span><span><svg><use href="#i-cam"/></svg>Caméras</span><span><svg><use href="#i-map"/></svg>Plan</span></div>
        </div></div></div></div>
@@ -599,7 +600,7 @@ footer a{color:var(--text-2)}
      <div class="txt">
       <p class="when"><time>19:30</time> <span class="badge"><span lang="fr">2.1 · préversion</span><span lang="en">2.1 · pre-release</span></span></p>
       <h3 id="s6"><span lang="fr">Un compte par personne, un journal pour tous.</span><span lang="en">One account per person, one log for all.</span></h3>
-      <p lang="fr">Chaque personne a son identifiant, ses téléphones, ses notifications et ses raccourcis, révocables un par un. L'accueil dit qui est à la maison ; l'historique d'Ostal Server dit qui a fait quoi, et depuis quel appareil.</p>
+      <p lang="fr">Chaque personne a son identifiant, ses téléphones, ses notifications et ses raccourcis, révocables un par un. L'accueil dit qui est à la maison ; l'historique d'Ostal Server dit qui a fait quoi, et depuis quel appareil.</p>
       <p lang="en">Each person has their own login, phones, notifications and shortcuts, revocable one by one. The home screen says who is in; Ostal Server's history says who did what, and from which device.</p>
      </div>
      <figure class="fig" aria-hidden="true" translate="no">
@@ -610,13 +611,13 @@ footer a{color:var(--text-2)}
          <nav><em>MAISON</em><span>Vue d'ensemble</span><span>Appareils</span><span>Caméras</span><span class="cur">Historique</span><em>ACCÈS</em><span>Ordinateurs</span><span>Accès à distance</span><span>Notifications</span><span>Raccourcis du mode</span><em>FOYER</em><span>Comptes</span><span>Présence et box</span><span>Extensions</span></nav>
          <div class="main">
           <h4>Historique</h4>
-          <div class="flt"><span>Personne : toutes</span><span>Période : aujourd'hui</span></div>
+          <div class="flt"><span>Personne : toutes</span><span>Période : aujourd'hui</span></div>
           <div class="log">
            <div><time>19:02</time><span class="p">Alex</span><span>Je rentre · iPhone d'Alex</span></div>
-           <div><time>18:20</time><span class="p">automatique</span><span>mode : Absent → Présent</span></div>
+           <div><time>18:20</time><span class="p">automatique</span><span>mode : Absent → Présent</span></div>
            <div><time>18:20</time><span class="p">Sam</span><span>Je rentre · iPhone de Sam</span></div>
            <div><time>14:05</time><span class="p">Ostal Server</span><span>détection · Entrée · personne</span></div>
-           <div><time>08:40</time><span class="p">Sam</span><span>Je pars · mode : Présent → Absent</span></div>
+           <div><time>08:40</time><span class="p">Sam</span><span>Je pars · mode : Présent → Absent</span></div>
            <div><time>08:31</time><span class="p">Alex</span><span>Je pars · la maison reste en Présent</span></div>
            <div><time>07:30</time><span class="p">automatisation</span><span>Volets du matin · exécutée</span></div>
           </div>
@@ -626,15 +627,15 @@ footer a{color:var(--text-2)}
        <div class="phone"><div class="psc"><div class="lay" data-dev="phone"><div class="wa">
         <div class="st">19:30</div>
         <div class="vh"><h5>Maison</h5><span class="md">Présent ⌄</span><span class="more">⋯</span></div>
-        <p class="lead">À la maison : vous et Sam</p>
+        <p class="lead">À la maison : vous et Sam</p>
         <div class="list">
-         <div class="sec"><div class="sh lit"><span class="nm">Salon</span><span class="rd">48 %</span><span class="tp" style="background:rgba(201,169,74,.28)">20,9°</span></div>
+         <div class="sec"><div class="sh lit"><span class="nm">Salon</span><span class="rd">48 %</span><span class="tp" style="background:rgba(201,169,74,.28)">20,9°</span></div>
           <div class="row on"><svg><use href="#i-lamp"/></svg><span class="n">Lampe du canapé</span><span class="sw on"></span></div>
           <div class="row"><svg><use href="#i-shut"/></svg><span class="n">Volets du salon</span><span class="v">Fermés</span></div></div>
          <div class="sec"><div class="sh lit"><span class="nm">Entrée</span><span class="tp" style="background:rgba(79,159,192,.28)">19,0°</span></div>
           <div class="row on"><svg><use href="#i-lamp"/></svg><span class="n">Lampe de l'entrée</span><span class="sw on"></span></div></div>
          <div class="sec"><div class="sh"><span class="nm">Cuisine</span><span class="tp" style="background:rgba(201,169,74,.28)">21,2°</span></div>
-          <div class="row"><svg><use href="#i-plug"/></svg><span class="n">Prise de la bouilloire</span><span class="v">1 840 W</span></div></div>
+          <div class="row"><svg><use href="#i-plug"/></svg><span class="n">Prise de la bouilloire</span><span class="v">1 840 W</span></div></div>
         </div>
         <div class="tabs"><span class="cur"><svg><use href="#i-home"/></svg>Maison</span><span><svg><use href="#i-chart"/></svg>Températures</span><span><svg><use href="#i-cam"/></svg>Caméras</span><span><svg><use href="#i-map"/></svg>Plan</span></div>
        </div></div></div></div>
@@ -646,34 +647,34 @@ footer a{color:var(--text-2)}
      <div class="txt">
       <p class="when"><time>23:00</time></p>
       <h3 id="s7"><span lang="fr">La nuit, la maison veille dehors, pas dedans.</span><span lang="en">At night, the home watches outside, not inside.</span></h3>
-      <p lang="fr">La règle « Nuit à 23 h » passe la maison en Nuit : la caméra intérieure s'éteint, celles de dehors surveillent. Sur le plan, chaque porte et fenêtre montre son état en direct ; celle restée ouverte se voit tout de suite.</p>
+      <p lang="fr">La règle « Nuit à 23 h » passe la maison en Nuit : la caméra intérieure s'éteint, celles de dehors surveillent. Sur le plan, chaque porte et fenêtre montre son état en direct ; celle restée ouverte se voit tout de suite.</p>
       <p lang="en">The “Night at 11 pm” rule switches the home to Night: the indoor camera turns off, the outdoor ones keep watch. On the floor plan every door and window shows its live state; the one left open stands out at once.</p>
-      <p class="small" lang="fr">Le Mac du tiroir suffit comme serveur : pas de serveur dédié à acheter.</p>
+      <p class="small" lang="fr">Le Mac du tiroir suffit comme serveur : pas de serveur dédié à acheter.</p>
       <p class="small" lang="en">The old Mac in the drawer will do as the server: no dedicated server to buy.</p>
      </div>
      <figure class="fig" aria-hidden="true" translate="no">
       <div class="mac"><div class="mbz"><div class="msc"><div class="lay" data-dev="mac"><div class="ap dk">
        <div class="tb"><span class="tl"><i></i><i></i><i></i></span>Ostal</div>
-       <div class="tool"><span class="tab">Appareils</span><span class="tab cur">Plan</span><span class="tab">Températures</span><span class="tab">Caméras</span><span class="tab">Automatisations</span><span class="sp"></span><span class="mode night">Mode : Nuit</span></div>
+       <div class="tool"><span class="tab">Appareils</span><span class="tab cur">Plan</span><span class="tab">Températures</span><span class="tab">Caméras</span><span class="tab">Automatisations</span><span class="sp"></span><span class="mode night">Mode : Nuit</span></div>
        <div class="body"><div class="plan">
-        <div class="rm" style="left:0;top:0;width:44%;height:56%"><b>Salon</b><span>20,1 °C · 47 %</span></div>
-        <div class="rm" style="left:44%;top:0;width:28%;height:56%"><b>Cuisine</b><span>20,5 °C</span></div>
-        <div class="rm" style="left:72%;top:0;width:28%;height:56%"><b>Chambre</b><span>18,7 °C</span></div>
-        <div class="rm" style="left:0;top:56%;width:30%;height:44%"><b>Entrée</b><span>18,2 °C</span></div>
-        <div class="rm" style="left:30%;top:56%;width:42%;height:44%"><b>Bureau</b><span>19,3 °C</span></div>
-        <div class="rm" style="left:72%;top:56%;width:28%;height:44%"><b>Salle de bains</b><span>21,4 °C</span></div>
+        <div class="rm" style="left:0;top:0;width:44%;height:56%"><b>Salon</b><span>20,1 °C · 47 %</span></div>
+        <div class="rm" style="left:44%;top:0;width:28%;height:56%"><b>Cuisine</b><span>20,5 °C</span></div>
+        <div class="rm" style="left:72%;top:0;width:28%;height:56%"><b>Chambre</b><span>18,7 °C</span></div>
+        <div class="rm" style="left:0;top:56%;width:30%;height:44%"><b>Entrée</b><span>18,2 °C</span></div>
+        <div class="rm" style="left:30%;top:56%;width:42%;height:44%"><b>Bureau</b><span>19,3 °C</span></div>
+        <div class="rm" style="left:72%;top:56%;width:28%;height:44%"><b>Salle de bains</b><span>21,4 °C</span></div>
         <div class="open" style="left:84%;top:-0.5%;width:10%;height:1.4%"></div>
         <div class="door" style="left:-0.5%;top:74%;width:1.2%;height:12%"></div>
         <div class="dv" style="left:6%;top:26%"><i></i>Lampe du canapé · éteinte</div>
         <div class="dv o" style="left:6%;top:38%"><i></i>Caméra du salon · éteinte</div>
-        <div class="dv" style="left:47%;top:28%"><i></i>Prise de la bouilloire · 0 W</div>
+        <div class="dv" style="left:47%;top:28%"><i></i>Prise de la bouilloire · 0 W</div>
         <div class="dv w" style="left:74%;top:26%"><i></i>Fenêtre de la chambre · ouverte</div>
         <div class="dv" style="left:3%;top:78%"><i></i>Porte d'entrée · fermée</div>
         <div class="dv" style="left:34%;top:78%"><i></i>Volets du bureau · fermés</div>
        </div></div>
       </div></div></div></div><div class="mbase"></div></div>
       <div class="phone" data-stage-only><div class="psc"><div class="lay" data-dev="phone"><div class="lk" style="background:linear-gradient(170deg,#122631 0%,#0b151b 60%,#05090c 100%)">
-       <div class="d">mardi 9 décembre</div><div class="t">23:04</div><div class="bar"></div>
+       <div class="d">mercredi 9 décembre</div><div class="t">23:04</div><div class="bar"></div>
       </div></div></div></div>
      </figure>
     </article>
@@ -690,16 +691,16 @@ footer a{color:var(--text-2)}
 <section class="out" id="ce-qui-sort" aria-labelledby="h-out">
  <div class="wrap">
   <h2 id="h-out"><span lang="fr">Ce qui sort de la maison, en entier</span><span lang="en">Everything that can leave your home</span></h2>
-  <p class="sub" lang="fr">Il n'y a aucun cloud de l'éditeur. Rien de la maison ne part sans une option que vous activez, ou un service que vous choisissez. La liste complète :</p>
+  <p class="sub" lang="fr">Il n'y a aucun cloud de l'éditeur. Rien de la maison ne part sans une option que vous activez, ou un service que vous choisissez. La liste complète :</p>
   <p class="sub" lang="en">There is no vendor cloud. Nothing from your home leaves without an option you turn on, or a service you choose. The complete list:</p>
   <table class="tbl">
    <thead><tr><th scope="col"><span lang="fr">Quoi</span><span lang="en">What</span></th><th scope="col"><span lang="fr">Quand</span><span lang="en">When</span></th><th scope="col"><span lang="fr">Où ça va</span><span lang="en">Where it goes</span></th></tr></thead>
    <tbody>
     <tr><td><span lang="fr">Descriptions des événements par IA</span><span lang="en">AI event descriptions</span></td>
-     <td data-h="Quand"><span lang="fr">Si vous les activez avec votre clé d'API : une image par événement choisi, jamais la vidéo</span><span lang="en">If you turn them on with your own API key: one image per chosen event, never the video</span></td>
+     <td data-h="Quand"><span lang="fr">Si vous les activez avec votre clé d'API : une image par événement choisi, jamais la vidéo</span><span lang="en">If you turn them on with your own API key: one image per chosen event, never the video</span></td>
      <td data-h="Où"><span lang="fr">API d'Anthropic</span><span lang="en">Anthropic's API</span></td></tr>
     <tr><td><span lang="fr">Notifications push</span><span lang="en">Push notifications</span></td>
-     <td data-h="Quand"><span lang="fr">Si un appareil s'abonne : message chiffré de bout en bout</span><span lang="en">If a device subscribes: end-to-end encrypted message</span></td>
+     <td data-h="Quand"><span lang="fr">Si un appareil s'abonne : message chiffré de bout en bout</span><span lang="en">If a device subscribes: end-to-end encrypted message</span></td>
      <td data-h="Où"><span lang="fr">Service de push d'Apple, Google, Mozilla ou Microsoft, selon l'appareil</span><span lang="en">Apple, Google, Mozilla or Microsoft push service, depending on the device</span></td></tr>
     <tr><td><span lang="fr">Accès à distance</span><span lang="en">Remote access</span></td>
      <td data-h="Quand"><span lang="fr">Si vous utilisez Tailscale</span><span lang="en">If you use Tailscale</span></td>
@@ -707,15 +708,15 @@ footer a{color:var(--text-2)}
     <tr><td>Webhooks</td>
      <td data-h="Quand"><span lang="fr">Si une automatisation en contient un</span><span lang="en">If an automation contains one</span></td>
      <td data-h="Où"><span lang="fr">L'adresse que vous avez choisie</span><span lang="en">The address you chose</span></td></tr>
-    <tr><td><span lang="fr">Extension « Météo extérieure »</span><span lang="en">“Outdoor weather” extension</span> <span class="badge">2.1</span></td>
-     <td data-h="Quand"><span lang="fr">Si vous l'activez (éteinte par défaut) : le lieu cherché (ville, code postal), puis sa latitude et sa longitude, toutes les 15 minutes</span><span lang="en">If you turn it on (off by default): the place you searched (town, postcode), then its latitude and longitude, every 15 minutes</span></td>
+    <tr><td><span lang="fr">Extension « Météo extérieure »</span><span lang="en">“Outdoor weather” extension</span> <span class="badge">2.1</span></td>
+     <td data-h="Quand"><span lang="fr">Si vous l'activez (éteinte par défaut) : le lieu cherché (ville, code postal), puis sa latitude et sa longitude, toutes les 15 minutes</span><span lang="en">If you turn it on (off by default): the place you searched (town, postcode), then its latitude and longitude, every 15 minutes</span></td>
      <td data-h="Où"><span lang="fr">Open-Meteo, sans compte ni clé</span><span lang="en">Open-Meteo, no account or key</span></td></tr>
-    <tr><td><span lang="fr">Extension « Volets Somfy »</span><span lang="en">“Somfy shutters” extension</span> <span class="badge">2.1</span></td>
-     <td data-h="Quand"><span lang="fr">Si vous l'activez (éteinte par défaut) : l'identifiant et le mot de passe de votre compte TaHoma, la liste de vos appareils, et chaque ordre (ouvrir, fermer)</span><span lang="en">If you turn it on (off by default): your TaHoma login and password, your device list, and each command (open, close)</span></td>
-     <td data-h="Où"><span lang="fr">Le cloud de Somfy : le Kit de connectivité n'a pas d'API locale</span><span lang="en">Somfy's cloud: the Connectivity Kit has no local API</span></td></tr>
+    <tr><td><span lang="fr">Extension « Volets Somfy »</span><span lang="en">“Somfy shutters” extension</span> <span class="badge">2.1</span></td>
+     <td data-h="Quand"><span lang="fr">Si vous l'activez (éteinte par défaut) : l'identifiant et le mot de passe de votre compte TaHoma, la liste de vos appareils, et chaque ordre (ouvrir, fermer)</span><span lang="en">If you turn it on (off by default): your TaHoma login and password, your device list, and each command (open, close)</span></td>
+     <td data-h="Où"><span lang="fr">Le cloud de Somfy : le Kit de connectivité n'a pas d'API locale</span><span lang="en">Somfy's cloud: the Connectivity Kit has no local API</span></td></tr>
    </tbody>
   </table>
-  <p class="rest" lang="fr">Le reste (appareils, plan, règles, comptes, caméras) ne quitte jamais le Mac du serveur ; l'historique des mesures y est gardé 7 jours.</p>
+  <p class="rest" lang="fr">Le reste (appareils, plan, règles, comptes, caméras) ne quitte jamais le Mac du serveur ; l'historique des mesures y est gardé 7 jours.</p>
   <p class="rest" lang="en">Everything else (devices, floor plan, rules, accounts, cameras) never leaves the server Mac; measurement history is kept there for 7 days.</p>
  </div>
 </section>
@@ -723,7 +724,7 @@ footer a{color:var(--text-2)}
 <section class="feat" aria-labelledby="h-feat">
  <div class="wrap">
   <h2 id="h-feat"><span lang="fr">Tout ce que fait Ostal</span><span lang="en">Everything Ostal does</span></h2>
-  <p class="sub" lang="fr">Deux applications : <b>Ostal Server</b>, sur le Mac qui reste allumé, et <b>Ostal</b>, sur le Mac où vous regardez. L'iPhone et l'iPad passent par l'app web du serveur.</p>
+  <p class="sub" lang="fr">Deux applications : <b>Ostal Server</b>, sur le Mac qui reste allumé, et <b>Ostal</b>, sur le Mac où vous regardez. L'iPhone et l'iPad passent par l'app web du serveur.</p>
   <p class="sub" lang="en">Two apps: <b>Ostal Server</b>, on the Mac that stays on, and <b>Ostal</b>, on the Mac you look at. iPhone and iPad use the server's web app.</p>
   <ul class="fl">
    <li><b><span lang="fr">Appairage</span><span lang="en">Pairing</span></b><span lang="fr">Avec le code de l'app Maison (11 chiffres ou QR), sans Bluetooth.</span><span lang="en">With the code from the Home app (11 digits or QR), no Bluetooth needed.</span></li>
@@ -733,10 +734,10 @@ footer a{color:var(--text-2)}
    <li><b><span lang="fr">Volets et stores</span><span lang="en">Shutters and blinds</span></b><span lang="fr">Ouvrir, fermer, arrêter, aller à une position, y compris derrière un pont Matter.</span><span lang="en">Open, close, stop, go to a position, including behind a Matter bridge.</span></li>
    <li><b><span lang="fr">Piles</span><span lang="en">Batteries</span></b><span lang="fr">Niveau et alerte de pile faible.</span><span lang="en">Level and low-battery alert.</span></li>
    <li><b><span lang="fr">Plan de la maison</span><span lang="en">Floor plan</span></b><span lang="fr">Étages, pièces, appareils et caméras placés, avec leur état en direct.</span><span lang="en">Floors, rooms, devices and cameras placed on it, with their live state.</span></li>
-   <li><b><span lang="fr">Automatisations</span><span lang="en">Automations</span></b><span lang="fr">« Quand… Si… Alors… », exécutées par le serveur même quand aucune app n'est ouverte.</span><span lang="en">“When… If… Then…”, run by the server even when no app is open.</span></li>
-   <li><b><span lang="fr">Modes</span><span lang="en">Modes</span></b><span lang="fr">Présent, Absent, Nuit, Vacances ; changeables depuis le Mac, l'app web ou Raccourcis sur l'iPhone.</span><span lang="en">Present, Away, Night, Holiday; switchable from the Mac, the web app or Shortcuts on iPhone.</span></li>
-   <li><b><span lang="fr">Caméras</span><span lang="en">Cameras</span></b><span lang="fr">Caméras RTSP en direct ; le mot de passe d'une caméra ne quitte jamais le serveur.</span><span lang="en">Live RTSP cameras; a camera's password never leaves the server.</span></li>
-   <li><b><span lang="fr">Détection</span><span lang="en">Detection</span></b><span lang="fr">Personnes, animaux, véhicules ; événements avec capture et clip, sans enregistrement continu.</span><span lang="en">People, animals, vehicles; events with snapshot and clip, no continuous recording.</span></li>
+   <li><b><span lang="fr">Automatisations</span><span lang="en">Automations</span></b><span lang="fr">« Quand… Si… Alors… », exécutées par le serveur même quand aucune app n'est ouverte.</span><span lang="en">“When… If… Then…”, run by the server even when no app is open.</span></li>
+   <li><b><span lang="fr">Modes</span><span lang="en">Modes</span></b><span lang="fr">Présent, Absent, Nuit, Vacances ; changeables depuis le Mac, l'app web ou Raccourcis sur l'iPhone.</span><span lang="en">Present, Away, Night, Holiday; switchable from the Mac, the web app or Shortcuts on iPhone.</span></li>
+   <li><b><span lang="fr">Caméras</span><span lang="en">Cameras</span></b><span lang="fr">Caméras RTSP en direct ; le mot de passe d'une caméra ne quitte jamais le serveur.</span><span lang="en">Live RTSP cameras; a camera's password never leaves the server.</span></li>
+   <li><b><span lang="fr">Détection</span><span lang="en">Detection</span></b><span lang="fr">Personnes, animaux, véhicules ; événements avec capture et clip, sans enregistrement continu.</span><span lang="en">People, animals, vehicles; events with snapshot and clip, no continuous recording.</span></li>
    <li><b><span lang="fr">iPhone et iPad</span><span lang="en">iPhone and iPad</span></b><span lang="fr">App web à poser sur l'écran d'accueil, notifications même app fermée, widget et raccourcis.</span><span lang="en">Web app to add to the Home Screen, notifications even when closed, widget and shortcuts.</span></li>
   </ul>
  </div>
@@ -749,7 +750,7 @@ footer a{color:var(--text-2)}
    <div class="card">
     <h3><span lang="fr">Ce qu'il vous faut</span><span lang="en">What you need</span></h3>
     <ul lang="fr">
-     <li><b>Un Mac allumé en permanence</b> sur le même réseau que vos appareils (un ancien Mac convient) : macOS 10.15 sur Intel, 11 sur Apple Silicon.</li>
+     <li><b>Un Mac allumé en permanence</b> sur le même réseau que vos appareils (un ancien Mac convient) : macOS 10.15 sur Intel, 11 sur Apple Silicon.</li>
      <li><b>Vos appareils Matter déjà dans l'app Maison</b> : Ostal s'y ajoute, il ne remplace pas Maison.</li>
      <li><b>Un HomePod ou une Apple TV</b> comme hub et routeur de bordure Thread, pour les appareils Thread.</li>
      <li><b>Tailscale</b>, seulement pour consulter la maison depuis l'extérieur.</li>
@@ -764,9 +765,9 @@ footer a{color:var(--text-2)}
    <div class="card">
     <h3><span lang="fr">Installer</span><span lang="en">Install</span></h3>
     <ul lang="fr">
-     <li><b>Ostal Server</b> (<code>OstalServer-…-universal.dmg</code>) sur le Mac qui reste allumé : une icône dans la barre de menus et une petite fenêtre guident la première configuration. Pas de Terminal.</li>
+     <li><b>Ostal Server</b> (<code>OstalServer-…-universal.dmg</code>) sur le Mac qui reste allumé : une icône dans la barre de menus et une petite fenêtre guident la première configuration. Pas de Terminal.</li>
      <li><b>Ostal</b> (<code>Ostal-…-universal.dmg</code>, macOS 12 et plus) sur le Mac où vous regardez.</li>
-     <li><b>Envie de regarder d'abord ?</b> Le mode démo du serveur simule thermomètres, porte, prise, volets et automatisations, sans toucher à vos données.</li>
+     <li><b>Envie de regarder d'abord ?</b> Le mode démo du serveur simule thermomètres, porte, prise, volets et automatisations, sans toucher à vos données.</li>
     </ul>
     <ul lang="en">
      <li><b>Ostal Server</b> (<code>OstalServer-…-universal.dmg</code>) on the Mac that stays on: a menu bar icon and a small window guide the first setup. No Terminal.</li>
@@ -782,17 +783,17 @@ footer a{color:var(--text-2)}
 <section class="faq" aria-labelledby="h-faq">
  <div class="wrap">
   <h2 id="h-faq"><span lang="fr">Questions et limites</span><span lang="en">Questions and limits</span></h2>
-  <details><summary><span lang="fr">Au premier lancement, macOS dit qu'Ostal est « endommagé »</span><span lang="en">On first launch, macOS says Ostal is “damaged”</span></summary>
-   <p lang="fr">L'application n'est pas abîmée : elle n'est pas signée avec un certificat Apple Developer payant. Lancez une fois <code>xattr -cr "/Applications/Ostal.app"</code> dans le Terminal, puis ouvrez-la normalement (à refaire après chaque nouvelle version). Le pare-feu de macOS demande aussi d'autoriser le serveur.</p>
+  <details><summary><span lang="fr">Au premier lancement, macOS dit qu'Ostal est « endommagé »</span><span lang="en">On first launch, macOS says Ostal is “damaged”</span></summary>
+   <p lang="fr">L'application n'est pas abîmée : elle n'est pas signée avec un certificat Apple Developer payant. Lancez une fois <code>xattr -cr "/Applications/Ostal.app"</code> dans le Terminal, puis ouvrez-la normalement (à refaire après chaque nouvelle version). Le pare-feu de macOS demande aussi d'autoriser le serveur.</p>
    <p lang="en">The app isn't broken: it isn't signed with a paid Apple Developer certificate. Run <code>xattr -cr "/Applications/Ostal.app"</code> once in Terminal, then open it as usual (again after each new version). The macOS firewall will also ask you to allow the server.</p></details>
-  <details><summary><span lang="fr">Ostal remplace-t-il l'app Maison ?</span><span lang="en">Does Ostal replace the Home app?</span></summary>
-   <p lang="fr">Non. Vos appareils restent dans Maison ; Ostal devient un contrôleur de plus, et un HomePod ou une Apple TV garde le rôle de hub Thread.</p>
+  <details><summary><span lang="fr">Ostal remplace-t-il l'app Maison ?</span><span lang="en">Does Ostal replace the Home app?</span></summary>
+   <p lang="fr">Non. Vos appareils restent dans Maison ; Ostal devient un contrôleur de plus, et un HomePod ou une Apple TV garde le rôle de hub Thread.</p>
    <p lang="en">No. Your devices stay in Home; Ostal becomes one more controller, and a HomePod or Apple TV keeps the Thread hub role.</p></details>
-  <details><summary><span lang="fr">Faut-il ouvrir un port sur ma box ?</span><span lang="en">Do I need to open a port on my router?</span></summary>
+  <details><summary><span lang="fr">Faut-il ouvrir un port sur ma box ?</span><span lang="en">Do I need to open a port on my router?</span></summary>
    <p lang="fr">Non. Depuis l'extérieur, Ostal passe par Tailscale, un réseau privé entre vos appareils (gratuit en usage personnel). Le serveur n'est jamais publié sur Internet.</p>
    <p lang="en">No. From outside, Ostal goes through Tailscale, a private network between your devices (free for personal use). The server is never published on the Internet.</p></details>
-  <details><summary><span lang="fr">Quelles sont les limites aujourd'hui ?</span><span lang="en">What are the current limits?</span></summary>
-   <p lang="fr">C'est un projet personnel, en cours d'évolution, testé uniquement sur macOS, avec des appareils IKEA et des HomePod. Ostal ne vérifie pas que les appareils sont certifiés Matter. Pas encore de déclencheur « appui sur un bouton », pas de serveur Linux. Certains capteurs sur pile s'appairent difficilement.</p>
+  <details><summary><span lang="fr">Quelles sont les limites aujourd'hui ?</span><span lang="en">What are the current limits?</span></summary>
+   <p lang="fr">C'est un projet personnel, en cours d'évolution, testé uniquement sur macOS, avec des appareils IKEA et des HomePod. Ostal ne vérifie pas que les appareils sont certifiés Matter. Pas encore de déclencheur « appui sur un bouton », pas de serveur Linux. Certains capteurs sur pile s'appairent difficilement.</p>
    <p lang="en">It's a personal project, still evolving, tested only on macOS, with IKEA devices and HomePods. Ostal doesn't check that devices are Matter-certified. No “button press” trigger yet, no Linux server. Some battery sensors are hard to pair.</p></details>
  </div>
 </section>
@@ -813,7 +814,7 @@ footer a{color:var(--text-2)}
 
 <footer>
  <div class="wrap">
-  <span lang="fr">Ostal · licence MIT · « Matter » désigne le protocole de la Connectivity Standards Alliance.</span>
+  <span lang="fr">Ostal · licence MIT · « Matter » désigne le protocole de la Connectivity Standards Alliance.</span>
   <span lang="en">Ostal · MIT licence · “Matter” refers to the Connectivity Standards Alliance protocol.</span>
   <span><a href="https://github.com/killerwolf/matter-home-desktop/blob/main/CHANGELOG.md"><span lang="fr">Nouveautés</span><span lang="en">Changelog</span></a> · <a href="https://github.com/killerwolf/matter-home-desktop/blob/main/LICENSE"><span lang="fr">Licence</span><span lang="en">Licence</span></a> · <a href="https://github.com/killerwolf/matter-home-desktop/tree/main/docs">Documentation</a></span>
  </div>
@@ -823,7 +824,7 @@ footer a{color:var(--text-2)}
 (function(){
  var doc=document.documentElement;
  var META={
-  fr:{title:"Ostal : la domotique Matter locale pour Mac",desc:"Ostal pilote vos appareils Matter depuis un Mac de la maison : modes, présence, caméras, accès à distance, un compte par personne. Aucun cloud de l'éditeur. Libre et gratuit."},
+  fr:{title:"Ostal : la domotique Matter locale pour Mac",desc:"Ostal pilote vos appareils Matter depuis un Mac de la maison : modes, présence, caméras, accès à distance, un compte par personne. Aucun cloud de l'éditeur. Libre et gratuit."},
   en:{title:"Ostal: local Matter home automation for the Mac",desc:"Ostal controls your Matter devices from a Mac in your home: modes, presence, cameras, remote access, one account per person. No vendor cloud. Free and open source."}
  };
  var HEAD={fr:{"Quand":"Quand","Où":"Où ça va"},en:{"Quand":"When","Où":"Where it goes"}};
