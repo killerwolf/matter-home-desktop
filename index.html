@@ -212,6 +212,7 @@ html.seq .stage{display:block;position:sticky;top:var(--hd);height:calc(100vh - 
 .srv{display:grid;grid-template-columns:calc(200*var(--u)) 1fr;height:100%}
 .srv nav{background:#e9eef0;border-right:calc(1*var(--u)) solid #d3dce0;padding:calc(14*var(--u)) calc(10*var(--u));display:flex;flex-direction:column;gap:calc(2*var(--u))}
 .srv nav span{padding:calc(7*var(--u)) calc(10*var(--u));border-radius:calc(6*var(--u));color:#10232d}
+.srv nav em{font-style:normal;font-size:calc(10*var(--u));font-weight:600;letter-spacing:.06em;color:#50626b;padding:calc(8*var(--u)) calc(10*var(--u)) calc(2*var(--u))}
 .srv nav span.cur{background:#0b6a94;color:#fff;font-weight:600}
 .srv .main{padding:calc(18*var(--u)) calc(22*var(--u))}
 .flt{display:flex;gap:calc(8*var(--u));margin-bottom:calc(12*var(--u))}
@@ -356,8 +357,8 @@ footer a{color:var(--text-2)}
   <div>
    <p class="eyebrow"><span lang="fr">Domotique Matter locale pour Mac · libre et gratuite</span><span lang="en">Local Matter home automation for the Mac · free and open source</span></p>
    <h1 id="h1"><span lang="fr">Votre maison se pilote <em>depuis chez vous</em>, pas depuis un cloud.</span><span lang="en">Your home runs <em>from your home</em>, not from a cloud.</span></h1>
-   <p class="lead" lang="fr">Ostal pilote les appareils Matter déjà présents dans l'app Maison d'Apple, Thread ou Wi-Fi, depuis un Mac de la maison (un ancien suffit). Modes, présence, caméras, automatisations, accès à distance, un compte par personne : tout tourne chez vous, et rien ne sort sans une option que vous activez.</p>
-   <p class="lead" lang="en">Ostal controls the Matter devices already in Apple's Home app, over Thread or Wi-Fi, from a Mac in your home (an old one will do). Modes, presence, cameras, automations, remote access, one account per person: it all runs at home, and nothing leaves unless you switch it on.</p>
+   <p class="lead" lang="fr">Ostal pilote les appareils Matter déjà présents dans l'app Maison d'Apple, Thread ou Wi-Fi, depuis un Mac de la maison (un ancien suffit). Modes, caméras, automatisations, accès à distance : tout tourne chez vous, et rien ne sort sans une option que vous activez.</p>
+   <p class="lead" lang="en">Ostal controls the Matter devices already in Apple's Home app, over Thread or Wi-Fi, from a Mac in your home (an old one will do). Modes, cameras, automations, remote access: it all runs at home, and nothing leaves unless you switch it on.</p>
    <div class="cta">
     <a class="btn" href="https://github.com/killerwolf/matter-home-desktop/releases/latest"><span lang="fr">Télécharger pour Mac</span><span lang="en">Download for Mac</span></a>
     <a class="btn alt" href="#journee"><span lang="fr">Voir une journée avec Ostal</span><span lang="en">See a day with Ostal</span></a>
@@ -493,7 +494,6 @@ footer a{color:var(--text-2)}
       <div class="phone"><div class="psc"><div class="lay" data-dev="phone"><div class="lk">
        <div class="d">mardi 9 décembre</div><div class="t">08:52</div>
        <div class="ns">
-        <div class="nt dim"><svg><use href="#mk"/></svg><div class="c"><div class="h"><b>Je pars</b><span>08:31</span></div>Sam est encore à la maison : la maison reste en Présent.</div></div>
         <div class="nt"><svg><use href="#mk"/></svg><div class="c"><div class="h"><b>Je pars</b><span>08:40</span></div>Maison en mode Absent.</div></div>
        </div><div class="bar"></div>
       </div></div></div></div>
@@ -537,8 +537,8 @@ footer a{color:var(--text-2)}
      <div class="txt">
       <p class="when"><time>14:05</time></p>
       <h3 id="s4"><span lang="fr">Quelqu'un passe devant l'entrée. Vous le savez, où que vous soyez.</span><span lang="en">Someone walks past the front door. You know it, wherever you are.</span></h3>
-      <p lang="fr">Le Mac analyse les images lui-même et fait d'un passage un seul événement, avec une capture et un court clip. Une notification arrive sur l'iPhone, même app fermée, par votre réseau Tailscale.</p>
-      <p lang="en">The Mac analyses the images itself and turns one visit into one event, with a snapshot and a short clip. A notification reaches your iPhone, even with the app closed, over your Tailscale network.</p>
+      <p lang="fr">Le Mac analyse les images lui-même et fait d'un passage un seul événement, avec une capture et un court clip. Une notification chiffrée de bout en bout arrive sur l'iPhone, même app fermée ; de l'extérieur, vous ouvrez la fiche par votre réseau privé Tailscale.</p>
+      <p lang="en">The Mac analyses the images itself and turns one visit into one event, with a snapshot and a short clip. An end-to-end encrypted notification reaches your iPhone, even with the app closed; from outside, you open the event over your private Tailscale network.</p>
       <p class="small" lang="fr">En option, avec votre propre clé : une phrase qui décrit l'événement. Seule la capture part alors, jamais la vidéo.</p>
       <p class="small" lang="en">Optional, with your own API key: a sentence describing the event. Only the snapshot is sent then, never the video.</p>
      </div>
@@ -570,7 +570,7 @@ footer a{color:var(--text-2)}
          <div class="ed">
           <div class="nm"><span>Accueil</span><em>Active</em></div>
           <div class="blk"><b>Quand</b><span class="chip">le mode devient Présent</span></div>
-          <div class="blk"><b>Si</b><span class="chip g">toujours</span></div>
+          <div class="blk"><b>Si</b><span class="chip g">aucune condition</span></div>
           <div class="blk"><b>Alors</b><span class="chip">allumer : Lampe de l'entrée</span><span class="chip">notification : « Bon retour ({source}) »</span></div>
           <span class="btnm">▶ Tester</span>
          </div>
@@ -599,17 +599,17 @@ footer a{color:var(--text-2)}
      <div class="txt">
       <p class="when"><time>19:30</time> <span class="badge"><span lang="fr">2.1 · préversion</span><span lang="en">2.1 · pre-release</span></span></p>
       <h3 id="s6"><span lang="fr">Un compte par personne, un journal pour tous.</span><span lang="en">One account per person, one log for all.</span></h3>
-      <p lang="fr">Chaque personne a son identifiant, ses téléphones, ses notifications et ses raccourcis, révocables un par un. L'accueil dit qui est à la maison ; le journal d'Ostal Server dit qui a fait quoi, et depuis quel appareil.</p>
-      <p lang="en">Each person has their own login, phones, notifications and shortcuts, revocable one by one. The home screen says who is in; Ostal Server's log says who did what, and from which device.</p>
+      <p lang="fr">Chaque personne a son identifiant, ses téléphones, ses notifications et ses raccourcis, révocables un par un. L'accueil dit qui est à la maison ; l'historique d'Ostal Server dit qui a fait quoi, et depuis quel appareil.</p>
+      <p lang="en">Each person has their own login, phones, notifications and shortcuts, revocable one by one. The home screen says who is in; Ostal Server's history says who did what, and from which device.</p>
      </div>
      <figure class="fig" aria-hidden="true" translate="no">
       <div class="duo">
        <div class="mac"><div class="mbz"><div class="msc"><div class="lay" data-dev="mac"><div class="ap">
         <div class="tb"><span class="tl"><i></i><i></i><i></i></span>Ostal Server</div>
         <div class="srv">
-         <nav><span>Vue d'ensemble</span><span>Appareils</span><span>Caméras</span><span>Connexion</span><span class="cur">Journal</span><span>Extensions</span><span>Réglages</span></nav>
+         <nav><em>MAISON</em><span>Vue d'ensemble</span><span>Appareils</span><span>Caméras</span><span class="cur">Historique</span><em>ACCÈS</em><span>Ordinateurs</span><span>Accès à distance</span><span>Notifications</span><span>Raccourcis du mode</span><em>FOYER</em><span>Comptes</span><span>Présence et box</span><span>Extensions</span></nav>
          <div class="main">
-          <h4>Journal</h4>
+          <h4>Historique</h4>
           <div class="flt"><span>Personne : toutes</span><span>Période : aujourd'hui</span></div>
           <div class="log">
            <div><time>19:02</time><span class="p">Alex</span><span>Je rentre · iPhone d'Alex</span></div>
@@ -648,8 +648,8 @@ footer a{color:var(--text-2)}
       <h3 id="s7"><span lang="fr">La nuit, la maison veille dehors, pas dedans.</span><span lang="en">At night, the home watches outside, not inside.</span></h3>
       <p lang="fr">La règle « Nuit à 23 h » passe la maison en Nuit : la caméra intérieure s'éteint, celles de dehors surveillent. Sur le plan, chaque porte et fenêtre montre son état en direct ; celle restée ouverte se voit tout de suite.</p>
       <p lang="en">The “Night at 11 pm” rule switches the home to Night: the indoor camera turns off, the outdoor ones keep watch. On the floor plan every door and window shows its live state; the one left open stands out at once.</p>
-      <p class="small" lang="fr">Le Mac du tiroir suffit : aucun boîtier à acheter.</p>
-      <p class="small" lang="en">The old Mac in the drawer will do: no hub to buy.</p>
+      <p class="small" lang="fr">Le Mac du tiroir suffit comme serveur : pas de serveur dédié à acheter.</p>
+      <p class="small" lang="en">The old Mac in the drawer will do as the server: no dedicated server to buy.</p>
      </div>
      <figure class="fig" aria-hidden="true" translate="no">
       <div class="mac"><div class="mbz"><div class="msc"><div class="lay" data-dev="mac"><div class="ap dk">
