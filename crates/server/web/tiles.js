@@ -398,7 +398,7 @@ export function kindOf(d) {
 
 // Par type : lampes, prises, volets, puis le reste (archi.md § 5 et la planche « sans plan » ; la Cuisine de
 // Mob-Maison dessine le Frigo avant le Volet : écart connu, la règle écrite l'emporte).
-const ROW_RANK = { light: 0, plug: 1, cover: 2, info: 3 };
+const ROW_RANK = { light: 0, plug: 1, cover: 2, info: 3, thermo: 4, door: 5 };
 const byNameThenId = (a, b) => a.info.name.toLowerCase().localeCompare(b.info.name.toLowerCase(), "fr") || (a.id < b.id ? -1 : 1);
 
 /** La rangée d'un appareil commandable (ou sans contrôle) : ce qu'on dit, ce qui commande. `expect` : une
@@ -408,12 +408,14 @@ function rowOf(d, expect, room = null) {
   const kind = kindOf(d);
   const stale = isStale(d);
   const t = tileOf(d, expect);
-  const row = { id: d.id, kind, name: d.info.name, icon: "rowGeneric", tone: "", value: "", valueWarn: false, control: null, stale, pending: Boolean(expect) && !expect.acked, label: "" };
+  const row = { id: d.id, kind, name: d.info.name, icon: "rowGeneric", tone: "", value: "", valueWarn: false, valueTail: null, control: null, stale, pending: Boolean(expect) && !expect.acked, label: "" };
   const on = expect?.on ?? isOn(d);
   switch (kind) {
     case "light": row.icon = "rowLight"; row.tone = on ? "lueur" : ""; break;
     case "plug": row.icon = "rowPlug"; row.tone = on ? "accent" : ""; break;
     case "cover": row.icon = "rowShutter"; break;
+    case "thermo": row.icon = "rowThermo"; break;
+    case "door": row.icon = stale ? "rowDoor" : isOpen(d) ? "rowDoorOpen" : symbolOf(d) === "Window" ? "rowWindow" : "rowDoor"; break;
     default: row.icon = symbolOf(d) === "Button" ? "rowButton" : "rowGeneric";
   }
   let state = "";
@@ -437,6 +439,20 @@ function rowOf(d, expect, room = null) {
       ? { type: "cover", action: "cover-stop", icon: "stopSquare", label: `Arrêter ${who}` }
       : { type: "cover", action: t.action, icon: open ? "arrowDown" : "arrowUp", label: `${open ? "Fermer" : "Ouvrir"} ${who}` };
     state = row.value.replace(NBSP, " ").toLowerCase();
+  } else if (kind === "thermo") {
+    // « Sans pièce » : le thermomètre est une rangée (« 21,8 °C · 46 % », ou « 19,3 °C · Pile faible » en warn).
+    const tt = temperature(d);
+    const h = metric(d, "humidity");
+    row.value = tt == null ? NO_VALUE : temperatureText(tt);
+    if (batteryLow(d)) row.valueTail = { text: "Pile faible", warn: true };
+    else if (h) row.valueTail = { text: percentText(h.value), warn: false };
+    state = [row.value, row.valueTail?.text].filter(Boolean).join(", ").replaceAll(NBSP, " ");
+  } else if (kind === "door") {
+    const open = isOpen(d);
+    row.value = open == null ? "" : openLabel(open);
+    row.valueWarn = open === true;
+    if (batteryLow(d)) row.valueTail = { text: "Pile faible", warn: true };
+    state = row.value.toLowerCase();
   } else {
     row.value = t.value ?? "";
     state = row.value;
@@ -492,9 +508,11 @@ function pillsOf(sensors, { named }) {
  */
 export function roomModel(ids, devices, { average = null, named = false, expectOf = () => null, room = null } = {}) {
   const list = ids.map((id) => devices.get(id)).filter(Boolean);
-  const sensors = list.filter((d) => ["door", "thermo"].includes(kindOf(d))).sort(byNameThenId);
+  const isSensor = (d) => ["door", "thermo"].includes(kindOf(d));
+  // « Sans pièce » (named) : pas de bande de lectures, les capteurs sont des rangées comme les autres appareils.
+  const sensors = named ? [] : list.filter(isSensor).sort(byNameThenId);
   const rows = list
-    .filter((d) => !["door", "thermo"].includes(kindOf(d)))
+    .filter((d) => named || !isSensor(d))
     .sort((a, b) => ROW_RANK[kindOf(a)] - ROW_RANK[kindOf(b)] || byNameThenId(a, b))
     .map((d) => rowOf(d, expectOf(d.id), room));
   return {
@@ -512,7 +530,7 @@ export function bridgeRows(ids, devices) {
     const n = [...devices.values()].filter((o) => o.info.bridge?.node_id === d.id).length;
     const stale = isStale(d);
     const value = stale ? (d.status?.state === "connecting" ? "Connexion…" : NOT_RESPONDING) : `${n} appareil${n > 1 ? "s" : ""}`;
-    return { id: d.id, kind: "bridge", name: d.info.name, icon: "rowBridge", tone: stale ? "warn" : "", value, valueWarn: stale && d.status?.state !== "connecting", control: null, stale, pending: false, label: `${d.info.name}, ${value.replace(NBSP, " ")} : ouvrir la fiche` };
+    return { id: d.id, kind: "bridge", name: d.info.name, icon: "rowBridge", tone: stale ? "warn" : "", value, valueWarn: stale && d.status?.state !== "connecting", valueTail: null, control: null, stale, pending: false, label: `${d.info.name}, ${value.replace(NBSP, " ")} : ouvrir la fiche` };
   }).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase(), "fr"));
 }
 
@@ -643,7 +661,7 @@ function techRows(d, room) {
  * ligne, le dernier point, et les deux repères (max en haut, min en bas). `points` : [{ at, value }] ; `from`
  * et `to` : les bornes de temps en secondes. Rien à tracer sous deux points.
  */
-export function sparkline(points, from, to, { w = 361, h = 140, top = 34, bottom = 96, margin = 4 } = {}) {
+export function sparkline(points, from, to, { w = 393, h = 140, top = 34, bottom = 96, margin = 16 } = {}) {
   const pts = (points ?? []).filter((p) => Number.isFinite(p.value) && p.at >= from && p.at <= to).sort((a, b) => a.at - b.at);
   if (pts.length < 2) return null;
   const lo = Math.min(...pts.map((p) => p.value));
@@ -653,7 +671,7 @@ export function sparkline(points, from, to, { w = 361, h = 140, top = 34, bottom
     x: Math.round((margin + ((p.at - from) / span) * (w - 2 * margin)) * 10) / 10,
     y: Math.round((hi === lo ? (top + bottom) / 2 : bottom - ((p.value - lo) / (hi - lo)) * (bottom - top)) * 10) / 10,
   }));
-  return { w, h, top, bottom, lo, hi, last: xy[xy.length - 1], d: xy.map((q, i) => `${i ? "L" : "M"}${q.x} ${q.y}`).join(" "), now: pts[pts.length - 1].value };
+  return { w, h, top, bottom, margin, lo, hi, last: xy[xy.length - 1], d: xy.map((q, i) => `${i ? "L" : "M"}${q.x} ${q.y}`).join(" "), now: pts[pts.length - 1].value };
 }
 
 /** Une panne d'ensemble : au moins 3 appareils (hors ponts) dont 80 % ne répondent plus au même moment
@@ -662,4 +680,75 @@ export function wholeOutage(devices) {
   const bridges = bridgeIds(devices);
   const shown = [...devices.values()].filter((d) => !bridges.has(d.id));
   return droppedTogether(shown.filter(isUnreachable).length, shown.length);
+}
+
+// ---------------------------------------------------------------------------
+// L'ordre des pièces (mode Modifier de Maison, archi.md § 5 bis) : enregistré SUR L'APPAREIL
+// (`localStorage`, clé `ostal.rooms`, un tableau d'identifiants `étage/pièce` : ceux de `groups`).
+// Des fonctions pures, essayées par tiles.test.mjs ; app.js n'a qu'à les brancher.
+// ---------------------------------------------------------------------------
+
+export const ROOMS_KEY = "ostal.rooms";
+
+/** Applique un ordre enregistré à la liste du plan. `planKeys` : les identifiants dans l'ordre du plan ;
+ *  `saved` : le tableau enregistré (ou n'importe quoi : on l'ignore s'il n'est pas un tableau). Un identifiant
+ *  disparu est ignoré, un doublon aussi ; une pièce absente de l'ordre enregistré (nouvelle) se place à la fin,
+ *  dans l'ordre du plan. Sans rien d'enregistré, l'ordre du plan. */
+export function applyRoomOrder(planKeys, saved) {
+  if (!Array.isArray(saved) || saved.length === 0) return [...planKeys];
+  const known = new Set(planKeys);
+  const out = [];
+  for (const key of saved) {
+    if (typeof key === "string" && known.has(key) && !out.includes(key)) out.push(key);
+  }
+  for (const key of planKeys) if (!out.includes(key)) out.push(key);
+  return out;
+}
+
+/** Les groupes de `groups(...)` dans l'ordre enregistré : « Sans pièce » (clé `loose`) reste à la fin. */
+export function orderGroups(list, saved) {
+  const rooms = list.filter((g) => g.key !== "loose");
+  const byKey = new Map(rooms.map((g) => [g.key, g]));
+  const ordered = applyRoomOrder(rooms.map((g) => g.key), saved).map((k) => byKey.get(k));
+  return [...ordered, ...list.filter((g) => g.key === "loose")];
+}
+
+/** Une copie de `list` où l'élément en `from` est passé en `to` (les autres glissent d'un cran). Hors bornes :
+ *  la position est ramenée dans la liste ; rien ne bouge si `from` n'existe pas. */
+export function moveItem(list, from, to) {
+  if (!Number.isInteger(from) || from < 0 || from >= list.length) return [...list];
+  const target = Math.max(0, Math.min(list.length - 1, Number.isInteger(to) ? to : from));
+  const out = [...list];
+  const [item] = out.splice(from, 1);
+  out.splice(target, 0, item);
+  return out;
+}
+
+/** L'ordre courant diffère-t-il de celui du plan ? (Alors « Rétablir l'ordre du plan » apparaît.) */
+export const differsFromPlan = (order, planKeys) =>
+  order.length !== planKeys.length || order.some((key, i) => key !== planKeys[i]);
+
+/** « Pièce A, position 2 sur 4 » : l'annonce après un déplacement. */
+export const positionText = (name, index, count) => `${name}, position ${index + 1} sur ${count}`;
+
+/** Lit l'ordre enregistré ; `storage` refusé, absent ou contenu illisible : `null` (l'ordre du plan). */
+export function loadRoomOrder(storage) {
+  try {
+    const parsed = JSON.parse(storage?.getItem(ROOMS_KEY) ?? "null");
+    return Array.isArray(parsed) ? parsed.filter((k) => typeof k === "string") : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Enregistre l'ordre (`order` null : « Rétablir », la clé disparaît). Rend `false` si le stockage refuse :
+ *  l'appelant garde l'ordre en mémoire, sans erreur. */
+export function saveRoomOrder(storage, order) {
+  try {
+    if (order == null) storage.removeItem(ROOMS_KEY);
+    else storage.setItem(ROOMS_KEY, JSON.stringify(order));
+    return true;
+  } catch {
+    return false;
+  }
 }

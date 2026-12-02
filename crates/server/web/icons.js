@@ -97,6 +97,8 @@ Object.assign(ICONS, {
   stopSquare: svg24('<rect x="6" y="6" width="12" height="12" rx="1"/>', 1.75),
   chevUp: svg24('<path d="m18 15-6-6-6 6"/>', 1.75),
   chevDown: svg24('<path d="m6 9 6 6 6-6"/>', 1.75),
+  // « ≡ » : la poignée du mode Modifier (ordre des pièces).
+  grip: svg24('<path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/>', 1.75),
   chevRight: svg24('<path d="m9 18 6-6-6-6"/>', 1.75),
 });
 

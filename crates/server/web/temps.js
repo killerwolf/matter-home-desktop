@@ -1,12 +1,14 @@
-// Page Températures (refonte mobile) : le choix de la durée (1 h, 24 h, 7 j), un graphique à une courbe par
-// pièce (par thermomètre quand une pièce en a plusieurs), puis la liste par pièce : toucher une rangée
-// masque ou affiche sa courbe. Un curseur au toucher donne les valeurs sur une ligne au-dessus du graphique.
-// Le choix des courbes et de la durée est gardé dans le localStorage de l'app. Mêmes règles de courbe que le
-// client de bureau (charts.js).
+// Page Températures (refonte mobile, charte v2) : le choix de la durée (1 h, 24 h, 7 j), un graphique à une
+// courbe par pièce (par thermomètre quand une pièce en a plusieurs) et, si l'extension Météo a un relevé, une
+// courbe « À l'extérieur » en tirets, puis la liste : chaque rangée est une case carrée (légende et commande
+// en un seul élément) qui montre ou masque sa courbe. Un curseur au toucher donne les valeurs dans une bande
+// au-dessus du graphique. Le choix des courbes et de la durée est gardé dans le localStorage de l'app. Mêmes
+// règles de courbe que le client de bureau (charts.js).
 import { cursorLabel, gapThreshold, lineSegments, periodRange, tempChart, valueOnCurve } from "./charts.js";
 import { NOT_RESPONDING, formatTemperature, tempClass } from "./tiles.js";
 import { ICONS } from "./icons.js";
 import { adoptLegacyKey } from "./api.js";
+import { outsideSeries } from "./extensions.js";
 
 export const WINDOWS = [
   { key: "1h", label: "1 h", seconds: 3600, words: "1 heure" },
@@ -14,6 +16,9 @@ export const WINDOWS = [
   { key: "7d", label: "7 j", seconds: 7 * 86400, words: "7 jours" },
 ];
 const KEY = "ostal.temps";
+/** L'identifiant réservé de la courbe « À l'extérieur » dans `hidden` (les autres sont des identifiants d'appareil). */
+export const OUTSIDE_ID = "outside";
+export const OUTSIDE_NAME = "À l'extérieur";
 const REFRESH_MS = 60_000;
 const REFRESH_WEEK_MS = 10 * 60_000; // une semaine change peu : relecture toutes les 10 min
 const NONE = "—";
@@ -37,23 +42,48 @@ export function subLine({ range, humidity }) {
   return parts.join(" · ");
 }
 
-/** Ce que lit un lecteur d'écran pour une rangée : nom, valeur, extrêmes, humidité, et l'effet du toucher. */
-export function rowLabel({ name, stale, current, range, humidity, hidden }) {
-  const parts = [name];
+/** Ce que lit un lecteur d'écran pour une rangée : « Courbe Pièce A, 21,8 degrés, minimum …, maximum …,
+ *  humidité … ». L'état (cochée ou non) est dit par la case elle-même. */
+export function rowLabel({ name, stale, current, range, humidity }) {
+  const parts = [`Courbe ${name}`];
   if (stale) parts.push(NOT_RESPONDING.toLowerCase());
   else if (current != null) parts.push(`${formatTemperature(current).replace(" °C", "")} degrés`.replace(".", ","));
   if (range) parts.push(`minimum ${formatTemperature(range.lo).replace(" °C", "")}`, `maximum ${formatTemperature(range.hi).replace(" °C", "")}`);
   if (Number.isFinite(humidity)) parts.push(`humidité ${Math.round(humidity)} pour cent`);
-  return `${parts.join(", ")}. ${hidden ? "Courbe masquée : toucher pour l'afficher" : "Courbe affichée : toucher pour la masquer"}`;
+  return parts.join(", ");
 }
 
-/** La phrase du graphique, pour un lecteur d'écran : « Températures sur 24 heures. PiÃ¨ce A : de 18,2 à 23,1 °C. » */
-export function chartLabel(windowKey, series) {
+/** La phrase du graphique, pour un lecteur d'écran : « Températures sur 24 heures. Pièce A : de 18,2 à 23,1 °C. »,
+ *  puis les courbes masquées (`hiddenNames`) : « La courbe À l'extérieur est masquée. » */
+export function chartLabel(windowKey, series, hiddenNames = []) {
   const w = WINDOWS.find((x) => x.key === windowKey) ?? WINDOWS[1];
   const each = series
     .filter((s) => s.range)
     .map((s) => `${s.name} : de ${formatTemperature(s.range.lo).replace(" °C", "")} à ${degrees(s.range.hi)}.`.replace(NBSP, " "));
-  return `Températures sur ${w.words}. ${each.join(" ")}`.trim();
+  const hidden = hiddenNames.map((n) => `La courbe ${n} est masquée.`);
+  return [`Températures sur ${w.words}.`, ...each, ...hidden].join(" ");
+}
+
+/**
+ * La courbe « À l'extérieur » sur [start, end] d'après `weather.hourly` (une valeur par heure) : les relevés de
+ * la période, ancrés à gauche sur le dernier relevé d'avant `start` et prolongés jusqu'à `end` avec le relevé
+ * courant (`current`), pour qu'une période d'une heure donne un segment plutôt que rien.
+ * Rend `{ segments, range }` : `segments` vide et `range` nul sans série horaire (pas de courbe) ;
+ * `range` : plus bas et plus haut des relevés de la période et du relevé courant.
+ */
+export function outsideCurve(weather, start, end, current) {
+  const all = outsideSeries(weather, start - 6 * 3600, end);
+  const inside = all.filter(([t]) => t >= start);
+  if (!all.length) return { segments: [], range: null };
+  const before = all.filter(([t]) => t < start).pop();
+  const points = inside.map(([t, value]) => ({ at: t, value }));
+  if (before) points.unshift({ at: start, value: before[1] });
+  const hasCurrent = Number.isFinite(current);
+  if (hasCurrent && (!points.length || points[points.length - 1].at < end)) points.push({ at: end, value: current });
+  if (points.length < 2) return { segments: [], range: null };
+  const measured = inside.map(([t, value]) => ({ at: t, value }));
+  if (hasCurrent) measured.push({ at: end, value: current });
+  return { segments: [points], range: periodRange(measured) };
 }
 
 function loadPrefs() {
@@ -80,12 +110,15 @@ const make = (tag, className, text) => {
   return node;
 };
 
+const CHECK = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>';
+
 /**
  * `request(method, path)` lit l'API ; `getSensors()` rend les thermomètres dans l'ordre du plan :
  * [{ id, label, room, stale, current, humidity, mode }] ; `getOutside()` rend la rangée « À l'extérieur »
- * ({ temperature, sub, stale, aria }) ou `null` (l'extension Météo n'a pas de température).
+ * ({ temperature, sub, stale, aria }) ou `null` (l'extension Météo n'a pas de température) ; `getWeather()` rend
+ * l'objet de GET /api/weather (avec `hourly`, la série horaire de la courbe extérieure) ou `null`.
  */
-export function mountTemps(root, { request, getSensors, getOutside = () => null }) {
+export function mountTemps(root, { request, getSensors, getOutside = () => null, getWeather = () => null }) {
   const prefs = loadPrefs();
   let destroyed = false;
   let token = 0;
@@ -102,6 +135,8 @@ export function mountTemps(root, { request, getSensors, getOutside = () => null 
   const sensors = initial.map((s, i) => ({
     ...s, name: seriesName(s, perRoom), colorIndex: (i % 8) + 1, dashed: i >= 8, raw: [], segments: [], range: null, gap: 0, error: false,
   }));
+  // « À l'extérieur » : colorIndex 0 (couleur `text_secondary`), toujours en tirets, première de la liste.
+  const outside = { id: OUTSIDE_ID, name: OUTSIDE_NAME, colorIndex: 0, dashed: true, segments: [], range: null, present: false };
 
   // ---- Structure ----
   const wrap = make("div", "temps");
@@ -121,74 +156,82 @@ export function mountTemps(root, { request, getSensors, getOutside = () => null 
   note.setAttribute("role", "status");
   const plot = make("div", "chart-wrap");
   const host = make("div", "chart-host");
+  // La bande du curseur : dans le flux, au-dessus du graphique (planche « Curseur au toucher »).
   const readout = make("div", "readout");
-  readout.classList.add("off");
+  readout.hidden = true;
   readout.setAttribute("aria-hidden", "true");
   plot.append(readout, host);
-  const list = make("div", "list trows");
+  const list = make("div", "trows");
   wrap.append(seg, note, plot, list);
   root.appendChild(wrap);
 
-  const outsideRow = make("div", "trow out");
-  const outsideName = make("span", "tname", "À l'extérieur");
-  const outsideVal = make("span", "tval");
-  const outsideSub = make("span", "tsub");
-  outsideRow.append(outsideName, outsideVal, outsideSub);
-  list.appendChild(outsideRow);
-
-  for (const s of sensors) {
-    const row = make("button", `trow s${s.colorIndex}${s.dashed ? " dash" : ""}`);
-    row.type = "button";
-    row.addEventListener("click", () => {
-      if (prefs.hidden.has(s.id)) prefs.hidden.delete(s.id); else prefs.hidden.add(s.id);
+  /** Une rangée : un `<label>` dont la case carrée (22, cible 44) montre ou masque la courbe. */
+  function makeRow(entry, className) {
+    const row = make("label", `trow s${entry.colorIndex}${entry.dashed && entry.colorIndex > 0 ? " dash" : ""}${className ? ` ${className}` : ""}`);
+    const input = make("input");
+    input.type = "checkbox";
+    input.addEventListener("change", () => {
+      if (input.checked) prefs.hidden.delete(entry.id); else prefs.hidden.add(entry.id);
       savePrefs(prefs);
       hideCursor();
       syncRows();
       draw(true);
     });
-    const dot = make("span", "tdot");
-    dot.setAttribute("aria-hidden", "true");
-    s.cells = { row, name: make("span", "tname", s.name), val: make("span", "tval"), sub: make("span", "tsub") };
-    row.append(dot, s.cells.name, s.cells.val, s.cells.sub);
+    const box = make("span", "tbox");
+    box.setAttribute("aria-hidden", "true");
+    box.innerHTML = CHECK;
+    entry.cells = { row, input, name: make("span", "tname", entry.name), val: make("span", "tval"), sub: make("span", "tsub") };
+    row.append(input, box, entry.cells.name, entry.cells.val, entry.cells.sub);
     list.appendChild(row);
   }
+  makeRow(outside, "out");
+  for (const s of sensors) makeRow(s);
 
   function syncSeg() {
     segButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.window === prefs.window)));
   }
 
-  /** La liste : pastille de la valeur actuelle (teintée par palier, ou « Ne répond plus » en orange), et la
-   *  ligne des extrêmes et de l'humidité. */
+  /** Le bloc de température d'une rangée : teinté par palier, ou « Ne répond plus » en orange (avec l'icône :
+   *  jamais la couleur seule). */
+  function setValue(cell, { stale, current }) {
+    if (stale) {
+      const mark = make("span", "ico");
+      mark.innerHTML = ICONS.blocked;
+      cell.replaceChildren(mark, NOT_RESPONDING);
+      cell.className = "tval warn";
+    } else {
+      cell.textContent = current == null ? NONE : degrees(current);
+      cell.className = current == null ? "tval" : `tval ${tempClass(current)}`;
+    }
+  }
+
+  /** La liste : case cochée ou non, bloc de la valeur actuelle, et la ligne des extrêmes et de l'humidité. */
   function syncRows() {
     for (const s of sensors) {
       const c = s.cells;
       const hidden = prefs.hidden.has(s.id);
       c.row.classList.toggle("off", hidden);
-      c.row.setAttribute("aria-pressed", String(!hidden));
-      if (s.stale) {
-        // Ne répond plus : orange, avec l'icône et le mot (jamais la couleur seule).
-        const mark = make("span", "ico");
-        mark.innerHTML = ICONS.blocked;
-        c.val.replaceChildren(mark, NOT_RESPONDING);
-        c.val.className = "tval warn";
-      } else {
-        c.val.textContent = s.current == null ? NONE : degrees(s.current);
-        c.val.className = s.current == null ? "tval" : `tval ${tempClass(s.current)}`;
-      }
+      c.input.checked = !hidden;
+      setValue(c.val, s);
       c.sub.textContent = subLine({ range: s.range, humidity: s.humidity });
       c.sub.hidden = c.sub.textContent === "";
-      c.row.setAttribute("aria-label", rowLabel({ name: s.name, stale: s.stale, current: s.current, range: s.range, humidity: s.humidity, hidden }));
+      c.input.setAttribute("aria-label", rowLabel({ name: s.name, stale: s.stale, current: s.current, range: s.range, humidity: s.humidity }));
     }
     const out = getOutside();
-    outsideRow.hidden = !out;
-    if (out) {
-      outsideVal.textContent = degrees(out.temperature);
-      outsideVal.className = `tval ${tempClass(out.temperature)}`;
-      outsideSub.textContent = out.sub;
-      outsideSub.hidden = out.sub === "";
-      outsideRow.setAttribute("aria-label", out.aria);
-      outsideRow.setAttribute("role", "group");
-    }
+    const c = outside.cells;
+    outside.present = Boolean(out);
+    c.row.hidden = !out;
+    if (!out) return;
+    const hidden = prefs.hidden.has(OUTSIDE_ID);
+    c.row.classList.toggle("off", hidden);
+    c.input.checked = !hidden;
+    setValue(c.val, { stale: false, current: out.temperature });
+    // Avec la série horaire : « min … · max … » de la période, suivi de la note d'une valeur périmée.
+    // Sans série : ce que dit la Météo (humidité, pression).
+    const staleNote = out.stale ? out.sub.split(" · ").pop() : "";
+    c.sub.textContent = outside.range ? [subLine({ range: outside.range }), staleNote].filter(Boolean).join(" · ") : out.sub;
+    c.sub.hidden = c.sub.textContent === "";
+    c.input.setAttribute("aria-label", outside.range ? rowLabel({ name: OUTSIDE_NAME, current: out.temperature, range: outside.range }) : `Courbe ${out.aria}`);
   }
 
   // ---- Données ----
@@ -202,6 +245,8 @@ export function mountTemps(root, { request, getSensors, getOutside = () => null 
       s.segments = lineSegments(s.raw, start, end, buckets, s.gap);
       s.range = periodRange(s.raw.filter((p) => p.at >= start));
     }
+    const out = getOutside();
+    Object.assign(outside, out ? outsideCurve(getWeather(), start, end, out.temperature) : { segments: [], range: null });
   }
 
   let loadedAt = 0;
@@ -240,15 +285,22 @@ export function mountTemps(root, { request, getSensors, getOutside = () => null 
   }
 
   // ---- Graphique et curseur ----
+  /** Les courbes affichées, dans l'ordre du dessin : « À l'extérieur » d'abord (au fond), puis les pièces. */
+  function visibleSeries() {
+    const list = sensors.filter((s) => !prefs.hidden.has(s.id));
+    return outside.present && !prefs.hidden.has(OUTSIDE_ID) && outside.segments.length ? [outside, ...list] : list;
+  }
+
   function draw(force) {
     const width = Math.max(280, Math.floor(plot.clientWidth));
     if (!force && width === drawnWidth && chart) return;
     drawnWidth = width;
     const height = width < 1000 ? 300 : 340;
     const w = windowOf();
-    const visible = sensors.filter((s) => !prefs.hidden.has(s.id));
+    const visible = visibleSeries();
     chart = tempChart(visible.map((s) => ({ colorIndex: s.colorIndex, dashed: s.dashed, segments: s.segments })), end - w.seconds, end, { width, height });
-    chart.svg.setAttribute("aria-label", chartLabel(prefs.window, visible));
+    const hiddenNames = [...(outside.present && prefs.hidden.has(OUTSIDE_ID) ? [OUTSIDE_NAME] : []), ...sensors.filter((s) => prefs.hidden.has(s.id)).map((s) => s.name)];
+    chart.svg.setAttribute("aria-label", chartLabel(prefs.window, visible, hiddenNames));
     const hadFocus = host.contains(document.activeElement);
     host.replaceChildren(chart.svg);
     chart.svg.setAttribute("tabindex", "0");
@@ -260,25 +312,34 @@ export function mountTemps(root, { request, getSensors, getOutside = () => null 
     if (cursorT !== null) showCursor(cursorT);
   }
 
-  /** La ligne de valeurs au-dessus du graphique : l'heure, puis « Pièce A 21,4 °C · Pièce B 19,3 °C ». */
+  /** La bande du curseur : l'heure, puis pour chaque courbe un carré de sa couleur, son nom et sa valeur. */
   function showCursor(t) {
     if (!chart?.hasData) return;
     const w = windowOf();
     cursorT = Math.min(Math.max(t, end - w.seconds), end);
-    const items = sensors
-      .filter((s) => !prefs.hidden.has(s.id))
+    const items = visibleSeries()
       .map((s) => ({ s, colorIndex: s.colorIndex, value: valueOnCurve(s.segments, cursorT, w.seconds / 200) }));
     chart.cursor.show(cursorT, items);
-    const values = items.filter((i) => i.value !== null).map((i) => `${i.s.name} ${degrees(i.value)}`);
-    readout.replaceChildren(make("div", "rtime", cursorLabel(cursorT, w.seconds)), make("div", "rvals", values.length ? values.join(" · ") : NONE));
-    readout.classList.remove("off");
+    const shown = items.filter((i) => i.value !== null).map((i) => {
+      const swatch = make("span", `rsw s${i.colorIndex}`);
+      swatch.setAttribute("aria-hidden", "true");
+      const name = make("span", "rname");
+      name.append(swatch, i.s.name);
+      const item = make("span", `ritem s${i.colorIndex}`);
+      item.append(name, make("span", "rval", degrees(i.value)));
+      return item;
+    });
+    const values = make("div", "rvals");
+    if (shown.length) values.append(...shown); else values.textContent = NONE;
+    readout.replaceChildren(make("div", "rtime", cursorLabel(cursorT, w.seconds)), values);
+    readout.hidden = false;
   }
 
   function hideCursor() {
     cursorT = null;
     pointerX = null;
     chart?.cursor.hide();
-    readout.classList.add("off");
+    readout.hidden = true;
   }
 
   // Le curseur suit le doigt ou la souris au rythme de l'affichage, pas à chaque événement.

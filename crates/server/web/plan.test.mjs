@@ -34,12 +34,12 @@ for (const [w, h] of [[375, 640], [820, 1000], [1280, 700]]) {
   assert.ok(v.s <= 90);
 }
 
-// Marge : le plan ajusté laisse 16 px autour de lui, jamais plus (pas de grand vide autour d'un plan étroit).
+// Marge : le plan ajusté va de bord à bord (charte v2 : l'écran est le conteneur), sans vide autour d'un plan étroit.
 {
   const b = boundsOf(floor);
-  const v = fitView(b, 361, 600);
+  const v = fitView(b, 393, 600);
   const left = v.tx + b.x0 * v.s;
-  assert.ok(left >= 15.5 && left <= 17.5, "marge latérale d'environ 16 px");
+  assert.ok(left >= -0.5 && left <= 0.5, "aucune marge latérale");
 }
 
 // Sous le nom d'une pastille : rien, sauf un état anormal.

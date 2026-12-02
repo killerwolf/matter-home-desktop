@@ -226,35 +226,61 @@ export function cursorLabel(t, spanS) {
   return spanS > 36 * 3600 ? `${DAYS[d.getDay()]} ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${hm}` : hm;
 }
 
-/** L'axe vertical : des bornes rondes qui contiennent `lo` à `hi`, et au plus cinq intervalles
- *  (un repère tous les 0,5, 1, 2, 5, 10, 20 ou 50 degrés). Les repères sont des nombres seuls : l'unité
- *  est dans le titre et dans la liste (C-06). */
+/** L'axe vertical (charte v2, § 6 A) : les bornes rondes de la plage des courbes affichées, un repère tous
+ *  les 2 °C quand la plage tient en 10 °C, sinon tous les 4 °C (16 à 24 sans l'extérieur, 0 à 24 avec lui) ;
+ *  au moins deux intervalles. Au-delà de dix intervalles (plage démesurée), le pas passe à 10. Les repères
+ *  sont des nombres seuls : l'unité est dans la liste (C-06). */
 export function axisRange(lo, hi) {
-  for (const step of [0.5, 1, 2, 5, 10, 20, 50]) {
-    const min = Math.floor((lo + 1e-9) / step) * step;
-    let max = Math.ceil((hi - 1e-9) / step) * step;
-    if (max - min < 2 * step) max = min + 2 * step;
-    if ((max - min) / step <= 5 || step === 50) {
-      const marks = [];
-      for (let v = min; v <= max + 1e-9; v += step) marks.push(Math.round(v * 100) / 100);
-      return { min, max, step, marks };
-    }
+  let step = hi - lo <= 10 ? 2 : 4;
+  const bounds = (st) => {
+    const min = Math.floor((lo + 1e-9) / st) * st;
+    let max = Math.ceil((hi - 1e-9) / st) * st;
+    if (max - min < 2 * st) max = min + 2 * st;
+    return { min, max };
+  };
+  let { min, max } = bounds(step);
+  if ((max - min) / step > 10) {
+    step = 10;
+    ({ min, max } = bounds(step));
   }
-  return null;
+  const marks = [];
+  for (let v = min; v <= max + 1e-9; v += step) marks.push(Math.round(v * 100) / 100);
+  return { min, max, step, marks };
 }
 
 /** « 21 », ou « 20,5 » quand le pas des repères est inférieur à un degré : un nombre seul, sans « °C ». */
 export const yLabel = (v, step) => (step < 1 ? v.toFixed(1).replace(".", ",") : v.toFixed(0));
 
+/** Pour l'axe d'une semaine : une étiquette par jour, centrée sur le jour (entre deux minuits repères) ;
+ *  `[{ t, fraction }]` : `t` le milieu de la journée, `fraction` sa place (0 à 1) dans la période.
+ *  Les journées partielles trop courtes (moins de `minFraction`) n'ont pas d'étiquette. */
+export function dayBands(start, end, marks, minFraction = 0.09) {
+  const edges = [start, ...marks.filter((t) => t > start && t < end), end];
+  const out = [];
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const mid = (edges[i] + edges[i + 1]) / 2;
+    if ((edges[i + 1] - edges[i]) / (end - start) < minFraction) continue;
+    out.push({ t: mid, fraction: (mid - start) / (end - start) });
+  }
+  return out;
+}
+
+/** « lun. » : le jour de semaine seul, pour l'axe d'une semaine. */
+export const weekdayLabel = (t) => DAYS[new Date(t * 1000).getDay()];
+
+/** Un carré de côté `size` centré en (cx, cy) : le marqueur de fin de courbe (8 × 8) et du curseur. */
+const square = (cls, cx, cy, size = 8) => el("rect", { class: cls, x: (cx - size / 2).toFixed(1), y: (cy - size / 2).toFixed(1), width: size, height: size });
+
 /**
- * series : [{ colorIndex (1 à 8), dashed, segments: [[{at, value}, …], …] }] ; start/end en
- * secondes Unix. Rend { svg, tAt(px), xOf(t), hasData, cursor: { show(t, items), hide() } } ;
- * `items` : [{ colorIndex, value }] (les points marqués sur le curseur).
+ * series : [{ colorIndex (0 : « À l'extérieur » ; 1 à 8 : les pièces), dashed, segments: [[{at, value}, …], …] }] ;
+ * start/end en secondes Unix. Rend { svg, tAt(px), xOf(t), hasData, cursor: { show(t, items), hide() } } ;
+ * `items` : [{ colorIndex, value, dashed }] (les carrés posés sur le curseur).
+ * Cotes de la planche v2 (393 × 300) : pleine largeur ; le fond du tracé va de 44 px au bord droit ; les
+ * valeurs s'étalent de 12 px du haut à 8 px (pas de 4 °C) ou 16 px (pas de 2 °C) du bas du fond ; les repères
+ * de l'axe vertical sont à 16 px du bord gauche ; le temps s'arrête 16 px avant le bord droit.
  */
-export function tempChart(series, start, end, { width = 340, height = 300 } = {}) {
-  // Cotes de la maquette (361 × 300) : la zone du tracé commence à 44 px du bord gauche, finit 8 px avant
-  // le bord droit et 24 px avant le bas ; les valeurs s'étalent entre 12 px du haut et 8 px du bas de la zone.
-  const pad = { l: 44, r: 8, t: 12, b: 24, inner: 8 };
+export function tempChart(series, start, end, { width = 393, height = 300 } = {}) {
+  const pad = { l: 44, r: 16, t: 12, b: 16 };
   const svg = el("svg", { viewBox: `0 0 ${width} ${height}`, class: "chart tchart", role: "img", "aria-label": "Courbes de température" });
   const plotW = width - pad.l - pad.r;
   const plotH = height - pad.b;
@@ -271,51 +297,57 @@ export function tempChart(series, start, end, { width = 340, height = 300 } = {}
     svg.appendChild(el("text", { x: width / 2, y: height / 2, "text-anchor": "middle" }, series.length ? "Aucune mesure sur cette période" : "Aucune courbe affichée"));
     return api;
   }
-  svg.appendChild(el("rect", { class: "plotbg", x: pad.l, y: 0, width: plotW, height: plotH, rx: 6 }));
+  svg.appendChild(el("rect", { class: "plotbg", x: pad.l, y: 0, width: width - pad.l, height: plotH }));
   const axis = axisRange(range.lo, range.hi);
   const top = pad.t;
-  const bottom = plotH - pad.inner;
+  const bottom = plotH - (axis.step >= 4 ? 8 : 16);
   const y = (v) => top + (1 - (v - axis.min) / (axis.max - axis.min)) * (bottom - top);
   for (const v of axis.marks) {
-    svg.appendChild(el("line", { class: "grid", x1: pad.l, x2: width - pad.r, y1: y(v).toFixed(1), y2: y(v).toFixed(1) }));
-    svg.appendChild(el("text", { x: pad.l - 6, y: (y(v) + 4).toFixed(1), "text-anchor": "end" }, yLabel(v, axis.step)));
+    svg.appendChild(el("line", { class: "grid", x1: pad.l, x2: width, y1: y(v).toFixed(1), y2: y(v).toFixed(1) }));
+    svg.appendChild(el("text", { x: 16, y: (y(v) + 4).toFixed(1), "text-anchor": "start" }, yLabel(v, axis.step)));
   }
   const { marks: xm, step } = roundMarks(start, end);
-  // Pas assez de place pour tous les repères : un sur deux, un sur trois…
-  const labelW = step >= 86400 ? 62 : step >= 3600 ? 34 : 40;
-  const every = Math.max(1, Math.ceil((labelW + 6) / Math.max(1, (plotW * step) / (end - start))));
-  xm.forEach((t, i) => {
-    svg.appendChild(el("line", { class: "grid", x1: x(t).toFixed(1), x2: x(t).toFixed(1), y1: 0, y2: plotH }));
-    if (i % every !== 0) return;
-    // Un repère trop près du bord droit s'aligne sur ce bord plutôt que de déborder.
-    const over = x(t) + labelW / 2 > width;
-    svg.appendChild(el("text", { x: (over ? width : x(t)).toFixed(1), y: height - 6, "text-anchor": over ? "end" : "middle" }, axisLabel(t, step)));
-  });
+  for (const t of xm) svg.appendChild(el("line", { class: "grid", x1: x(t).toFixed(1), x2: x(t).toFixed(1), y1: 0, y2: plotH }));
+  if (step >= 86400) {
+    // Une semaine : le jour de semaine, centré sur son jour.
+    for (const d of dayBands(start, end, xm)) svg.appendChild(el("text", { x: (pad.l + d.fraction * plotW).toFixed(1), y: height - 2, "text-anchor": "middle" }, weekdayLabel(d.t)));
+  } else {
+    // Pas assez de place pour tous les repères : un sur deux, un sur trois…
+    const labelW = step >= 3600 ? 34 : 40;
+    const every = Math.max(1, Math.ceil((labelW + 6) / Math.max(1, (plotW * step) / (end - start))));
+    xm.forEach((t, i) => {
+      if (i % every !== 0) return;
+      // Un repère trop près du bord droit s'aligne sur ce bord plutôt que de déborder.
+      const over = x(t) + labelW / 2 > width;
+      svg.appendChild(el("text", { x: (over ? width : x(t)).toFixed(1), y: height - 2, "text-anchor": over ? "end" : "middle" }, axisLabel(t, step)));
+    });
+  }
+  const lineClass = (s) => `line s${s.colorIndex}${s.dashed ? " dash" : ""}`;
   for (const s of series) {
     let d = "";
     for (const seg of s.segments) {
       if (seg.length === 1) {
-        svg.appendChild(el("circle", { class: `dot s${s.colorIndex}`, cx: x(seg[0].at).toFixed(1), cy: y(seg[0].value).toFixed(1), r: 2.5 }));
+        svg.appendChild(square(`dot s${s.colorIndex}`, x(seg[0].at), y(seg[0].value), 4));
         continue;
       }
       d += seg.map((p, i) => `${i ? "L" : "M"}${x(p.at).toFixed(1)} ${y(p.value).toFixed(1)}`).join("");
     }
-    if (d) svg.appendChild(el("path", { class: `line s${s.colorIndex}${s.dashed ? " dash" : ""}`, d }));
-    // Le point final, plein : la valeur d'« maintenant ».
+    if (d) svg.appendChild(el("path", { class: lineClass(s), d }));
+    // Le marqueur de fin, carré plein de 8 × 8 : la valeur d'« maintenant ».
     const lastSeg = s.segments[s.segments.length - 1];
     const last = lastSeg?.[lastSeg.length - 1];
-    if (last && lastSeg.length > 1) svg.appendChild(el("circle", { class: `dot s${s.colorIndex}`, cx: x(last.at).toFixed(1), cy: y(last.value).toFixed(1), r: 4 }));
+    if (last && lastSeg.length > 1) svg.appendChild(square(`dot s${s.colorIndex}`, x(last.at), y(last.value)));
   }
   const line = el("line", { class: "cursor", y1: 0, y2: plotH, x1: 0, x2: 0, visibility: "hidden" });
   const dots = el("g", {});
   svg.append(line, dots);
   api.cursor = {
     show(t, items) {
-      const cx = x(t).toFixed(1);
-      line.setAttribute("x1", cx);
-      line.setAttribute("x2", cx);
+      const cx = x(t);
+      line.setAttribute("x1", cx.toFixed(1));
+      line.setAttribute("x2", cx.toFixed(1));
       line.setAttribute("visibility", "visible");
-      dots.replaceChildren(...items.filter((i) => i.value !== null).map((i) => el("circle", { class: `dot s${i.colorIndex}`, cx, cy: y(i.value).toFixed(1), r: 4 })));
+      dots.replaceChildren(...items.filter((i) => i.value !== null).map((i) => square(`dot s${i.colorIndex}`, cx, y(i.value))));
     },
     hide() {
       line.setAttribute("visibility", "hidden");

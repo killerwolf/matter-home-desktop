@@ -44,4 +44,16 @@ export default [
       { verifier: `(() => { const s = document.getElementById("sheet"), b = document.getElementById("sheet-body"); return b.scrollHeight > b.clientHeight + 20 && Math.abs(s.getBoundingClientRect().top - 62) <= 1; })()`, message: "feuille plafonnée à 8 pt sous la zone sûre, contenu plus haut que son corps" },
       { js: `document.getElementById("sheet-body").scrollTop = 9999` }, { pause: 300 },
       { verifier: `(() => { const s = document.getElementById("sheet"), b = document.getElementById("sheet-body"); const r = s.getBoundingClientRect(); return b.scrollTop > 20 && r.bottom === innerHeight && r.top >= 62 - 1 && document.getElementById("sheet-bar").getBoundingClientRect().top < r.top + 40; })()`, message: "le corps défile, la barre de titre reste en haut de la feuille" }] },
+
+  // (c) L'ordre des pièces : le lien d'entrée, le mode Modifier, un déplacement au clavier, l'enregistrement local, « Rétablir ».
+  { nom: "Ordre-des-pieces", etapes: [...charge,
+    { js: `localStorage.removeItem("ostal.rooms")` },
+    { clic: { texte: "Modifier l'ordre des pièces" } }, { attendre: { texte: "Terminé" } }, { pause: 300 },
+    { verifier: `document.querySelectorAll(".rank-list .grip").length >= 2 && document.getElementById("rooms-done").hidden === false && document.getElementById("settings-open").hidden === true`, message: "chaque pièce a sa poignée « ≡ » ; « Terminé » remplace le mode et « ⋯ »" },
+    { js: `document.querySelector(".rank-list .grip").focus(); document.querySelector(".rank-list .grip").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }))` }, { pause: 400 },
+    { verifier: `(() => { const k = JSON.parse(localStorage.getItem("ostal.rooms") || "null"); return Array.isArray(k) && k.length >= 2 && !!document.body.textContent.includes("Rétablir l'ordre du plan"); })()`, message: "l'ordre est enregistré (ostal.rooms) et « Rétablir l'ordre du plan » apparaît" },
+    { clic: { texte: "Rétablir l'ordre du plan" } }, { pause: 300 },
+    { verifier: `localStorage.getItem("ostal.rooms") === null`, message: "« Rétablir » efface la clé ostal.rooms" },
+    { clic: { texte: "Terminé" } }, { pause: 300 },
+    { verifier: `!!document.body.textContent.includes("Modifier l'ordre des pièces") && document.getElementById("rooms-done").hidden === true`, message: "« Terminé » ramène la liste et le lien d'entrée" }] },
 ];

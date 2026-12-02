@@ -60,7 +60,7 @@ export default [
   { nom: "Maison", maquette: { fichier: "Mob-Maison.dc.html" }, etapes: charge },
   { nom: "Maison-clair", theme: "clair", maquette: { fichier: "Mob-Maison-clair.dc.html" }, etapes: charge },
   { nom: "Maison-alerte", scenario: "alerte", maquette: { fichier: "Mob-Maison-alerte.dc.html" }, etapes: [{ attendre: lampe }, { attendre: { texte: "ne répond plus" }, optionnel: true }, { pause: 500 }] },
-  { nom: "Temperatures", maquette: { fichier: "Mob-Temperatures.dc.html" }, etapes: [...charge, onglets.temperatures, { attendre: { texte: "Salon" } }, { pause: 1200 }] },
+  { nom: "Temperatures", scenario: "meteo", maquette: { fichier: "Mob-Temperatures.dc.html" }, etapes: [...charge, onglets.temperatures, { attendre: { texte: "Salon" } }, { pause: 1200 }] },
   { nom: "Cameras", maquette: { fichier: "Mob-Cameras.dc.html" }, etapes: [...charge, onglets.cameras, { attendre: { texte: "Garage" } }, { pause: 800 }] },
   { nom: "Plan", maquette: { fichier: "Mob-Plan.dc.html" }, etapes: [...charge, onglets.plan, { attendre: { texte: "Salon" } }, { pause: 800 }] },
   { nom: "Evenements", maquette: { fichier: "Mob-Evenements.dc.html" }, etapes: [...charge, onglets.cameras, { clic: [{ aria: "Événements" }, { texte: "Événements", dans: "main, #view, [role=main]" }] }, { attendre: { texte: "Personne" } }, { pause: 800 }] },
@@ -80,11 +80,16 @@ export default [
   { nom: "Maison-chargement", scenario: "froid", maquette: planche("Mob-Maison-etats.dc.html", 1), etapes: [{ pause: 900 }], attente: 100 },
   { nom: "Maison-grand-texte", maquette: planche("Mob-Maison-etats.dc.html", 2), etapes: [...charge, { taillePolice: "23px" }, { pause: 600 }] },
 
+  // ---- Mob-Maison-modifier : l'ordre des pièces (le téléphone 3, Chambre saisie en plein glissement, n'est pas atteignable : la capture ne sait que toucher) ----
+  { nom: "Maison-modifier-lien", maquette: planche("Mob-Maison-modifier.dc.html", 0), etapes: [...charge, { defiler: { texte: "Modifier l'ordre des pièces" }, y: 400 }, { pause: 400 }] },
+  { nom: "Maison-modifier-repos", maquette: planche("Mob-Maison-modifier.dc.html", 1), etapes: [...charge, { clic: { texte: "Modifier l'ordre des pièces" } }, { attendre: { texte: "Terminé" } }, { pause: 500 }] },
+
   // ---- Mob-Temperatures-etats ----
-  { nom: "Temperatures-curseur", maquette: planche("Mob-Temperatures-etats.dc.html", 0), etapes: [...charge, onglets.temperatures, { attendre: { texte: "Salon" } }, { pause: 1200 }, { toucher: ["svg[tabindex='0']", "main svg", "svg"], dx: 0.98, dy: 0.5 }, { pause: 500 }] },
-  { nom: "Temperatures-7j", maquette: planche("Mob-Temperatures-etats.dc.html", 1), etapes: [...charge, onglets.temperatures, { attendre: { texte: "Salon" } }, { clic: [{ texte: "7 j", exact: true }, { texte: "1 semaine" }, { texte: "7 j" }] }, { pause: 1500 }] },
-  { nom: "Temperatures-masquee", maquette: planche("Mob-Temperatures-etats.dc.html", 2), etapes: [...charge, onglets.temperatures, { attendre: { texte: "Chambre" } }, { pause: 1000 }, { clic: { texte: "Chambre", dans: "main, #view, [role=main]" } }, { pause: 600 }] },
-  { nom: "Temperatures-vide", scenario: "vide-temperatures", maquette: planche("Mob-Temperatures-etats.dc.html", 3), etapes: [{ attendre: { texte: "Plafonnier" } }, onglets.temperatures, { attendre: { texte: "Aucun thermomètre" } }, { pause: 400 }] },
+  { nom: "Temperatures-curseur", scenario: "meteo", maquette: planche("Mob-Temperatures-etats.dc.html", 0), etapes: [...charge, onglets.temperatures, { attendre: { texte: "Salon" } }, { pause: 1200 }, { toucher: ["svg[tabindex='0']", "main svg", "svg"], dx: 0.536, dy: 0.5 }, { pause: 500 }] },
+  { nom: "Temperatures-7j", scenario: "meteo", maquette: planche("Mob-Temperatures-etats.dc.html", 1), etapes: [...charge, onglets.temperatures, { attendre: { texte: "Salon" } }, { clic: [{ texte: "7 j", exact: true }, { texte: "1 semaine" }, { texte: "7 j" }] }, { pause: 1500 }] },
+  { nom: "Temperatures-masquee", scenario: "meteo", maquette: planche("Mob-Temperatures-etats.dc.html", 2), etapes: [...charge, onglets.temperatures, { attendre: { texte: "Chambre" } }, { pause: 1000 }, { clic: { texte: "À l'extérieur", dans: "main, #view, [role=main]" } }, { pause: 600 }] },
+  { nom: "Temperatures-sans-meteo", scenario: "normal", maquette: planche("Mob-Temperatures-etats.dc.html", 3), etapes: [...charge, onglets.temperatures, { attendre: { texte: "Chambre" } }, { pause: 1200 }] },
+  { nom: "Temperatures-vide", scenario: "vide-temperatures", maquette: planche("Mob-Temperatures-etats.dc.html", 4), etapes: [{ attendre: { texte: "Plafonnier" } }, onglets.temperatures, { attendre: { texte: "Aucun thermomètre" } }, { pause: 400 }] },
 
   // ---- Mob-Cameras-etats ----
   { nom: "Cameras-connexion", scenario: "camera-connexion", maquette: planche("Mob-Cameras-etats.dc.html", 0), etapes: [...charge, onglets.cameras, { attendre: { texte: "Garage" } }, { pause: 1000 }] },

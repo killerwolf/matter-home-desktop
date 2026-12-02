@@ -2,7 +2,7 @@
 // La phrase d'état : jumelle de protocol::status (crates/protocol/src/status.rs), mêmes cas, mêmes
 // textes, mot pour mot. L'unité de compte est la catégorie, jamais l'appareil.
 import assert from "node:assert/strict";
-import { ASSUMED_NOTE, NOT_RESPONDING, NETWORK_CAUSE, alertLine, bridgeRows, cutConfirmation, kindOf, needsCutConfirmation, roomModel, sheetModel, sparkline, wholeOutage, droppedTogether, allReachable, clockText, headline, isAssumedCover, isExtensionDevice, roomOf, tileOf, unreachableSince, statusSummary, summarize, unreachablePhrase } from "./tiles.js";
+import { ROOMS_KEY, applyRoomOrder, differsFromPlan, loadRoomOrder, moveItem, orderGroups, positionText, saveRoomOrder, ASSUMED_NOTE, NOT_RESPONDING, NETWORK_CAUSE, alertLine, bridgeRows, cutConfirmation, kindOf, needsCutConfirmation, roomModel, sheetModel, sparkline, wholeOutage, droppedTogether, allReachable, clockText, headline, isAssumedCover, isExtensionDevice, roomOf, tileOf, unreachableSince, statusSummary, summarize, unreachablePhrase } from "./tiles.js";
 
 const names = (...list) => list;
 const devices = (...p) => ({ kind: "devices", names: p });
@@ -139,7 +139,6 @@ assert.equal(unreachablePhrase([]), "");
 assert.equal(clockText(new Date(2026, 10, 22, 8, 5).getTime()), "08:05");
 assert.equal(clockText(new Date(2026, 10, 22, 18, 42).getTime()), "18:42");
 
-console.log("tiles.test.mjs : ok");
 
 // « depuis HH:MM » : d'après last_seen (secondes) ; rien quand le serveur ne sait pas.
 {
@@ -285,7 +284,14 @@ const home = (...list) => new Map(list);
   assert.equal(m.temp.text, "21,7\u00a0°C");
   const loose = roomModel(["1"], home(thermo("1", "Bureau", 21.4, 46)), { named: true });
   assert.equal(loose.temp, null);
-  assert.deepEqual(loose.pills.map((p) => p.text), ["Bureau : 21,4\u00a0°C · 46\u00a0%"]);
+  // Sans pièce : pas de bande de lectures, le capteur est une rangée (« 21,4 °C · 46 % »), après les appareils commandables.
+  assert.deepEqual(loose.pills, []);
+  assert.deepEqual(loose.rows.map((r) => [r.name, r.kind, r.value, r.valueTail, r.control]), [["Bureau", "thermo", "21,4\u00a0°C", { text: "46\u00a0%", warn: false }, null]]);
+  assert.equal(loose.rows[0].label, "Bureau, 21,4 °C, 46 % : ouvrir la fiche");
+  const mixed = roomModel(["1", "2", "3", "4"], home(thermo("1", "Thermomètre", 19.3, 52, { low: true }), door("2", "Porte d'entrée", false), lamp("3", "Plafonnier", true), shutter("4", "Volet", 100)), { named: true });
+  assert.deepEqual(mixed.rows.map((r) => r.kind), ["light", "cover", "thermo", "door"]);
+  assert.deepEqual(mixed.rows[2].valueTail, { text: "Pile faible", warn: true });
+  assert.deepEqual([mixed.rows[3].value, mixed.rows[3].valueWarn, mixed.rows[3].icon], ["Fermée", false, "rowDoor"]);
 }
 
 // Ne répond plus : « Ne répond plus » en warn sans contrôle, bord warn de la tuile ; une lampe allumée la teinte.
@@ -393,11 +399,71 @@ const home = (...list) => new Map(list);
   const pts = [{ at: 0, value: 16 }, { at: 50, value: 20 }, { at: 100, value: 18 }];
   const s = sparkline(pts, 0, 100);
   assert.deepEqual([s.lo, s.hi, s.top, s.bottom], [16, 20, 34, 96]);
-  assert.equal(s.d, "M4 96 L180.5 34 L357 65");
-  assert.deepEqual(s.last, { x: 357, y: 65 });
+  assert.equal(s.d, "M16 96 L196.5 34 L377 65");
+  assert.deepEqual(s.last, { x: 377, y: 65 });
   assert.equal(sparkline([{ at: 5, value: 1 }], 0, 100), null);
   assert.equal(sparkline([], 0, 100), null);
   const flat = sparkline([{ at: 0, value: 19 }, { at: 100, value: 19 }], 0, 100);
   assert.equal(flat.last.y, 65, "courbe plate : au milieu");
   assert.equal(sparkline([{ at: 0, value: 19 }, { at: 500, value: 20 }], 0, 100), null, "hors de la fenêtre : écartés");
 }
+
+// L'ordre des pièces (mode Modifier) : l'ordre du plan par défaut, l'ordre enregistré appliqué à la liste du plan.
+{
+  const plan = ["rdc/salon", "rdc/cuisine", "rdc/entree", "etage/chambre"];
+  assert.deepEqual(applyRoomOrder(plan, null), plan, "rien d'enregistré : l'ordre du plan");
+  assert.deepEqual(applyRoomOrder(plan, []), plan);
+  assert.deepEqual(applyRoomOrder(plan, "n'importe quoi"), plan, "contenu invalide : l'ordre du plan");
+  assert.deepEqual(applyRoomOrder(plan, ["etage/chambre", "rdc/salon", "rdc/cuisine", "rdc/entree"]), ["etage/chambre", "rdc/salon", "rdc/cuisine", "rdc/entree"]);
+  assert.deepEqual(applyRoomOrder(plan, ["rdc/entree", "rdc/disparue", "rdc/salon"]), ["rdc/entree", "rdc/salon", "rdc/cuisine", "etage/chambre"], "un identifiant disparu est ignoré, les pièces nouvelles suivent dans l'ordre du plan");
+  assert.deepEqual(applyRoomOrder(plan, ["rdc/salon", "rdc/salon", 3, null]), plan, "doublons et non-textes ignorés");
+  assert.deepEqual(applyRoomOrder([], ["rdc/salon"]), []);
+  assert.deepEqual(plan.length, 4, "la liste du plan n'est pas modifiée");
+
+  const groups_ = [{ key: "rdc/salon", title: "Salon" }, { key: "rdc/cuisine", title: "Cuisine" }, { key: "loose", title: "Sans pièce" }];
+  assert.deepEqual(orderGroups(groups_, ["rdc/cuisine", "rdc/salon"]).map((g) => g.key), ["rdc/cuisine", "rdc/salon", "loose"], "« Sans pièce » reste à la fin");
+  assert.deepEqual(orderGroups(groups_, null).map((g) => g.key), ["rdc/salon", "rdc/cuisine", "loose"]);
+
+  assert.deepEqual(moveItem(["a", "b", "c", "d"], 3, 1), ["a", "d", "b", "c"]);
+  assert.deepEqual(moveItem(["a", "b", "c", "d"], 0, 2), ["b", "c", "a", "d"]);
+  assert.deepEqual(moveItem(["a", "b", "c"], 1, 1), ["a", "b", "c"]);
+  assert.deepEqual(moveItem(["a", "b", "c"], 0, -5), ["a", "b", "c"], "borné en haut");
+  assert.deepEqual(moveItem(["a", "b", "c"], 0, 99), ["b", "c", "a"], "borné en bas");
+  assert.deepEqual(moveItem(["a", "b"], 7, 0), ["a", "b"], "indice inconnu : rien ne bouge");
+
+  assert.equal(differsFromPlan(plan, plan), false);
+  assert.equal(differsFromPlan(moveItem(plan, 0, 1), plan), true);
+  assert.equal(differsFromPlan(moveItem(moveItem(plan, 0, 1), 1, 0), plan), false, "remis comme le plan : plus de « Rétablir »");
+  assert.equal(differsFromPlan(["a"], ["a", "b"]), true);
+  assert.equal(positionText("Salon", 1, 4), "Salon, position 2 sur 4");
+}
+
+// Le stockage de l'ordre : la clé `ostal.rooms`, un tableau de textes ; « Rétablir » la supprime ; un stockage refusé ne casse rien.
+{
+  const memory = () => {
+    const m = new Map();
+    return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); }, m };
+  };
+  const s = memory();
+  assert.equal(ROOMS_KEY, "ostal.rooms");
+  assert.equal(loadRoomOrder(s), null, "rien d'enregistré");
+  assert.equal(saveRoomOrder(s, ["rdc/cuisine", "rdc/salon"]), true);
+  assert.equal(s.m.get("ostal.rooms"), `["rdc/cuisine","rdc/salon"]`);
+  assert.deepEqual(loadRoomOrder(s), ["rdc/cuisine", "rdc/salon"]);
+  assert.equal(saveRoomOrder(s, null), true, "Rétablir : la clé disparaît");
+  assert.equal(s.m.has("ostal.rooms"), false);
+  assert.equal(loadRoomOrder(s), null);
+  s.m.set("ostal.rooms", "pas du json");
+  assert.equal(loadRoomOrder(s), null, "contenu illisible : l'ordre du plan");
+  s.m.set("ostal.rooms", `{"a":1}`);
+  assert.equal(loadRoomOrder(s), null, "pas un tableau");
+  s.m.set("ostal.rooms", `["a", 3, "b"]`);
+  assert.deepEqual(loadRoomOrder(s), ["a", "b"], "seuls les textes sont gardés");
+  const refused = { getItem() { throw new Error("SecurityError"); }, setItem() { throw new Error("QuotaExceededError"); }, removeItem() { throw new Error("SecurityError"); } };
+  assert.equal(loadRoomOrder(refused), null, "lecture refusée : sans erreur");
+  assert.equal(saveRoomOrder(refused, ["a"]), false, "écriture refusée : on le dit, sans exception");
+  assert.equal(saveRoomOrder(refused, null), false);
+  assert.equal(loadRoomOrder(undefined), null, "pas de stockage du tout");
+}
+
+console.log("tiles.test.mjs : ok");

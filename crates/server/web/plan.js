@@ -13,7 +13,7 @@ const NS = "http://www.w3.org/2000/svg";
 export const EMPTY_TITLE = "Aucun plan";
 export const EMPTY_TEXT = "Dessinez-le sur le Mac.";
 
-const PAD = 16; // marge autour du plan à l'ajustement (px) : le plan remplit le cadre
+const PAD = 0; // marge autour du plan à l'ajustement (px) : le plan va de bord à bord (charte v2)
 const MARGIN_M = 0; // les pièces vont jusqu'à la marge du cadre (PAD)
 const MAX_FIT = 90; // pas plus de 90 px par mètre à l'ajustement
 const ZOOM_OUT = 0.6; // jusqu'à 0,6 fois l'ajustement
@@ -21,8 +21,8 @@ const ZOOM_IN = 14; // jusqu'à 14 fois l'ajustement
 const KEEP_PX = 56; // une part du plan reste toujours à l'écran
 const TAP_SLOP = 8; // en dessous, un doigt qui bouge reste un tap
 const DOUBLE_TAP_MS = 320; // deux touchers sur le fond, plus proches que cela : recentrer
-const R = 18; // rayon d'une pastille d'appareil (36 pt ; la cible tactile en fait 48)
-const NAME_OFF = R + 16; // du centre de la pastille à la ligne de base de son nom
+const R = 24; // demi-côté d'une pastille d'appareil : un carré de 48 pt (charte v2), cible tactile comprise
+const NAME_OFF = R + 20; // du centre de la pastille à la ligne de base de son nom
 const VALUE_OFF = NAME_OFF + 14; // et à celle de la valeur d'un état anormal
 
 // ---------------------------------------------------------------------------
@@ -332,15 +332,15 @@ export function mountPlan(root, ctx) {
     const id = String(k.node_id);
     const group = el("g", { tabindex: 0, role: "button" }, "pi");
     group.dataset.id = id;
-    const disc = el("circle", { r: R }, "pbg");
+    const disc = el("rect", { x: -R, y: -R, width: 2 * R, height: 2 * R }, "pbg");
     const icon = el("g", {}, "pico");
     const value = el("text", { "text-anchor": "middle" }, "pval");
     const name = el("text", { "text-anchor": "middle" }, "pname");
     const body = el("g", {}, "pbody");
     body.append(disc, icon);
-    group.append(el("circle", { r: 24 }, "phit"), body, name, value);
+    group.append(el("rect", { x: -24, y: -24, width: 48, height: 48 }, "phit"), body, name, value);
     const entry = {
-      node: group, x: item.x, y: item.y, body, r: R, texts: [[name, 16], [value, 30]],
+      node: group, x: item.x, y: item.y, body, r: R, texts: [[name, 20], [value, 34]],
       update() {
         const dev = devices().get(id);
         if (!dev) {
@@ -381,11 +381,11 @@ export function mountPlan(root, ctx) {
     name.textContent = short(k.label ?? "");
     const value = el("text", { "text-anchor": "middle" }, "pval");
     const body = el("g", {}, "pbody");
-    body.append(el("circle", { r: R }, "pbg"), icon);
-    if (equipped) group.append(el("circle", { r: 24 }, "phit"));
+    body.append(el("rect", { x: -R, y: -R, width: 2 * R, height: 2 * R }, "pbg"), icon);
+    if (equipped) group.append(el("rect", { x: -24, y: -24, width: 48, height: 48 }, "phit"));
     group.append(body, name, value);
     return {
-      node: group, x: item.x, y: item.y, body, r: R, decor: !equipped, texts: equipped ? [[name, 16], [value, 30]] : [[name, 16]],
+      node: group, x: item.x, y: item.y, body, r: R, decor: !equipped, texts: equipped ? [[name, 20], [value, 34]] : [[name, 20]],
       update() {
         if (!equipped) return;
         const shutter = shutterState(ctx.getPlan(), devices(), item.id);
@@ -405,10 +405,10 @@ export function mountPlan(root, ctx) {
     const value = el("text", { "text-anchor": "middle" }, "pval");
     const name = el("text", { "text-anchor": "middle" }, "pname");
     const body = el("g", {}, "pbody");
-    body.append(el("circle", { r: R }, "pbg"), icon);
-    group.append(el("circle", { r: 24 }, "phit"), body, name, value);
+    body.append(el("rect", { x: -R, y: -R, width: 2 * R, height: 2 * R }, "pbg"), icon);
+    group.append(el("rect", { x: -24, y: -24, width: 48, height: 48 }, "phit"), body, name, value);
     return {
-      node: group, x: item.x, y: item.y, body, r: R, texts: [[name, 16], [value, 30]],
+      node: group, x: item.x, y: item.y, body, r: R, texts: [[name, 20], [value, 34]],
       update() {
         const cam = ctx.getCameras().find((c) => String(c.id) === id);
         const online = cam?.status?.state === "online";

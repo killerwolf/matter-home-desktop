@@ -11,8 +11,8 @@
 import * as api from "./api.js";
 import { ICONS, eventIcon, modeIcon, mountIcons } from "./icons.js";
 import {
-  CLICK_GUARD_MS, EXPECT_TTL_MS, alertLine, bridgeRows, clockText, cutConfirmation, groups, isAssumedCover, isOn, isStale, needsCutConfirmation,
-  roomModel, sheetModel, sparkline, temperature, temperatureText, wholeOutage,
+  CLICK_GUARD_MS, EXPECT_TTL_MS, alertLine, applyRoomOrder, bridgeRows, clockText, cutConfirmation, differsFromPlan, groups, isAssumedCover, isOn, isStale, loadRoomOrder, moveItem,
+  needsCutConfirmation, orderGroups, positionText, roomModel, saveRoomOrder, sheetModel, sparkline, temperature, temperatureText, wholeOutage,
 } from "./tiles.js";
 import { mountTemps } from "./temps.js";
 import { mountPlan } from "./plan.js";
@@ -620,11 +620,10 @@ function deviceLink(className, id, label) {
   return a;
 }
 
+/** Une lecture de capteur, nue : une icône et un texte (charte v2 : pas de pastille), cible de 44 pt de haut. */
 function pillElement(p) {
-  const a = deviceLink("sensor", p.id, p.label);
-  const chip = make("span", `chip${p.warn ? " warn" : ""}`);
-  chip.append(icon(p.icon), document.createTextNode(p.text));
-  a.appendChild(chip);
+  const a = deviceLink(`sensor${p.warn ? " warn" : ""}`, p.id, p.label);
+  a.append(icon(p.icon), document.createTextNode(p.text));
   return a;
 }
 
@@ -633,7 +632,12 @@ function rowElement(r, lost) {
   wrap.dataset.device = r.id;
   const a = deviceLink(`drow-open${r.control ? "" : " solo"}`, r.id, r.label);
   a.append(icon(r.icon, `ico drow-icon${r.tone ? ` ${r.tone}` : ""}`), make("span", "drow-name", r.name));
-  if (r.value) a.appendChild(make("span", `drow-value${r.valueWarn ? " warn" : ""}`, r.value));
+  if (r.value || r.valueTail) {
+    const value = make("span", `drow-value${r.valueWarn ? " warn" : ""}`, r.value);
+    // « 19,3 °C · Pile faible » : la fin peut être en warn quand le début ne l'est pas.
+    if (r.valueTail) value.append(document.createTextNode(r.value ? " · " : ""), make("span", r.valueTail.warn ? "warn" : "", r.valueTail.text));
+    a.appendChild(value);
+  }
   wrap.appendChild(a);
   const c = r.control;
   if (c?.type === "switch") {
@@ -685,12 +689,12 @@ function fillRoom(section, title, model, lost) {
     const cluster = make("div", "room-sensors");
     for (const p of pills) cluster.appendChild(pillElement(p));
     if (model.temp) {
-      const a = make("a", "sensor");
+      const a = make("a", `sensor temp ${model.temp.tone}`);
       a.href = "#temperatures";
       a.dataset.goto = "temps";
       a.dataset.focus = "temp";
       a.setAttribute("aria-label", `${title}, ${model.temp.text.replace(/ /g, " ")} : voir les températures`);
-      a.appendChild(make("span", `chip temp ${model.temp.tone}`, model.temp.text));
+      a.textContent = model.temp.text;
       cluster.appendChild(a);
     }
     head.appendChild(cluster);
@@ -706,14 +710,205 @@ const liveExpect = (id) => {
   return e && Date.now() - e.at < EXPECT_TTL_MS ? e : null;
 };
 
+// ---- Maison : l'ordre des pièces (mode Modifier à poignées, archi.md § 5 bis) ----------------------------
+// L'ordre est enregistré SUR L'APPAREIL (localStorage « ostal.rooms ») ; un stockage refusé laisse l'ordre en mémoire.
+const safeStorage = () => { try { return window.localStorage; } catch { return null; } };
+const roomOrder = { saved: loadRoomOrder(safeStorage()) };
+const roomEdit = { active: false, order: [], planKeys: [], titles: new Map(), drag: null, stale: false };
+
+/** Les boutons de la rangée de titre selon le mode : « Terminé » remplace le mode et « ⋯ » pendant l'édition. */
+function syncHeaderButtons() {
+  const editing = roomEdit.active && tab === "devices";
+  $("#rooms-done").hidden = !editing;
+  $("#settings-open").hidden = tab !== "devices" || editing;
+  modeChip.hidden = editing || !(state.loaded && state.hasMode);
+}
+
+function enterRoomEdit() {
+  if (roomEdit.active) return;
+  roomEdit.active = true;
+  roomEdit.order = roomOrder.saved ?? [];
+  syncHeaderButtons();
+  patchAlert();
+  structureDirty = true;
+  render();
+  $("#rooms-done").focus({ preventScroll: true });
+}
+
+function leaveRoomEdit({ focusLink = false } = {}) {
+  if (!roomEdit.active) return;
+  roomEdit.active = false;
+  roomEdit.drag = null;
+  syncHeaderButtons();
+  patchAlert();
+  structureDirty = true;
+  view._tab = null;
+  render();
+  if (focusLink) view.querySelector('[data-focus="edit-link"]')?.focus({ preventScroll: true });
+}
+
+/** Enregistre un nouvel ordre : en mémoire toujours, sur l'appareil si le stockage le veut ; l'ordre du plan
+ *  lui-même n'est pas enregistré (la clé disparaît : le plan, modifié sur le Mac, reste la référence). */
+function commitRoomOrder(order) {
+  roomEdit.order = order;
+  const differs = differsFromPlan(order, roomEdit.planKeys);
+  roomOrder.saved = differs ? order : null;
+  saveRoomOrder(safeStorage(), roomOrder.saved);
+}
+
+function resetRoomOrder() {
+  roomEdit.order = [...roomEdit.planKeys];
+  roomOrder.saved = null;
+  saveRoomOrder(safeStorage(), null);
+  announceRooms("Ordre du plan rétabli.");
+  structureDirty = true;
+  view._tab = null;
+  render();
+  $("#rooms-done").focus({ preventScroll: true });
+}
+
+function announceRooms(text) {
+  const live = view.querySelector("#rank-live");
+  if (live) live.textContent = text;
+}
+
+function syncResetButton(order = roomEdit.order) {
+  const button = view.querySelector("#rank-reset");
+  if (button) button.hidden = !differsFromPlan(order, roomEdit.planKeys);
+}
+
+function gripLabel(key, index, count) {
+  return `Déplacer ${roomEdit.titles.get(key)}, position ${index + 1} sur ${count}`;
+}
+
+/** La liste des pièces réduites à leur rangée : nom, poignée. Refaite seulement si l'ordre ou les noms changent,
+ *  et jamais pendant un glissement (l'état en direct de la maison ne le casse pas : il attend la fin). */
+function renderRoomEdit(planGroups) {
+  const rooms = planGroups.filter((g) => g.key !== "loose");
+  roomEdit.planKeys = rooms.map((g) => g.key);
+  roomEdit.titles = new Map(rooms.map((g) => [g.key, g.title]));
+  roomEdit.order = applyRoomOrder(roomEdit.planKeys, roomEdit.order);
+  if (roomEdit.drag) { roomEdit.stale = true; return; }
+  const signature = JSON.stringify(["edit", roomEdit.order, roomEdit.order.map((k) => roomEdit.titles.get(k))]);
+  if (view._tab === "devices-edit" && view._signature === signature) { syncResetButton(); return; }
+  const focus = view.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+  view._signature = signature;
+  view._tab = "devices-edit";
+  const list = make("ol", "rank-list");
+  list.id = "rank-list";
+  list.setAttribute("aria-label", "Ordre des pièces");
+  const count = roomEdit.order.length;
+  roomEdit.order.forEach((key, index) => {
+    const li = make("li", "rank");
+    li.dataset.key = key;
+    const grip = make("button", "grip");
+    grip.type = "button";
+    grip.dataset.focus = `grip:${key}`;
+    grip.setAttribute("aria-label", gripLabel(key, index, count));
+    grip.setAttribute("aria-pressed", "false");
+    grip.appendChild(icon("grip"));
+    grip.addEventListener("pointerdown", (e) => startGrab(e, li, grip));
+    grip.addEventListener("keydown", (e) => keyMove(e, key));
+    li.append(make("span", "rank-name", roomEdit.titles.get(key)), grip);
+    list.appendChild(li);
+  });
+  const reset = make("button", "room-edit-link", "Rétablir l'ordre du plan");
+  reset.id = "rank-reset";
+  reset.type = "button";
+  reset.hidden = !differsFromPlan(roomEdit.order, roomEdit.planKeys);
+  reset.addEventListener("click", resetRoomOrder);
+  const live = make("div", "sr-only");
+  live.id = "rank-live";
+  live.setAttribute("role", "status");
+  live.setAttribute("aria-live", "polite");
+  view.replaceChildren(list, reset, live);
+  if (focus) [...view.querySelectorAll("[data-focus]")].find((n) => n.dataset.focus === focus)?.focus({ preventScroll: true });
+}
+
+/** Au clavier : flèches haut et bas sur la poignée. */
+function keyMove(e, key) {
+  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+  e.preventDefault();
+  const from = roomEdit.order.indexOf(key);
+  const to = from + (e.key === "ArrowUp" ? -1 : 1);
+  if (from < 0 || to < 0 || to >= roomEdit.order.length) return;
+  commitRoomOrder(moveItem(roomEdit.order, from, to));
+  view._signature = null;
+  renderRoomEdit(groups(state.devices, state.plan).groups);
+  announceRooms(positionText(roomEdit.titles.get(key), to, roomEdit.order.length));
+}
+
+/** Glisser par la poignée : la rangée saisie suit le doigt, les autres s'écartent (transformations seulement,
+ *  le DOM n'est refait qu'au relâchement : la saisie du pointeur ne se perd pas). */
+function startGrab(e, li, grip) {
+  if (roomEdit.drag || (e.pointerType === "mouse" && e.button !== 0)) return;
+  const list = li.parentElement;
+  const items = [...list.children];
+  const from = items.indexOf(li);
+  const rowH = li.getBoundingClientRect().height || 45;
+  const key = li.dataset.key;
+  const drag = { key, from, to: from, startY: e.clientY, rowH, items, grip, li };
+  roomEdit.drag = drag;
+  try { grip.setPointerCapture(e.pointerId); } catch { /* sans capture, les événements restent sur la poignée */ }
+  li.classList.add("grabbed");
+  grip.setAttribute("aria-pressed", "true");
+  e.preventDefault();
+  const move = (ev) => {
+    const max = (items.length - 1 - from) * rowH;
+    const dy = Math.max(-from * rowH, Math.min(max, ev.clientY - drag.startY));
+    li.style.transform = `translateY(${dy}px)`;
+    const to = Math.max(0, Math.min(items.length - 1, Math.round(from + dy / rowH)));
+    items.forEach((item, i) => {
+      if (item === li) return;
+      const shift = from < to && i > from && i <= to ? -rowH : from > to && i >= to && i < from ? rowH : 0;
+      item.style.transform = shift ? `translateY(${shift}px)` : "";
+    });
+    if (to !== drag.to) {
+      drag.to = to;
+      announceRooms(positionText(roomEdit.titles.get(key), to, items.length));
+    }
+    syncResetButton(moveItem(roomEdit.order, from, to));
+  };
+  const end = (ev) => {
+    grip.removeEventListener("pointermove", move);
+    grip.removeEventListener("pointerup", end);
+    grip.removeEventListener("pointercancel", end);
+    try { grip.releasePointerCapture(ev.pointerId); } catch { /* déjà relâchée */ }
+    const cancelled = ev.type === "pointercancel";
+    items.forEach((item) => { item.style.transform = ""; });
+    roomEdit.drag = null;
+    if (!cancelled && drag.to !== from) commitRoomOrder(moveItem(roomEdit.order, from, drag.to));
+    view._signature = null;
+    roomEdit.stale = false;
+    renderRoomEdit(groups(state.devices, state.plan).groups);
+    if (!cancelled && drag.to !== from) announceRooms(positionText(roomEdit.titles.get(key), drag.to, roomEdit.order.length));
+    view.querySelector(`[data-focus="grip:${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+    if (roomEdit.stale) { roomEdit.stale = false; scheduleRender(true); }
+  };
+  grip.addEventListener("pointermove", move);
+  grip.addEventListener("pointerup", end);
+  grip.addEventListener("pointercancel", end);
+}
+
+$("#rooms-done").addEventListener("click", () => leaveRoomEdit({ focusLink: true }));
+
 /** La page Maison. Rien avant la première pièce (ni état, ni présence, ni météo, ni « Installer », ni titre
  *  « Pièces ») : la ligne d'alerte est posée par `patchAlert`, hors de `#view`. Seule exception, la demande
  *  d'un agent d'IA qui attend l'accord d'une personne (rare, 5 minutes). Une tuile par pièce, dans l'ordre du
  *  plan, puis « Sans pièce » et « Ponts ». */
 function renderDevices() {
   const layout = groups(state.devices, state.plan);
+  if (roomEdit.active) {
+    renderRoomEdit(layout.groups);
+    if (sheetId) renderSheet();
+    return;
+  }
+  const planKeys = layout.groups.filter((g) => g.key !== "loose").map((g) => g.key);
+  roomEdit.planKeys = planKeys;
+  layout.groups = orderGroups(layout.groups, roomOrder.saved);
   const hasRooms = (state.plan?.floors ?? []).some((f) => (f.rooms ?? []).length > 0);
-  const signature = JSON.stringify([layout.groups.map((g) => [g.key, g.title]), layout.bridges.length > 0, state.devices.size === 0, hasRooms]);
+  const canReorder = planKeys.length >= 2;
+  const signature = JSON.stringify([layout.groups.map((g) => [g.key, g.title]), layout.bridges.length > 0, state.devices.size === 0, hasRooms, canReorder]);
   if (structureDirty || view._signature !== signature || view._tab !== "devices") {
     view._signature = signature;
     view._tab = "devices";
@@ -732,6 +927,14 @@ function renderDevices() {
       const section = roomElement("bridges", "Ponts");
       section.classList.add("bridges");
       rooms.appendChild(section);
+    }
+    if (canReorder) {
+      // La rangée-lien « Modifier l'ordre des pièces » : en fin de liste, seulement s'il y a au moins deux pièces.
+      const edit = make("button", "room-edit-link", "Modifier l'ordre des pièces");
+      edit.type = "button";
+      edit.dataset.focus = "edit-link";
+      edit.addEventListener("click", enterRoomEdit);
+      rooms.appendChild(edit);
     }
     structureDirty = false;
   }
@@ -800,12 +1003,12 @@ function renderTemps() {
   view.replaceChildren();
   if (!sensors.length) {
     // Aucun thermomètre : un état vide au centre (le Mac sait en ajouter), pas de graphique.
-    const empty = make("div", "empty-state");
+    const empty = make("div", "empty-state temps-empty");
     empty.append(make("strong", "", "Aucun thermomètre"), make("p", "", "Ajoutez-en sur le Mac."));
     view.appendChild(empty);
     return;
   }
-  temps = mountTemps(view, { request: api.request, getSensors: tempSensors, getOutside: outsideNow });
+  temps = mountTemps(view, { request: api.request, getSensors: tempSensors, getOutside: outsideNow, getWeather: () => (state.loaded ? state.weather : null) });
 }
 
 // ---------------------------------------------------------------------------
@@ -1289,7 +1492,6 @@ const sheetEl = $("#sheet");
  *  hauteur du contenu. */
 function showSheet(size = "", kind = "") {
   if (sheetEl.hidden) sheetOpener = document.activeElement;
-  sheetEl.classList.toggle("tall", size === "tall");
   sheetEl.classList.toggle("fiche", kind === "fiche"); // la fiche d'un appareil : barre de titre aux cotes de Mob-Fiche-*
   sheetEl.classList.toggle("settings", settingsUi.open); // la poignée de Réglages est d'un point plus courte (maquettes)
   sheetEl.classList.remove("settling");
@@ -1369,7 +1571,6 @@ function openDetail(id) {
 
 let techOpen = false; // « Informations techniques » dépliées dans la fiche ouverte
 
-const sheetCard = (...children) => { const c = make("div", "sheet-card"); c.append(...children); return c; };
 const chevronEnd = (name) => icon(name, "ico card-chev");
 
 /** La courbe 24 h d'un thermomètre (361 × 140) : le dessin seul, les repères min et max dessous et dessus. */
@@ -1385,11 +1586,11 @@ function sparkElement(spark, label) {
   for (const y of [spark.top, spark.bottom]) svg.appendChild(at("line", { class: "spark-grid", x1: 0, y1: y, x2: spark.w, y2: y }));
   svg.append(
     at("path", { class: "spark-line", d: spark.d }),
-    at("circle", { class: "spark-dot", cx: spark.last.x, cy: spark.last.y, r: 4 }),
-    at("text", { class: "spark-text", x: 0, y: spark.top - 7 }, `max ${temperatureText(spark.hi)}`),
-    at("text", { class: "spark-text", x: 0, y: spark.bottom + 16 }, `min ${temperatureText(spark.lo)}`),
-    at("text", { class: "spark-text", x: 0, y: spark.h - 5 }, "il y a 24 h"),
-    at("text", { class: "spark-text", x: spark.w, y: spark.h - 5, "text-anchor": "end" }, "maintenant"),
+    at("rect", { class: "spark-dot", x: spark.last.x - 4, y: spark.last.y - 4, width: 8, height: 8 }),
+    at("text", { class: "spark-text", x: spark.margin, y: spark.top - 7 }, `max ${temperatureText(spark.hi)}`),
+    at("text", { class: "spark-text", x: spark.margin, y: spark.bottom + 16 }, `min ${temperatureText(spark.lo)}`),
+    at("text", { class: "spark-text", x: spark.margin, y: spark.h - 5 }, "il y a 24 h"),
+    at("text", { class: "spark-text", x: spark.w - spark.margin, y: spark.h - 5, "text-anchor": "end" }, "maintenant"),
   );
   return svg;
 }
@@ -1443,7 +1644,8 @@ function renderSheet(rebuild) {
   body._sig = sig;
   const frag = document.createDocumentFragment();
 
-  // La grande valeur (34/700), avec à droite l'interrupteur (lampe) ou « Pile faible » (capteur).
+  // Groupe 1 : la grande valeur (34/700), avec à droite l'interrupteur (lampe) ou « Pile faible » (capteur), puis la ligne 2.
+  const group = make("div", "sheet-group");
   const head = make("div", `sheet-head${m.switch ? " with-switch" : ""}`);
   if (m.head.icon) head.appendChild(icon(m.head.icon, "ico head-icon"));
   head.appendChild(make("p", `sheet-value${m.head.warn ? " warn" : ""}${m.head.lit ? " lit" : ""}`, m.head.text));
@@ -1453,14 +1655,15 @@ function renderSheet(rebuild) {
     head.appendChild(sw);
   }
   if (m.pill) {
-    const chip = make("span", "chip warn");
-    chip.append(icon("rowBattery"), document.createTextNode(m.pill.text));
-    head.appendChild(chip);
+    const pill = make("span", "sheet-pill");
+    pill.append(icon("rowBattery"), document.createTextNode(m.pill.text));
+    head.appendChild(pill);
   }
-  frag.appendChild(head);
-  if (m.sub) frag.appendChild(make("p", "sheet-sub", m.sub));
+  group.appendChild(head);
+  if (m.sub) group.appendChild(make("p", "sheet-sub", m.sub));
+  frag.appendChild(group);
 
-  // Un appareil qui ne répond plus : la cause probable, puis l'action.
+  // Un appareil qui ne répond plus : la cause probable, puis l'action (bouton principal collé aux bords).
   if (m.cause) frag.appendChild(make("p", "sheet-cause", m.cause));
   if (m.button) {
     const b = make("button", "primary sheet-primary", m.button.label);
@@ -1490,39 +1693,39 @@ function renderSheet(rebuild) {
   }
 
   if (m.card) {
-    const row = make("label", "sheet-row sw-row");
+    // Toute la rangée est le `label` de l'interrupteur.
+    const row = make("label", "sheet-row top sw-row");
     row.appendChild(make("span", "", m.card.label));
     row.append(...switchControl({ on: m.card.on, tone: m.card.tone, label: m.card.ariaLabel, disabled: lost, key: "switch", onWant: (want) => setPower(dev, want) }));
-    const lead = sheetCard(row);
-    lead.classList.add("lead");
-    frag.appendChild(lead);
+    frag.appendChild(row);
   }
 
   if (m.chart) frag.appendChild(sparkSlot(dev));
 
-  // Les rangées de fin : « Voir toutes les températures » (thermomètre) et « Informations techniques ».
-  const card = sheetCard();
+  // Les rangées de fin : « Voir toutes les températures » (thermomètre), la bande d'aplat de 8, puis « Informations techniques ».
   if (m.link) {
-    const link = make("a", "sheet-row");
+    const link = make("a", "sheet-row top");
     link.href = "#temperatures";
     link.dataset.focus = "temps";
     link.append(make("span", "", "Voir toutes les températures"), chevronEnd("chevRight"));
     link.addEventListener("click", (e) => { e.preventDefault(); closeSheet(); selectTab("temps"); });
-    card.appendChild(link);
+    frag.appendChild(link);
   }
+  const band = make("div", "sheet-band");
+  band.setAttribute("aria-hidden", "true");
+  frag.appendChild(band);
   const tech = make("button", "sheet-row");
   tech.type = "button";
   tech.dataset.focus = "tech";
   tech.setAttribute("aria-expanded", String(techOpen));
   tech.append(make("span", "", "Informations techniques"), chevronEnd(techOpen ? "chevUp" : "chevDown"));
   tech.addEventListener("click", () => { techOpen = !techOpen; renderSheet(true); });
-  card.appendChild(tech);
+  frag.appendChild(tech);
   if (techOpen) {
     const dl = make("dl", "tech");
     for (const [k, v] of m.tech) dl.append(make("dt", "", k), make("dd", "", v));
-    card.appendChild(dl);
+    frag.appendChild(dl);
   }
-  frag.appendChild(card);
   if (m.bridge) frag.appendChild(make("p", "sheet-note", `Exposé par ${m.bridge}.`));
   body.replaceChildren(frag);
   if (focus) [...body.querySelectorAll("[data-focus]")].find((n) => n.dataset.focus === focus)?.focus({ preventScroll: true });
@@ -1624,7 +1827,6 @@ function goPage(page) {
   extUi.error = "";
   widgetsUi.message = "";
   widgetsUi.error = "";
-  $("#sheet").classList.toggle("tall", page !== "root");
   renderSettings();
   if (page === "root") ($(`#row-${from}`) ?? $("#sheet-close")).focus();
   else $("#sheet-back").focus();
@@ -1661,7 +1863,7 @@ function renderSettingsRoot() {
   add(second, "account", "Compte", () => goPage("account"));
   second.appendChild(listRow({ id: "row-logout", label: "Se déconnecter", danger: true, chevron: false, onClick: confirmLogout }));
   const stack = make("div", "stack");
-  stack.append(first, second, make("p", "group-note center", "Agents d'IA, journal et plan : dans l'app de bureau."));
+  stack.append(first, second, make("p", "sheet-foot", "Agents d'IA, journal et plan : dans l'app de bureau."));
   body.replaceChildren(stack);
   refreshSettingsRoot();
 }
@@ -2291,7 +2493,7 @@ const modeUi = { open: false, pending: null };
 
 function renderModeChip() {
   const shown = state.loaded && state.hasMode;
-  modeChip.hidden = !shown;
+  modeChip.hidden = !shown || (roomEdit.active && tab === "devices");
   const lost = Boolean(state.lostAt);
   const auto = Boolean(state.presence?.auto_mode);
   const key = JSON.stringify([shown, state.mode, lost, auto]);
@@ -2391,7 +2593,7 @@ function patchAlert() {
   const slot = $("#alert-slot");
   const lost = state.loaded && Boolean(state.lostAt);
   const alert = lost || !state.loaded ? null
-    : tab === "devices" ? alertLine(state.devices, state.plan)
+    : tab === "devices" ? (roomEdit.active ? null : alertLine(state.devices, state.plan))
       : tab === "cameras" && camPage === "list" ? cameraAlertNow() : null;
   const retrying = lost && state.connection === "connecting";
   const key = JSON.stringify([lost, retrying, alert?.text ?? null, alert?.ids[0] ?? null, alert ? tab : null]);
@@ -2450,10 +2652,18 @@ function renderUnloaded() {
   view.setAttribute("aria-busy", String(phase === "skeleton"));
   if (phase === "skeleton") {
     view.setAttribute("aria-label", "Chargement de la maison");
-    for (let i = 0; i < 4; i++) {
+    // Quatre bandes pleine largeur à la hauteur des vraies sections (135, 135, 45, 90), deux barres carrées, sans animation.
+    for (const rows of [2, 2, 0, 1]) {
       const skel = make("div", "skel");
       skel.setAttribute("aria-hidden", "true");
-      skel.append(make("i"), make("i"));
+      const band = make("div", "skel-band");
+      band.appendChild(make("i"));
+      skel.appendChild(band);
+      for (let r = 0; r < rows; r++) {
+        const row = make("div", "skel-row");
+        row.appendChild(make("i"));
+        skel.appendChild(row);
+      }
       view.appendChild(skel);
     }
     return;
@@ -2521,13 +2731,14 @@ function selectTab(name) {
     return;
   }
   if (tab !== name) scrollOf.set(tab, window.scrollY);
+  if (name !== "devices" && roomEdit.active) { roomEdit.active = false; roomEdit.drag = null; }
   tab = name;
   if (name !== "cameras") { exitFull(); stopPlayers(); }
   if (name !== "temps") stopTemps();
   if (name !== "plan") stopPlan();
   camPage = "list";
   syncHeader();
-  $("#settings-open").hidden = name !== "devices";
+  syncHeaderButtons();
   document.querySelectorAll("#tabs [data-tab]").forEach((a) => {
     if (a.dataset.tab === name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
