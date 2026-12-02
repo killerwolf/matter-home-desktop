@@ -70,7 +70,7 @@ export default [
   { nom: "Fiche-capteur", maquette: { fichier: "Mob-Fiche-capteur.dc.html" }, etapes: [...fiche([{ texte: "Pile faible", dans: "main, #view, [role=main]" }, { texte: "Thermomètre", avec: "pile faible" }]), { pause: 800 }] },
   { nom: "Fiche-muet", scenario: "alerte", maquette: { fichier: "Mob-Fiche-muet.dc.html" }, etapes: fiche([{ texte: "Volet", avec: "ne répond plus", interactif: true }, { texte: "Volet", avec: "injoignable", interactif: true }]) },
   { nom: "Mode", maquette: { fichier: "Mob-Mode.dc.html" }, etapes: [...charge, { clic: ["#mode-chip", { aria: "Mode de la maison" }, { texte: "Présent", dans: "header, #topbar, [role=banner]" }] }, { attendre: { texte: "Vacances" } }, { pause: 500 }] },
-  { nom: "Reglages", maquette: { fichier: "Mob-Reglages.dc.html" }, etapes: [...charge, ...ouvrirReglages] },
+  { nom: "Reglages", pwa: true, maquette: { fichier: "Mob-Reglages.dc.html" }, etapes: [...charge, ...ouvrirReglages] },
   { nom: "Connexion", session: false, maquette: { fichier: "Mob-Connexion.dc.html" }, etapes: [{ attendre: { texte: "Se connecter" } }] },
   { nom: "Camera-grand", taille: [852, 393], zonesSures: { top: 0, bottom: 21, left: 59, right: 59 }, maquette: { fichier: "Mob-Camera-grand.dc.html", taille: [852, 393] },
     etapes: [...charge, onglets.cameras, { attendre: { texte: "Garage" } }, { pause: 600 }, { clic: [".cam.ok", { texte: "Garage" }] }, { pause: 1200 }] },

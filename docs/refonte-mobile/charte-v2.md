@@ -124,6 +124,10 @@ la densité vient des marges et des cartes retirées, jamais d'une rangée sous 
 - **Axe vertical** : plage des courbes cochées, arrondie à un multiple du pas ; pas de 2 °C si la plage tient en 10 °C,
   sinon 4 °C. Sans l'extérieur : 16 à 24 comme en v1 ; avec : 0 à 24 par pas de 4 (11 px par °C). Contrepartie assumée :
   les pièces sont moins amples à l'écran quand l'extérieur est coché.
+- **Curseur au toucher** : la bande de lecture (72 pour trois courbes : heure, puis un carré de couleur, le nom et la valeur de
+  chaque courbe) est **superposée** (position absolue, fond opaque `surface`, trait bas), jamais insérée dans le flux : elle
+  recouvre la rangée du segment de période et le bas de l'en-tête, son bord bas collé au bord haut du graphique, et disparaît
+  au relâchement. Le graphique et la liste ne bougent **pas d'un pixel** sous le doigt.
 - Sans Météo : aucune rangée, aucune courbe (deux rangées comme avant). Marqueurs de fin de courbe : **carrés** 8 × 8.
 - Pourquoi : la comparaison intérieur/extérieur est la raison d'être de la Météo, et la légende-case évite un second
   contrôle. Les min/max de l'extérieur sont ceux de la période affichée, calculés sur les relevés horaires de l'extension (7 jours).

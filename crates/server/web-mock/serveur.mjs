@@ -129,20 +129,20 @@ function seedPlan() {
     floors: [{
       id: "1",
       name: "Rez-de-chaussée",
-      // La disposition de Mob-Plan (un cadre de 361 × 639) : un salon en haut sur toute la largeur, la cuisine et
-      // l'entrée au milieu, la chambre en bas ; 1 unité = 32,7 pt. Le plan ajusté remplit alors le cadre.
+      // La disposition de Mob-Plan (un cadre de 393 × 663, bord à bord) : un salon en haut sur toute la largeur, la cuisine
+      // et l'entrée au milieu, la chambre en bas ; 1 unité = 39,3 pt (10 unités = la largeur de l'écran).
       rooms: [
-        { id: "1", name: "Salon", x: 0, y: 0, w: 10, h: 6.42 },
-        { id: "2", name: "Cuisine", x: 0, y: 6.42, w: 4.9, h: 6.12 },
-        { id: "3", name: "Entrée", x: 4.9, y: 6.42, w: 5.1, h: 6.12 },
-        { id: "4", name: "Chambre", x: 0, y: 12.54, w: 10, h: 5.96 },
+        { id: "1", name: "Salon", x: 0, y: 0, w: 10, h: 5.6 },
+        { id: "2", name: "Cuisine", x: 0, y: 5.6, w: 4.99, h: 5.34 },
+        { id: "3", name: "Entrée", x: 4.99, y: 5.6, w: 5.01, h: 5.34 },
+        { id: "4", name: "Chambre", x: 0, y: 10.94, w: 10, h: 5.93 },
       ],
       items: [
-        item(1, "1", 2.2, 2.9), item(2, "2", 5, 2.9), item(3, "3", 7.8, 2.9),
-        item(4, "4", 1.5, 9.1), item(5, "5", 3.5, 9.1),
-        item(6, "6", 6.3, 9.1),
-        { id: "9", kind: { type: "Camera", camera_id: camId(1), range: 0.5, fov: 90, shape: "Cone" }, x: 8.6, y: 9.1, rotation: 0 },
-        item(7, "7", 2.9, 15.4), item(8, "8", 7.2, 15.4),
+        item(1, "1", 1.78, 2.44), item(2, "2", 4.99, 2.44), item(3, "3", 8.19, 2.44),
+        item(4, "4", 1.43, 7.79), item(5, "5", 3.56, 7.79),
+        item(6, "6", 6.41, 7.79),
+        { id: "9", kind: { type: "Camera", camera_id: camId(1), range: 0.5, fov: 90, shape: "Cone" }, x: 8.65, y: 7.79, rotation: 0 },
+        item(7, "7", 2.8, 13.84), item(8, "8", 7.28, 13.84),
       ],
     }],
     shutters: [],
@@ -193,8 +193,8 @@ function seedState(scenario, nowMs = Date.now()) {
     noms.forEach((nom, i) => {
       const id = String(20 + i);
       devices.push(device(id, `Lampe ${nom.toLowerCase()}`, ["Lampe"], { on_off: true, power: true }, [reading("on_off", i === noms.length - 1 ? 1 : 0, now - 30), reading("power", 0, now - 30)], now, { icon: "Light" }));
-      plan.floors[0].rooms.push({ id: String(10 + i), name: nom, x: 0, y: 18.5 + i * 3, w: 10, h: 3 });
-      plan.floors[0].items.push(item(100 + i, id, 5, 20 + i * 3));
+      plan.floors[0].rooms.push({ id: String(10 + i), name: nom, x: 0, y: 16.9 + i * 3, w: 10, h: 3 });
+      plan.floors[0].items.push(item(100 + i, id, 5, 18.4 + i * 3));
     });
   }
   if (scenario === "sans-plan") plan = { version: 1, floors: [{ id: "1", name: "Rez-de-chaussée", rooms: [], items: [] }], shutters: [] };
@@ -284,6 +284,11 @@ function outsideHourly(now) {
 // Images factices (aucune vidéo réelle) : un dégradé par caméra
 // ---------------------------------------------------------------------------
 const pngCache = new Map();
+// La vignette d'un événement : un aplat gris sombre uni (#141414), comme le « carré » de la planche Mob-Evenements.
+function eventPng() {
+  if (!pngCache.has("evenement")) pngCache.set("evenement", paintPng(320, 180, () => [20, 20, 20]));
+  return pngCache.get("evenement");
+}
 function placeholderPng(seed) {
   if (!pngCache.has(seed)) {
     const hue = [[22, 46, 58], [38, 52, 40], [54, 42, 36], [30, 36, 62]][seed % 4];
@@ -433,7 +438,7 @@ export function start({ port = 0, scenario = "normal", quiet = true, web = WEB }
       if (!event) return apiError(res, 404, "not_found", "Événement inconnu.");
       if (m[2] === "/snapshot" && method === "GET") {
         res.writeHead(200, { ...SECURITY, "Content-Type": "image/png" });
-        return res.end(placeholderPng(Number(BigInt(event.camera_id) - CAM_BASE)));
+        return res.end(eventPng());
       }
       if (m[2] === "/clip") return apiError(res, 404, "not_found", "Pas de clip dans le serveur de test.");
       if (method === "GET") return sendJson(res, 200, event);

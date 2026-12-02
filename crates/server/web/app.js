@@ -514,17 +514,16 @@ function renderPhonePick() {
     group.setAttribute("role", "radiogroup");
     group.setAttribute("aria-label", t.listTitle);
     for (const name of list) {
-      const row = make("label", "row check");
+      const row = make("label", "row pick-row");
       const input = make("input");
       input.type = "radio";
       input.name = "tel";
       input.value = name.toLowerCase();
       input.checked = pick.choice === name.toLowerCase();
       input.disabled = pick.busy;
-      input.addEventListener("change", () => { pick.choice = input.value; pick.error = ""; renderPhonePick(); });
-      const box = make("span", "cb");
-      box.append(input, make("span", "box"));
-      row.append(box, make("span", "row-text", name));
+      input.addEventListener("change", () => { pick.choice = input.value; pick.error = ""; renderPhonePick(); body.querySelector("input[type=radio]:checked")?.focus({ preventScroll: true }); });
+      row.append(input, make("span", "row-text", name));
+      if (input.checked) row.append(icon("check", "ico pick-check"));
       group.appendChild(row);
     }
     body.appendChild(group);
@@ -1573,7 +1572,7 @@ let techOpen = false; // « Informations techniques » dépliées dans la fiche 
 
 const chevronEnd = (name) => icon(name, "ico card-chev");
 
-/** La courbe 24 h d'un thermomètre (361 × 140) : le dessin seul, les repères min et max dessous et dessus. */
+/** La courbe 24 h d'un thermomètre (361 × 140) : le dessin seul, à la largeur réelle de la feuille (marqueur carré 8 × 8, sans mise à l'échelle). */
 function sparkElement(spark, label) {
   const NS = "http://www.w3.org/2000/svg";
   const at = (tag, attrs, text) => {
@@ -1601,7 +1600,8 @@ function sparkSlot(dev) {
   const id = dev.id;
   const draw = (points) => {
     const end = Math.floor(Date.now() / 1000);
-    const spark = sparkline(points, end - 86400, end);
+    const width = Math.round(slot.clientWidth) || 393; // la largeur réelle : le marqueur reste un carré de 8 × 8, rien ne se met à l'échelle
+    const spark = sparkline(points, end - 86400, end, { w: width });
     if (!spark) { slot.appendChild(make("p", "spark-empty", "Pas encore d'historique.")); return; }
     const label = `Courbe de la température sur 24 heures, de ${temperatureText(spark.lo).replace(/ /g, " ")} à ${temperatureText(spark.hi).replace(/ /g, " ")}, ${temperatureText(spark.now).replace(/ /g, " ")} à présent`;
     slot.appendChild(sparkElement(spark, label));
@@ -2652,8 +2652,8 @@ function renderUnloaded() {
   view.setAttribute("aria-busy", String(phase === "skeleton"));
   if (phase === "skeleton") {
     view.setAttribute("aria-label", "Chargement de la maison");
-    // Quatre bandes pleine largeur à la hauteur des vraies sections (135, 135, 45, 90), deux barres carrées, sans animation.
-    for (const rows of [2, 2, 0, 1]) {
+    // Quatre bandes pleine largeur de 89 (planche Mob-Liaison-perdue : un titre de 44 et une rangée de 45), deux barres carrées, sans animation.
+    for (const rows of [1, 1, 1, 1]) {
       const skel = make("div", "skel");
       skel.setAttribute("aria-hidden", "true");
       const band = make("div", "skel-band");

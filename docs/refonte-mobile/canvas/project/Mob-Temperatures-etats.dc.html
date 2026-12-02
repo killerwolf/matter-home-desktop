@@ -15,7 +15,7 @@ a{color:#5fb6de}a:hover{color:#8fd0ee}
 </helmet>
 <div style="width: 2205px; height: 960px; box-sizing: border-box; position: relative; display: flex; align-items: flex-start; gap: 40px; padding: 40px; overflow: hidden; background: #060d11; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif;">
 
-  <!-- 1. Curseur au toucher : bande de valeurs de 72 sous le segment, valeur extérieure comprise (budget : 52 + 44 + 72 + 300 + 195 = 663 sur 715) -->
+  <!-- 1. Curseur au toucher : bande de valeurs de 72 SUPERPOSÉE (elle recouvre le segment et le bas de l'en-tête, bord bas collé au graphique), valeur extérieure comprise ; graphique et liste restent à leur place (52 + 44 + 300 + 195 = 591 sur 715) -->
   <div style="flex: none; display: flex; flex-direction: column; gap: 10px;">
     <div style="height: 18px; font-size: 13px; line-height: 18px; color: #9aacb5;">Curseur au toucher</div>
     <div style="width: 393px; height: 852px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 40px; background: #0b151b; color: #e8eef1; font-size: 17px; line-height: 22px;">
@@ -37,24 +37,6 @@ a{color:#5fb6de}a:hover{color:#8fd0ee}
           <button type="button" aria-pressed="false" style="height: 44px; margin: 0; padding: 0; display: flex; align-items: center; border: 0; background: transparent; color: #9aacb5; font: inherit;"><span style="flex: 1; height: 36px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-top: 1px solid #6a8190; border-bottom: 1px solid #6a8190;">1 h</span></button>
           <button type="button" aria-pressed="true" style="height: 44px; margin: 0; padding: 0; display: flex; align-items: center; border: 0; background: transparent; color: #5fb6de; font: inherit; font-weight: 600;"><span style="flex: 1; height: 36px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-top: 1px solid #6a8190; border-bottom: 1px solid #6a8190; border-left: 1px solid #6a8190; border-right: 1px solid #6a8190; background: #12303d;">24 h</span></button>
           <button type="button" aria-pressed="false" style="height: 44px; margin: 0; padding: 0; display: flex; align-items: center; border: 0; background: transparent; color: #9aacb5; font: inherit;"><span style="flex: 1; height: 36px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-top: 1px solid #6a8190; border-bottom: 1px solid #6a8190;">7 j</span></button>
-        </div>
-
-        <div role="status" style="flex: none; height: 72px; box-sizing: border-box; padding: 8px 16px; display: flex; flex-direction: column; background: #12202a; border-top: 1px solid #2a3c47;">
-          <span style="font-size: 13px; line-height: 18px; color: #9aacb5;">0 h</span>
-          <div style="display: flex; align-items: flex-start; gap: 16px;">
-            <span style="display: flex; flex-direction: column;">
-              <span style="display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; color: #9aacb5;"><span aria-hidden="true" style="width: 8px; height: 8px; background: #9aacb5;"></span>À l'extérieur</span>
-              <span style="font-size: 15px; line-height: 20px; font-weight: 600;">3,9&#160;°C</span>
-            </span>
-            <span style="display: flex; flex-direction: column;">
-              <span style="display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; color: #9aacb5;"><span aria-hidden="true" style="width: 8px; height: 8px; background: #e65a32;"></span>Salon</span>
-              <span style="font-size: 15px; line-height: 20px; font-weight: 600;">18,3&#160;°C</span>
-            </span>
-            <span style="display: flex; flex-direction: column;">
-              <span style="display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; color: #9aacb5;"><span aria-hidden="true" style="width: 8px; height: 8px; background: #3c8cdc;"></span>Chambre</span>
-              <span style="font-size: 15px; line-height: 20px; font-weight: 600;">16,4&#160;°C</span>
-            </span>
-          </div>
         </div>
 
         <svg role="img" aria-label="Températures sur 24 heures, curseur à 0 h. À l'extérieur : 3,9 °C. Salon : 18,3 °C. Chambre : 16,4 °C." width="393" height="300" viewBox="0 0 393 300" style="flex: none; display: block;">
@@ -131,6 +113,25 @@ a{color:#5fb6de}a:hover{color:#8fd0ee}
           <span style="font-size: 10px; line-height: 12px;">Plan</span>
         </a>
       </nav>
+
+      <!-- Bande de lecture : superposée (position absolute, fond opaque, trait bas), elle recouvre le segment de période et le bas de l'en-tête ; son bord bas touche le bord haut du graphique. Rien ne bouge dessous. -->
+      <div role="status" style="position: absolute; left: 0; right: 0; top: 78px; z-index: 2; height: 72px; box-sizing: border-box; padding: 8px 16px; display: flex; flex-direction: column; background: #12202a; border-bottom: 1px solid #2a3c47;">
+        <span style="font-size: 13px; line-height: 18px; color: #9aacb5;">0 h</span>
+        <div style="display: flex; align-items: flex-start; gap: 16px;">
+          <span style="display: flex; flex-direction: column;">
+            <span style="display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; color: #9aacb5;"><span aria-hidden="true" style="width: 8px; height: 8px; background: #9aacb5;"></span>À l'extérieur</span>
+            <span style="font-size: 15px; line-height: 20px; font-weight: 600;">3,9&#160;°C</span>
+          </span>
+          <span style="display: flex; flex-direction: column;">
+            <span style="display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; color: #9aacb5;"><span aria-hidden="true" style="width: 8px; height: 8px; background: #e65a32;"></span>Salon</span>
+            <span style="font-size: 15px; line-height: 20px; font-weight: 600;">18,3&#160;°C</span>
+          </span>
+          <span style="display: flex; flex-direction: column;">
+            <span style="display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; color: #9aacb5;"><span aria-hidden="true" style="width: 8px; height: 8px; background: #3c8cdc;"></span>Chambre</span>
+            <span style="font-size: 15px; line-height: 20px; font-weight: 600;">16,4&#160;°C</span>
+          </span>
+        </div>
+      </div>
 
     </div>
   </div>

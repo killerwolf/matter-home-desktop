@@ -128,6 +128,18 @@ pas de framework, pas de nouvelle dépendance Rust.
   (`--color-line`). Les valeurs propres au web (rayon, espacements serrés, hauteurs) sont des
   variables `--web-*` en tête de `app.css` ; `design/tokens.css`, partagé avec le client de
   bureau, n'est pas touché. Thème clair ou sombre selon le système.
+- **Charte v2 (décembre 2026)** : la référence est `docs/refonte-mobile/charte-v2.md`. Plus aucun arrondi, plus de
+  carte : l'écran est le seul conteneur, tout est pleine largeur, séparé par des aplats et des traits de 1 px, avec
+  un seul retrait de 16 px pour le texte. Les descriptions de lots ci-dessous datent de la v1 pour les formes
+  (pastilles, tuiles, marges) ; les règles de contenu et de comportement restent vraies.
+- **Ordre des pièces** (Maison) : le lien « Modifier l'ordre des pièces » ouvre un mode à poignées (`tiles.js` :
+  `applyRoomOrder`, `moveItem`, `differsFromPlan`). L'ordre est gardé sur l'appareil (`localStorage`, clé
+  `ostal.rooms`, identifiants « étage/pièce ») ; sans clé, l'ordre du plan s'applique ; « Rétablir l'ordre du plan »
+  supprime la clé. L'app de bureau garde l'ordre du plan.
+- **Courbe extérieure** (Températures) : avec l'extension Météo, « À l'extérieur » est la première rangée et une
+  courbe en tirets, tirée de `hourly` (`GET /api/weather`). Chaque rangée a une case carrée qui montre ou masque sa
+  courbe (clé `ostal.temps`, identifiant réservé `outside`). La lecture au toucher se superpose au segment, sans
+  déplacer le graphique.
 - **Appareils** (refonte iPhone, lot 2) : **une tuile par pièce, une colonne**, dans l'ordre du plan (même
   règle que le client : `HomePlan::room_of`), puis « Sans pièce » et « Ponts ». Sans plan : la phrase
   « Dessinez le plan sur le Mac pour grouper par pièce. » puis « Sans pièce » seule. L'**en-tête** (48 pt) porte

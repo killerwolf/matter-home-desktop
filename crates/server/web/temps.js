@@ -2,7 +2,7 @@
 // courbe par pièce (par thermomètre quand une pièce en a plusieurs) et, si l'extension Météo a un relevé, une
 // courbe « À l'extérieur » en tirets, puis la liste : chaque rangée est une case carrée (légende et commande
 // en un seul élément) qui montre ou masque sa courbe. Un curseur au toucher donne les valeurs dans une bande
-// au-dessus du graphique. Le choix des courbes et de la durée est gardé dans le localStorage de l'app. Mêmes
+// superposée, bord bas collé au graphique (rien ne se déplace dessous). Le choix des courbes et de la durée est gardé dans le localStorage de l'app. Mêmes
 // règles de courbe que le client de bureau (charts.js).
 import { cursorLabel, gapThreshold, lineSegments, periodRange, tempChart, valueOnCurve } from "./charts.js";
 import { NOT_RESPONDING, formatTemperature, tempClass } from "./tiles.js";
@@ -156,7 +156,7 @@ export function mountTemps(root, { request, getSensors, getOutside = () => null,
   note.setAttribute("role", "status");
   const plot = make("div", "chart-wrap");
   const host = make("div", "chart-host");
-  // La bande du curseur : dans le flux, au-dessus du graphique (planche « Curseur au toucher »).
+  // La bande du curseur : superposée (position absolue, bord bas collé au bord haut du graphique, elle recouvre le segment de période) ; elle ne déplace rien (planche « Curseur au toucher »).
   const readout = make("div", "readout");
   readout.hidden = true;
   readout.setAttribute("aria-hidden", "true");

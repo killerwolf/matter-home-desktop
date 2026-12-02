@@ -247,7 +247,7 @@ qu'elles ne tiennent plus à côté du nom (planche « grand texte »), rangées
   dans la liste), marqueur final carré. Une pièce = une courbe : la moyenne des thermomètres de la pièce.
   **Axe vertical** : plage des courbes cochées arrondie au pas (2 °C si elle tient en 10 °C, sinon 4 °C) : 16 à 24 sans l'extérieur,
   0 à 24 par pas de 4 avec lui (démo : 3,1 à 23,1). Les courbes de pièce sont plus plates quand l'extérieur est coché : accepté.
-- **Curseur** : toucher ou glisser fait apparaître une ligne verticale et une feuille d'infos de 2 lignes au-dessus du graphique
+- **Curseur** : toucher ou glisser fait apparaître une ligne verticale et une bande d'infos **superposée** (elle recouvre le segment de période, rien ne se déplace ; fond opaque, trait bas, bord bas collé au graphique)
   (heure ; « À l'extérieur 8,4 °C · Salon 21,4 °C · Chambre 19,3 °C ») ; relâcher la laisse ; VoiceOver : ajustable par
   incréments (M-23). `touch-action: pan-y` pour ne pas bloquer le défilement.
 - **Liste**, rangées de 65 (trait + 64) : **une rangée par pièce qui a un thermomètre, et « À l'extérieur » en première rangée si la

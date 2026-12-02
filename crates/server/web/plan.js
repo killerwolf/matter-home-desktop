@@ -15,6 +15,7 @@ export const EMPTY_TEXT = "Dessinez-le sur le Mac.";
 
 const PAD = 0; // marge autour du plan à l'ajustement (px) : le plan va de bord à bord (charte v2)
 const MARGIN_M = 0; // les pièces vont jusqu'à la marge du cadre (PAD)
+const PHONE_W = 700; // au plus : cadre de téléphone (le plan va de bord à bord, aligné en haut)
 const MAX_FIT = 90; // pas plus de 90 px par mètre à l'ajustement
 const ZOOM_OUT = 0.6; // jusqu'à 0,6 fois l'ajustement
 const ZOOM_IN = 14; // jusqu'à 14 fois l'ajustement
@@ -42,10 +43,19 @@ export function boundsOf(floor) {
   return { x0: b.x0 - MARGIN_M, y0: b.y0 - MARGIN_M, x1: b.x1 + MARGIN_M, y1: b.y1 + MARGIN_M };
 }
 
-/** Vue qui montre tout `bounds` dans `w` x `h` px : { s (px/m), tx, ty (px) }. */
+/**
+ * Vue d'ajustement : { s (px/m), tx, ty (px) }.
+ * Sur téléphone (cadre de 700 px de large au plus) le plan touche les deux bords : il est ajusté à la LARGEUR, aligné en haut ;
+ * plus haut que la vue, il se fait glisser au doigt ; plus court, le fond de l'écran reste dessous. Sur une tablette ou un
+ * ordinateur, il tient entier dans le cadre, centré.
+ */
 export function fitView(bounds, w, h) {
   const bw = Math.max(bounds.x1 - bounds.x0, 1);
   const bh = Math.max(bounds.y1 - bounds.y0, 1);
+  if (w <= PHONE_W) {
+    const s = Math.max(1, w / bw);
+    return { s, tx: -bounds.x0 * s, ty: -bounds.y0 * s };
+  }
   const s = Math.max(1, Math.min(MAX_FIT, (w - 2 * PAD) / bw, (h - 2 * PAD) / bh));
   return { s, tx: (w - bw * s) / 2 - bounds.x0 * s, ty: (h - bh * s) / 2 - bounds.y0 * s };
 }
@@ -166,7 +176,7 @@ function setIcon(group, icon) {
   group._icon = icon;
   group.innerHTML = icon;
   const svg = group.firstElementChild;
-  if (svg) for (const [k, v] of [["x", -10], ["y", -10], ["width", 20], ["height", 20]]) svg.setAttribute(k, String(v));
+  if (svg) for (const [k, v] of [["x", -12], ["y", -12], ["width", 24], ["height", 24]]) svg.setAttribute(k, String(v));
 }
 
 /** Cône ou rectangle du champ d'une caméra, en mètres, orienté vers le haut (0 degré). */
@@ -241,10 +251,10 @@ export function mountPlan(root, ctx) {
       const bottom = top + view.s * l.h;
       // En haut à gauche, puis en bas à gauche, en haut à droite, en bas à droite.
       const spots = [
-        { anchor: "start", x: left + 12, y: top + 22, x0: left + 12 },
-        { anchor: "start", x: left + 12, y: bottom - 10, x0: left + 12 },
-        { anchor: "end", x: right - 12, y: top + 22, x0: right - 12 - w },
-        { anchor: "end", x: right - 12, y: bottom - 10, x0: right - 12 - w },
+        { anchor: "start", x: left + 16, y: top + 31, x0: left + 16 },
+        { anchor: "start", x: left + 16, y: bottom - 10, x0: left + 16 },
+        { anchor: "end", x: right - 16, y: top + 31, x0: right - 16 - w },
+        { anchor: "end", x: right - 16, y: bottom - 10, x0: right - 16 - w },
       ];
       const fits = (c) => c.x0 + w <= right && c.y - 14 >= top - 2 && c.y + 4 <= bottom + 2;
       const spot = spots.find((c) => fits(c) && free({ x0: c.x0, y0: c.y - 12, x1: c.x0 + w, y1: c.y + 4 })) ?? spots[0];
@@ -353,7 +363,7 @@ export function mountPlan(root, ctx) {
         }
         // Le pictogramme choisi sur le plan remplace celui de l'appareil ; une fenêtre se dit
         // par `opening` pour un capteur d'ouverture.
-        const symbol = k.symbol ?? (dev.info.caps.contact && k.opening === "Window" ? "Window" : dev.info.icon);
+        const symbol = k.symbol ?? (dev.info.caps.contact && k.opening === "Window" ? "Window" : symbolOf(dev));
         const shown = symbol === dev.info.icon ? dev : { ...dev, info: { ...dev.info, icon: symbol } };
         const e = ctx.getExpect(id);
         const t = tileOf(shown, e && Date.now() - e.at < 5000 ? e : null);

@@ -355,7 +355,7 @@ export function alertLine(devices, plan = null) {
   if (!down.length) return null;
   let text = `${down.length} appareils ne répondent plus`;
   if (down.length === 1) {
-    // Un nom qui existe plusieurs fois dans la maison (« Volet ») est précédé de sa pièce : « Chambre · Volet ne répond plus ».
+    // Un nom qui existe plusieurs fois dans la maison (« Volet ») est précédé de sa pièce : « <pièce> · Volet ne répond plus ».
     const key = (d) => d.info.name.trim().toLowerCase();
     const room = shown.filter((d) => key(d) === key(down[0])).length > 1 ? roomOf(plan, down[0].id)?.room.name : null;
     text = `${room ? `${room} · ` : ""}${down[0].info.name} ne répond plus`;
@@ -396,7 +396,7 @@ export function kindOf(d) {
   return "info";
 }
 
-// Par type : lampes, prises, volets, puis le reste (archi.md § 5 et la planche « sans plan » ; la Cuisine de
+// Par type : lampes, prises, volets, puis le reste (archi.md § 5 et la planche « sans plan » ; la pièce sans capteur de
 // Mob-Maison dessine le Frigo avant le Volet : écart connu, la règle écrite l'emporte).
 const ROW_RANK = { light: 0, plug: 1, cover: 2, info: 3, thermo: 4, door: 5 };
 const byNameThenId = (a, b) => a.info.name.toLowerCase().localeCompare(b.info.name.toLowerCase(), "fr") || (a.id < b.id ? -1 : 1);
