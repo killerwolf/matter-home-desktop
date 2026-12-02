@@ -975,14 +975,14 @@
   "Mob-Temperatures-etats.dc.html": {
    "x": 1419,
    "y": 1944,
-   "w": 1772,
+   "w": 2205,
    "h": 960,
    "title": "Mobile · Températures : états",
    "page": "mobile-quotidien",
    "is_interactive": true
   },
   "Mob-Cameras-etats.dc.html": {
-   "x": 3271,
+   "x": 3704,
    "y": 1944,
    "w": 1339,
    "h": 960,
@@ -1044,6 +1044,15 @@
    "h": 960,
    "title": "Mobile · Alertes et erreur de commande",
    "page": "mobile-reglages",
+   "is_interactive": true
+  },
+  "Mob-Maison-modifier.dc.html": {
+   "x": 0,
+   "y": 2984,
+   "w": 1339,
+   "h": 960,
+   "title": "Mobile · Maison : modifier l'ordre des pièces",
+   "page": "mobile-quotidien",
    "is_interactive": true
   }
  },
@@ -1147,6 +1156,7 @@
   "Mob-Mode.dc.html",
   "Mob-Camera-grand.dc.html",
   "Mob-Maison-etats.dc.html",
+  "Mob-Maison-modifier.dc.html",
   "Mob-Temperatures-etats.dc.html",
   "Mob-Cameras-etats.dc.html",
   "Mob-Reglages.dc.html",

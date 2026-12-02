@@ -17,65 +17,78 @@ a{color:#5fb6de}a:hover{color:#8fd0ee}
 
   <div style="flex: none; height: 54px;"></div>
 
-  <header style="flex: none; height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 0; padding: 0 4px 0 16px;">
+  <header style="flex: none; height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 0; padding: 0 0 0 16px;">
     <h1 style="flex: 1; min-width: 0; margin: 0; font-size: 34px; line-height: 41px; font-weight: 700;">Températures</h1>
-    <a href="Mob-Mode.dc.html" aria-label="Mode de la maison : Présent" style="flex: none; height: 44px; display: inline-flex; align-items: center; text-decoration: none;">
-      <span style="height: 32px; box-sizing: border-box; padding: 0 12px; display: inline-flex; align-items: center; gap: 4px; border-radius: 16px; background: #ffc35a; color: #10232d; font-size: 15px; line-height: 20px; font-weight: 600;">Présent
+    <a href="Mob-Mode.dc.html" aria-label="Mode de la maison : Présent" style="flex: none; height: 44px; box-sizing: border-box; padding: 0 16px 0 0; display: inline-flex; align-items: center; text-decoration: none;">
+      <span style="height: 32px; box-sizing: border-box; padding: 0 8px; display: inline-flex; align-items: center; gap: 4px; background: #ffc35a; color: #10232d; font-size: 15px; line-height: 20px; font-weight: 600;">Présent
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
       </span>
     </a>
-    <span style="flex: none; width: 12px;"></span>
   </header>
 
-  <main style="flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 8px 16px 16px; overflow: hidden;">
+  <main style="flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden;">
 
-    <!-- Segment de période : 48 px (boutons de 44) -->
-    <div role="group" aria-label="Période" style="flex: none; height: 44px; box-sizing: border-box; position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; padding: 0 2px;">
-      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 4px; height: 36px; box-sizing: border-box; border: 1px solid #6a8190; border-radius: 12px; background: #0b151b;"></div>
-      <button type="button" aria-pressed="false" style="position: relative; height: 44px; padding: 0; display: flex; align-items: center; border: 0; background: transparent; color: #9aacb5; font: inherit;"><span style="flex: 1; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 9px;">1 h</span></button>
-      <button type="button" aria-pressed="true" style="position: relative; height: 44px; padding: 0; display: flex; align-items: center; border: 0; background: transparent; color: #5fb6de; font: inherit; font-weight: 600;"><span style="flex: 1; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: #12303d;">24 h</span></button>
-      <button type="button" aria-pressed="false" style="position: relative; height: 44px; padding: 0; display: flex; align-items: center; border: 0; background: transparent; color: #9aacb5; font: inherit;"><span style="flex: 1; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 9px;">7 j</span></button>
+    <!-- Segment de période : pleine largeur, rangée de 44, 36 visibles (y = 4 à 40), traits fins -->
+    <div role="group" aria-label="Période" style="flex: none; height: 44px; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; padding: 0;">
+      <button type="button" aria-pressed="false" style="height: 44px; margin: 0; padding: 0; display: flex; align-items: center; border: 0; background: transparent; color: #9aacb5; font: inherit;"><span style="flex: 1; height: 36px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-top: 1px solid #6a8190; border-bottom: 1px solid #6a8190;">1 h</span></button>
+      <button type="button" aria-pressed="true" style="height: 44px; margin: 0; padding: 0; display: flex; align-items: center; border: 0; background: transparent; color: #5fb6de; font: inherit; font-weight: 600;"><span style="flex: 1; height: 36px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-top: 1px solid #6a8190; border-bottom: 1px solid #6a8190; border-left: 1px solid #6a8190; border-right: 1px solid #6a8190; background: #12303d;">24 h</span></button>
+      <button type="button" aria-pressed="false" style="height: 44px; margin: 0; padding: 0; display: flex; align-items: center; border: 0; background: transparent; color: #9aacb5; font: inherit;"><span style="flex: 1; height: 36px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-top: 1px solid #6a8190; border-bottom: 1px solid #6a8190;">7 j</span></button>
     </div>
 
-    <!-- Graphique : 361 x 300. y : 24 °C = 12, 16 °C = 268 (32 px par °C). x : 13 points, 2 h chacun, de 44 à 353. -->
-    <svg role="img" aria-label="Températures du salon et de la chambre sur 24 heures. Salon : de 18,2 à 23,1 °C. Chambre : de 16,1 à 20,4 °C." width="361" height="300" viewBox="0 0 361 300" style="flex: none; display: block;">
-      <rect x="44" y="0" width="309" height="276" rx="6" fill="#12202a"></rect>
-      <path d="M44 12H353M44 76H353M44 140H353M44 204H353M44 268H353M121.3 0V276M198.5 0V276M275.8 0V276M353 0V276" stroke="#2a3c47" stroke-width="1" fill="none"></path>
-      <g fill="#9aacb5" font-size="12" text-anchor="end">
-        <text x="38" y="16">24</text>
-        <text x="38" y="80">22</text>
-        <text x="38" y="144">20</text>
-        <text x="38" y="208">18</text>
-        <text x="38" y="272">16</text>
+    <!-- Graphique pleine largeur : 393 x 300. y : 0 °C = 276, 24 °C = 12 (11 px par °C, pas de 4 °C, car l'extérieur étend l'axe).
+         x : 13 points, 2 h chacun, de 44 à 377 (16 px avant le bord droit) ; le fond du tracé va jusqu'au bord. -->
+    <svg role="img" aria-label="Températures sur 24 heures. À l'extérieur : de 3,1 à 9,6 °C. Salon : de 18,2 à 23,1 °C. Chambre : de 16,1 à 20,4 °C." width="393" height="300" viewBox="0 0 393 300" style="flex: none; display: block;">
+      <rect x="44" y="0" width="349" height="284" fill="#12202a"></rect>
+      <path d="M44 12H393M44 56H393M44 100H393M44 144H393M44 188H393M44 232H393M44 276H393M127.25 0V284M210.5 0V284M293.75 0V284M377 0V284" stroke="#2a3c47" stroke-width="1" fill="none"></path>
+      <g fill="#9aacb5" font-size="12" text-anchor="start">
+        <text x="16" y="16">24</text>
+        <text x="16" y="60">20</text>
+        <text x="16" y="104">16</text>
+        <text x="16" y="148">12</text>
+        <text x="16" y="192">8</text>
+        <text x="16" y="236">4</text>
+        <text x="16" y="280">0</text>
       </g>
       <g fill="#9aacb5" font-size="12" text-anchor="middle">
-        <text x="121.3" y="294">18 h</text>
-        <text x="198.5" y="294">0 h</text>
-        <text x="275.8" y="294">6 h</text>
+        <text x="127.25" y="298">18 h</text>
+        <text x="210.5" y="298">0 h</text>
+        <text x="293.75" y="298">6 h</text>
+        <text x="377" y="298">12 h</text>
       </g>
-      <text x="361" y="294" fill="#9aacb5" font-size="12" text-anchor="end">12 h</text>
-      <path d="M44 66.4 L69.8 40.8 95.5 69.6 121.3 108 147 146.4 172.8 175.2 198.5 194.4 224.3 197.6 250 172 275.8 133.6 301.5 98.4 327.3 82.4 353 82.4" stroke="#e65a32" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-linecap="round"></path>
-      <path d="M44 146.4 L69.8 127.2 95.5 143.2 121.3 172 147 200.8 172.8 236 198.5 255.2 224.3 264.8 250 239.2 275.8 204 301.5 172 327.3 162.4 353 162.4" stroke="#3c8cdc" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-linecap="round"></path>
-      <circle cx="353" cy="82.4" r="4" fill="#e65a32"></circle>
-      <circle cx="353" cy="162.4" r="4" fill="#3c8cdc"></circle>
+      <!-- À l'extérieur : tirets, text_secondary -->
+      <path d="M44 177 L71.75 170.4 L99.5 179.2 L127.25 199 L155 214.4 L182.75 225.4 L210.5 233.1 L238.25 238.6 L266 241.9 L293.75 239.7 L321.5 218.8 L349.25 194.6 L377 183.6" stroke="#9aacb5" stroke-width="2.5" stroke-dasharray="6 4" fill="none" stroke-linejoin="round" stroke-linecap="butt"></path>
+      <!-- Salon : series_1 -->
+      <path d="M44 30.7 L71.75 21.9 L99.5 31.8 L127.25 45 L155 58.2 L182.75 68.1 L210.5 74.7 L238.25 75.8 L266 67 L293.75 53.8 L321.5 41.7 L349.25 36.2 L377 36.2" stroke="#e65a32" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-linecap="butt"></path>
+      <!-- Chambre : series_2 -->
+      <path d="M44 58.2 L71.75 51.6 L99.5 57.1 L127.25 67 L155 76.9 L182.75 89 L210.5 95.6 L238.25 98.9 L266 90.1 L293.75 78 L321.5 67 L349.25 63.7 L377 63.7" stroke="#3c8cdc" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-linecap="butt"></path>
+      <rect x="373" y="179.6" width="8" height="8" fill="#9aacb5"></rect>
+      <rect x="373" y="32.2" width="8" height="8" fill="#e65a32"></rect>
+      <rect x="373" y="59.7" width="8" height="8" fill="#3c8cdc"></rect>
     </svg>
 
-    <!-- Liste par pièce : 2 rangées de 64 px, une pièce qui a un thermomètre = une rangée -->
-    <div style="flex: none; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px; background: #12202a; border: 1px solid #2a3c47;">
-      <button type="button" aria-pressed="true" aria-label="Salon, 21,8 degrés, minimum 18,2, maximum 23,1, humidité 46 pour cent. Courbe affichée : toucher pour la masquer" style="width: 100%; height: 64px; box-sizing: border-box; display: grid; grid-template-columns: 12px 1fr auto; column-gap: 12px; row-gap: 0; align-items: center; padding: 6px 12px; border: 0; background: transparent; color: #e8eef1; font: inherit; text-align: left;">
-        <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #e65a32;"></span>
-        <span style="font-weight: 600;">Salon</span>
-        <span style="height: 32px; box-sizing: border-box; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 16px; background: rgba(224,112,58,0.28); font-size: 20px; line-height: 25px; font-weight: 600;">21,8&#160;°C</span>
-        <span></span>
-        <span style="grid-column: 2 / 4; font-size: 15px; line-height: 20px; color: #9aacb5;">min 18,2&#160;°C · max 23,1&#160;°C · 46&#160;%</span>
-      </button>
-      <button type="button" aria-pressed="true" aria-label="Chambre, 19,3 degrés, minimum 16,1, maximum 20,4. Courbe affichée : toucher pour la masquer" style="width: 100%; height: 65px; box-sizing: border-box; display: grid; grid-template-columns: 12px 1fr auto; column-gap: 12px; row-gap: 0; align-items: center; padding: 6px 12px; border: 0; border-top: 1px solid #2a3c47; background: transparent; color: #e8eef1; font: inherit; text-align: left;">
-        <span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #3c8cdc;"></span>
-        <span style="font-weight: 600;">Chambre</span>
-        <span style="height: 32px; box-sizing: border-box; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 16px; background: rgba(201,169,74,0.28); font-size: 20px; line-height: 25px; font-weight: 600;">19,3&#160;°C</span>
-        <span></span>
-        <span style="grid-column: 2 / 4; font-size: 15px; line-height: 20px; color: #9aacb5;">min 16,1&#160;°C · max 20,4&#160;°C</span>
-      </button>
+    <!-- Liste : 3 rangées de 65 (trait 1 + 64). Toute la rangée est un label : la case carrée de 22 (cible 44 de haut) montre ou masque la courbe. -->
+    <div style="flex: none; display: flex; flex-direction: column;">
+      <label for="case-exterieur" style="position: relative; height: 65px; box-sizing: border-box; display: grid; grid-template-columns: 22px 1fr auto; grid-template-rows: 44px 20px; column-gap: 16px; padding: 0 0 0 16px; border-top: 1px solid #2a3c47; color: #e8eef1;">
+        <input id="case-exterieur" type="checkbox" checked="checked" aria-label="Courbe À l'extérieur, 8,4 degrés, minimum 3,1, maximum 9,6 : afficher" style="position: absolute; left: 5px; top: 0; width: 44px; height: 44px; margin: 0; opacity: 0;" />
+        <span aria-hidden="true" style="grid-column: 1; grid-row: 1; align-self: center; width: 22px; height: 22px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #9aacb5; border: 2px solid #9aacb5;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0b151b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"></path></svg></span>
+        <span style="grid-column: 2; grid-row: 1; align-self: center; font-weight: 600;">À l'extérieur</span>
+        <span style="grid-column: 3; grid-row: 1; min-width: 104px; height: 44px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; justify-content: flex-end; background: rgba(59,127,196,0.28); font-size: 20px; line-height: 25px; font-weight: 600;">8,4&#160;°C</span>
+        <span style="grid-column: 2 / 4; grid-row: 2; font-size: 15px; line-height: 20px; color: #9aacb5;">min 3,1&#160;°C · max 9,6&#160;°C</span>
+      </label>
+      <label for="case-salon" style="position: relative; height: 65px; box-sizing: border-box; display: grid; grid-template-columns: 22px 1fr auto; grid-template-rows: 44px 20px; column-gap: 16px; padding: 0 0 0 16px; border-top: 1px solid #2a3c47; color: #e8eef1;">
+        <input id="case-salon" type="checkbox" checked="checked" aria-label="Courbe Salon, 21,8 degrés, minimum 18,2, maximum 23,1, humidité 46 pour cent : afficher" style="position: absolute; left: 5px; top: 0; width: 44px; height: 44px; margin: 0; opacity: 0;" />
+        <span aria-hidden="true" style="grid-column: 1; grid-row: 1; align-self: center; width: 22px; height: 22px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #e65a32; border: 2px solid #e65a32;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0b151b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"></path></svg></span>
+        <span style="grid-column: 2; grid-row: 1; align-self: center; font-weight: 600;">Salon</span>
+        <span style="grid-column: 3; grid-row: 1; min-width: 104px; height: 44px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; justify-content: flex-end; background: rgba(224,112,58,0.28); font-size: 20px; line-height: 25px; font-weight: 600;">21,8&#160;°C</span>
+        <span style="grid-column: 2 / 4; grid-row: 2; font-size: 15px; line-height: 20px; color: #9aacb5;">min 18,2&#160;°C · max 23,1&#160;°C · 46&#160;%</span>
+      </label>
+      <label for="case-chambre" style="position: relative; height: 65px; box-sizing: border-box; display: grid; grid-template-columns: 22px 1fr auto; grid-template-rows: 44px 20px; column-gap: 16px; padding: 0 0 0 16px; border-top: 1px solid #2a3c47; color: #e8eef1;">
+        <input id="case-chambre" type="checkbox" checked="checked" aria-label="Courbe Chambre, 19,3 degrés, minimum 16,1, maximum 20,4 : afficher" style="position: absolute; left: 5px; top: 0; width: 44px; height: 44px; margin: 0; opacity: 0;" />
+        <span aria-hidden="true" style="grid-column: 1; grid-row: 1; align-self: center; width: 22px; height: 22px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #3c8cdc; border: 2px solid #3c8cdc;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0b151b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"></path></svg></span>
+        <span style="grid-column: 2; grid-row: 1; align-self: center; font-weight: 600;">Chambre</span>
+        <span style="grid-column: 3; grid-row: 1; min-width: 104px; height: 44px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; justify-content: flex-end; background: rgba(201,169,74,0.28); font-size: 20px; line-height: 25px; font-weight: 600;">19,3&#160;°C</span>
+        <span style="grid-column: 2 / 4; grid-row: 2; font-size: 15px; line-height: 20px; color: #9aacb5;">min 16,1&#160;°C · max 20,4&#160;°C</span>
+      </label>
     </div>
 
   </main>
