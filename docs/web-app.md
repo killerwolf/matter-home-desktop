@@ -105,7 +105,9 @@ Ce qui suit décrit l'app avant la refonte iPhone ; les points que le lot 1 remp
   Server, sur le Mac ». Ni interrupteur, ni recherche de lieu, ni compte, ni choix des volets : le
   serveur refuse tout réglage par l'API (`PUT /api/extensions/{id}`, recherche de lieu, liste des
   appareils Somfy, « Actualiser » : 403). Elle n'affiche ni identifiant, ni adresse, ni secret. La
-  météo est la rangée « À l'extérieur » de Températures, les volets se pilotent depuis leurs tuiles et
+  météo est la rangée « À l'extérieur » de Températures (sa courbe vient de `hourly` dans
+  `GET /api/weather` : paires `[t, °C]`, une par heure sur 7 jours, triées, passées seulement, vide si
+  l'extension est éteinte ou sans lieu ; `outsideSeries()` la découpe), les volets se pilotent depuis leurs tuiles et
   leur fiche. Logique pure dans `extensions.js`, essayée par `node crates/server/web/extensions.test.mjs`.
 - **Confirmations** : un dialogue `[Annuler][action]` dans la page (`askConfirm`) remplace
   `confirm()` pour supprimer un événement, révoquer un jeton ou un abonnement.

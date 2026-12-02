@@ -5,7 +5,9 @@
 //! - `GET /api/extensions` : la liste (`{"extensions": [View…]}`), pour toute personne connectée,
 //!   sans les champs privés (identifiant Somfy, choix des volets, adresse de la box) ni secret ;
 //! - `GET /api/extensions/{id}` : une extension, de même ;
-//! - `GET /api/weather` : ce que montrent le plan et l'accueil ;
+//! - `GET /api/weather` : ce que montrent le plan et l'accueil, et `hourly` (paires `[t, °C]`, une
+//!   par heure sur 7 jours, triées, passées seulement ; vide sans lieu, éteinte ou sans données)
+//!   pour la courbe de Températures ;
 //! - `PUT /api/extensions/{id}`, `GET /api/extensions/weather/search`,
 //!   `GET /api/extensions/somfy/devices` et `POST /api/extensions/somfy/refresh` : **refusés à
 //!   tous** (403), avec la phrase qui renvoie vers Ostal Server. Une extension inconnue : 404.
@@ -97,9 +99,17 @@ struct Weather {
     enabled: bool,
     #[serde(flatten)]
     status: Status,
+    /// La série horaire : champ additif, seulement ici (ni dans la liste des extensions ni sur le
+    /// WebSocket).
+    hourly: Vec<(f64, f64)>,
 }
 
 async fn weather(State(state): State<AppState>) -> Json<Weather> {
-    let (enabled, status) = state.hub.extensions().weather_status();
-    Json(Weather { enabled, status })
+    let (enabled, mut status) = state.hub.extensions().weather_status();
+    let hourly = std::mem::take(&mut status.hourly);
+    Json(Weather {
+        enabled,
+        status,
+        hourly,
+    })
 }

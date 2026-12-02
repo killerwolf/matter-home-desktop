@@ -71,6 +71,7 @@ fn weather_is_off_by_default_and_is_set_only_on_the_mac() {
         let off = client.get("/api/weather", &token).await.json();
         assert_eq!(off["enabled"], false);
         assert!(off["reading"].is_null());
+        assert_eq!(off["hourly"], json!([]), "éteinte : aucune série");
 
         assert_settings_refused(&client, &token, "weather").await;
         // La recherche de lieu passe par le Mac : aucun appel d'ici.
@@ -122,6 +123,28 @@ fn weather_is_off_by_default_and_is_set_only_on_the_mac() {
         assert!(now["reading"]["humidity"].is_number());
         assert!(now["reading"]["pressure"].is_number());
         assert_eq!(now["failing"], false);
+        // La série horaire (démonstration) : paires [t, °C] triées, passées, 7 jours ; absente du
+        // relevé, de la liste des extensions et de leur statut.
+        let hourly = now["hourly"].as_array().unwrap();
+        assert_eq!(hourly.len(), 168, "{now}");
+        let pairs: Vec<(f64, f64)> = hourly
+            .iter()
+            .map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap()))
+            .collect();
+        assert!(pairs.windows(2).all(|w| w[0].0 < w[1].0), "triée par t");
+        let clock = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs_f64();
+        assert!(pairs
+            .iter()
+            .all(|(t, _)| *t <= clock && *t > clock - 7.0 * 86400.0 - 3600.0));
+        assert!(now["reading"].get("hourly").is_none());
+        let list = client.get("/api/extensions", &token).await.text();
+        assert!(
+            !list.contains("hourly"),
+            "pas dans le statut des extensions"
+        );
         assert_settings_refused(&client, &token, "weather").await;
         let still = client.get("/api/weather", &token).await.json();
         assert_eq!(still["enabled"], true);

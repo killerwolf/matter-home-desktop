@@ -90,6 +90,21 @@ try {
   await closed;
   const alert = (await (await get("/api/cameras", token)).json());
   assert.equal(alert.cameras.length, 3);
+  // La météo : sans scénario « meteo », rien ; avec, une courbe horaire de 7 jours qui finit sur le relevé.
+  assert.equal((await (await get("/api/weather", token)).json()).hourly, undefined);
+  assert.equal((await get("/__mock/scenario/meteo")).status, 200);
+  const meteo = await (await get("/api/weather", token)).json();
+  const nowS = Date.now() / 1000;
+  assert.equal(meteo.reading.temperature, 8.4);
+  assert.equal(meteo.hourly.length, 168);
+  assert.ok(meteo.hourly.every(([t, c], i) => Number.isFinite(c) && t <= nowS + 1 && (i === 0 || t > meteo.hourly[i - 1][0])), "triée, sans futur");
+  assert.ok(meteo.hourly[0][0] >= nowS - 7 * 86400 - 5);
+  assert.equal(meteo.hourly.at(-1)[1], 8.4, "le dernier point est le relevé");
+  const dernieres = meteo.hourly.filter(([t]) => t >= meteo.hourly.at(-1)[0] - 86400).map(([, c]) => c);
+  assert.equal(Math.min(...dernieres), 3.1);
+  assert.equal(Math.max(...dernieres), 9.6);
+  assert.ok(meteo.hourly.every(([, c]) => c >= 1.5 && c <= 11.5), "entre 2 et 11 °C environ");
+  await get("/__mock/scenario/alerte");
   await get("/app/?scenario=sans-plan");
   const probe = new WebSocket(`ws://127.0.0.1:${server.port}/api/ws?protocol=4`, ["ostal.v1", `bearer.${token}`]);
   const plan = await new Promise((resolve) => probe.addEventListener("message", (m) => { const d = JSON.parse(m.data); if (d.type === "snapshot") resolve(d.plan); }));

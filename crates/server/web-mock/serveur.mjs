@@ -36,7 +36,7 @@ export const SCENARIOS = {
   "camera-connexion": "Les flux vidéo ne répondent jamais (« Connexion… »).",
   "camera-codec": "Les flux vidéo annoncent un codec non pris en charge.",
   "commande-erreur": "Toute commande d'appareil est refusée (erreur 500).",
-  meteo: "L'extension Météo a un relevé : « À l'extérieur » 7,4 °C.",
+  meteo: "L'extension Météo a un relevé : « À l'extérieur » 8,4 °C, et sa courbe horaire sur 7 jours.",
   "sans-evenement": "Aucun événement de détection.",
   "grande-maison": "Dix pièces (six de plus que la démo, chacune avec une lampe) : l'écran Maison défile, le grand titre se replie.",
 };
@@ -219,7 +219,7 @@ function seedState(scenario, nowMs = Date.now()) {
     presence: [{ name: "Hamdi", me: true, state: "home" }, { name: "Léa", me: false, state: "away", since: parisClock(nowMs, 0, 17, 20) }],
     phones: { linked: true, box_link: "ok", mine: null, free: ["iPhone de Hamdi", "Pixel 8", "Téléphone inconnu"] },
     weather: scenario === "meteo"
-      ? { enabled: true, place: "Lyon", reading: { temperature: 7.4, humidity: 82, pressure: 1014, at: now - 600 }, failing: false }
+      ? { enabled: true, place: "Lyon", reading: { temperature: 8.4, humidity: 82, pressure: 1014, at: now - 600 }, failing: false, hourly: outsideHourly(now) }
       : { enabled: true, place: "Lyon", reading: null, failing: false },
     pushEnabled: true,
     pushSubs: [],
@@ -263,6 +263,21 @@ function historyPoints(id, since, until) {
     out.push({ metric: "temperature", at, value: Math.round((curveAt(anchors, h) + wobble) * 100) / 100 });
   }
   return out.reverse();
+}
+
+// La température extérieure, une valeur par heure sur 7 jours (`hourly` de GET /api/weather :
+// paires [t, °C], triées, jamais dans le futur). Grille comptée depuis `now` : le dernier point est
+// le relevé (8,4 °C) ; sur les dernières 24 h, min 3,1 et max 9,6 comme la planche Mob-Temperatures.
+const OUTSIDE_DAY = [[0, 5.2], [4, 3.1], [9, 4.6], [15, 9.6], [20, 9.0], [24, 8.4]];
+function outsideHourly(now) {
+  const out = [];
+  for (let k = 167; k >= 0; k--) {
+    const day = Math.floor(k / 24);
+    const h = 24 - (k - day * 24);
+    const wobble = day === 0 ? 0 : 1.2 * Math.sin(day * 1.7 + 3) + 0.6 * Math.sin(k * 0.9);
+    out.push([now - k * 3600, Math.round((curveAt(OUTSIDE_DAY, h) + wobble) * 10) / 10]);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

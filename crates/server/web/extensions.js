@@ -56,6 +56,17 @@ export function outsideRow(weather) {
   return { temperature, sub: rest.join(" · "), stale: card.stale, aria: `À l'extérieur : ${readingParts(weather.reading).join(", ")}` };
 }
 
+/** La série horaire de la température extérieure (`weather.hourly` : paires `[t, °C]`, t en secondes Unix)
+ *  restreinte à [since, until], triée par t, nombres finis seulement. `[]` quand l'extension est éteinte,
+ *  que `weather` est nul ou qu'il n'y a pas de série (serveur plus ancien, pas de lieu, pas de données). */
+export function outsideSeries(weather, since, until) {
+  if (!weather?.enabled || !Array.isArray(weather.hourly)) return [];
+  return weather.hourly
+    .filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && p[0] >= since && p[0] <= until)
+    .map((p) => [p[0], p[1]])
+    .sort((a, b) => a[0] - b[0]);
+}
+
 /** La ligne qui renvoie au Mac, sur chaque page d'extension. */
 export const ON_THE_MAC = "Se règle dans Ostal Server, sur le Mac";
 

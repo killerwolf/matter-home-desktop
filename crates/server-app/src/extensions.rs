@@ -156,8 +156,10 @@ mod tests {
                 humidity: Some(82.0),
                 pressure: Some(1013.6),
                 at: 1_764_250_200.0,
+                hourly: Vec::new(),
             }),
             failing,
+            hourly: Vec::new(),
         }
     }
 
